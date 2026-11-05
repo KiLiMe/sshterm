@@ -53,6 +53,7 @@ var (
 	iconSplitDown = loadIcon("layout-row-line")
 	iconSplitSide = loadIcon("layout-column-line")
 	iconClose     = loadIcon("close-line")
+	iconCheck     = loadIcon("check-line")
 	iconReconnect = loadIcon("restart-line")
 	iconEdit      = loadIcon("edit-line")
 	iconDelete    = loadIcon("delete-bin-line")

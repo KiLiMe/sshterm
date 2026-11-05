@@ -20,6 +20,9 @@ func (a *app) view(c *ui.Context) {
 			a.actions(c)
 		})
 	})
+	if a.menuOpen >= 0 {
+		a.menuPopup(c)
+	}
 	if a.adding {
 		a.dialog(c)
 	}
@@ -34,6 +37,14 @@ func (a *app) view(c *ui.Context) {
 	}
 	if a.about {
 		a.aboutDialog(c)
+	}
+	if a.giveBackFocus {
+		// A menu closed: the keys go back to the terminal, unless a dialog
+		// took them.
+		a.giveBackFocus = false
+		if a.hasTermFocus && a.dialogName() == "" {
+			a.termFocus.Focus()
+		}
 	}
 }
 
@@ -71,6 +82,7 @@ func (a *app) paneView(c *ui.Context, i int) {
 		v := terminal.View(c, s.term).Fill()
 		if i == a.focus {
 			v.AutoFocus()
+			a.termFocus, a.hasTermFocus = v, true
 			return
 		}
 		if v.Focused() {

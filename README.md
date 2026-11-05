@@ -13,10 +13,11 @@ go run .                      # no -host: the local shell, for testing
 ```
 
 The window draws its own title bar: the `File`, `View` and `Help` menus at
-its left, the session in front in the middle. Below it, a rail of views on
-the left, the panes of terminals in the middle — each with its own tabs, and
-split up and down or side by side — the panel of saved connections on the
-right, and a rail of actions along the right edge.
+its left, the session in front in the middle. Once a menu shows, sliding
+the pointer along the band opens the next one, as a menu bar's does. Below
+it, a rail of views on the left, the panes of terminals in the middle —
+each with its own tabs, and split up and down or side by side — the panel of
+saved connections on the right, and a rail of actions along the right edge.
 
 The panel lists the hosts in their groups, folded and unfolded, with a
 filter, a sort by name or address, and a `+` that saves a new host. Clicking

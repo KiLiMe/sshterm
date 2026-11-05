@@ -56,6 +56,8 @@ func main() {
 		panelOpen: true,
 		collapsed: map[string]bool{},
 		sortBy:    "name",
+		menuOpen:  -1,
+		menuHi:    -1,
 	}
 	a.langLabel = a.labelOf(a.settings.Lang)
 
@@ -147,6 +149,23 @@ type app struct {
 	collapsed map[string]bool
 	// sortBy orders the panel's hosts, by name or by address.
 	sortBy string
+
+	// menuOpen is the menu of the band that shows, -1 for none, and menuHi
+	// the item of it the pointer or the keys highlighted.
+	menuOpen int
+	menuHi   int
+	// menuButtons are the labels of the band, which the open menu attaches
+	// its panel to.
+	menuButtons [3]ui.Element
+	// menuTakeFocus has the open menu take the focus as it is built, and
+	// menuJustOpened keeps the press that opened it from closing it.
+	menuTakeFocus  bool
+	menuJustOpened bool
+	// giveBackFocus gives the focus back to the terminal as a menu closes,
+	// and termFocus is the terminal it goes to, when there is one.
+	giveBackFocus bool
+	termFocus     ui.Element
+	hasTermFocus  bool
 
 	adding bool
 	// fromManage remembers that the form was opened from the host list, so

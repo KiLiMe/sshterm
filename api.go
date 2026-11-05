@@ -303,6 +303,32 @@ var tools = []tool{
 		},
 	},
 	{
+		name:   "menu.open",
+		desc:   "Opens a menu of the title band, as a click does, or closes the one that shows.",
+		schema: obj(map[string]any{"name": prop("string", "\"File\", \"View\" or \"Help\"; empty closes the menu.")}),
+		fn: func(a *app, args map[string]any) (any, error) {
+			i := -1
+			switch strings.ToLower(argStr(args, "name")) {
+			case "file":
+				i = 0
+			case "view":
+				i = 1
+			case "help":
+				i = 2
+			case "":
+				a.closeMenu()
+				a.invalidate()
+				return map[string]any{"menu": a.menuName()}, nil
+			default:
+				return nil, fmt.Errorf("menu: no menu named %q", argStr(args, "name"))
+			}
+			if a.menuOpen != i {
+				a.setMenu(i)
+			}
+			return map[string]any{"menu": a.menuName()}, nil
+		},
+	},
+	{
 		name:   "panel.sort",
 		desc:   "Orders the panel's hosts.",
 		schema: obj(map[string]any{"by": prop("string", "\"name\" (the default) or \"address\".")}, "by"),
@@ -518,6 +544,7 @@ func (a *app) uiState() map[string]any {
 		"split":  a.splitName(),
 		"panel":  map[string]any{"open": a.panelOpen, "view": view, "query": a.query, "sort": a.sortBy},
 		"dialog": a.dialogName(),
+		"menu":   a.menuName(),
 		"lang":   lang,
 		"dark":   a.dark,
 	}
