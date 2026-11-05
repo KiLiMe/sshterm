@@ -12,17 +12,18 @@ go run . -host example.com -user me -password 'secret'
 go run .                      # no -host: the local shell, for testing
 ```
 
-The window is a sidebar of hosts, a tab per open session, and the terminal,
-with a status bar along the bottom naming the session, its state, and the
-terminal's size in columns and rows. The menu bar carries the same actions
-with accelerators that work wherever the focus is: `Ctrl+N` new connection,
-`Ctrl+T` local shell, `Ctrl+W` close the tab, `Ctrl+,` settings.
+The window draws its own title bar: the `File`, `View` and `Help` menus at
+its left, the session in front in the middle. Below it, a rail of views on
+the left, the panes of terminals in the middle — each with its own tabs, and
+split up and down or side by side — the panel of saved connections on the
+right, and a rail of actions along the right edge.
 
-`＋ New` saves a host (name, host, port, user, key, password) to
-`%APPDATA%/sshterm/hosts.json` and opens it; `Close` drops the current tab.
-`Edit hosts…` in the sidebar lists what is saved, to edit or delete it — a
-deleted host takes its tab with it. `Settings…` holds the language and
-whether passwords are kept.
+The panel lists the hosts in their groups, folded and unfolded, with a
+filter, a sort by name or address, and a `+` that saves a new host. Clicking
+a host opens it in a tab, or shows the tab it already has; right-clicking
+one edits or deletes it. The left rail switches the panel between hosts and
+open sessions, and splits the window. The right rail acts on the terminal in
+front: reconnect, clear the screen, close the tab.
 
 The interface is English or Chinese, Chinese by default on a Chinese
 Windows and switchable under `Settings…`; the choice goes to
@@ -38,6 +39,9 @@ Flags still open a session at startup:
 | `-key` | private key file; default `~/.ssh/id_ed25519`, then `id_rsa`, `id_ecdsa` |
 | `-password` | password, used when no key works |
 | `-insecure-hostkey` | accept any host key (testing only) |
+| `-mcp` | serve the control interface on this address, as `127.0.0.1:7337` |
+| `-mcp-stdio` | serve it on stdin and stdout, as an MCP client expects |
+| `-capture` | write a PNG of the window and quit |
 
 ## ~/.ssh/config
 
@@ -74,14 +78,21 @@ retrying silently.
 
 | file | what |
 | --- | --- |
-| `main.go` | flags, the `app` struct, window title |
-| `view.go` | the frame: sidebar, tab strip, terminal, empty state |
-| `dialogs.go` | the four modals: host form, host list, password/host-key question, settings |
-| `menu.go` | the menu bar and its accelerators |
+| `main.go` | flags, the `app` struct, the window |
+| `chrome.go` | the band at the top: menus, the session's name, the drag area |
+| `rail.go` | the two rails of icons: views on the left, actions on the right |
+| `view.go` | the frame: band, rails, panes, panel, and the dialogs over it |
+| `panes.go` | the panes and their tabs: open, split, close, find |
+| `panel.go` | the panel: the groups of hosts, the filter, the sort |
+| `menu.go` | the `File`, `View` and `Help` menus of the band |
+| `api.go` | the control interface: the tools, and what each does |
+| `mcp.go` | the tools as a Model Context Protocol server, over HTTP and stdio |
+| `icons.go` | the Remix Icon set, embedded, and the icon button |
+| `dialogs.go` | the five modals: host form, host list, password/host-key question, settings, about |
 | `actions.go` | what a click does: open/edit/delete a host, submit the form, keep a password |
 | `conn.go` | sessions: dial, start, close, and `failConn` |
 | `ssh.go` | `*ssh.Session` as the terminal's `Conn`, keys, `~/.ssh/config`, ProxyJump, known_hosts, TOFU |
-| `config.go` | `host`, `%APPDATA%/sshterm/hosts.json` |
+| `config.go` | `host` (with its `group`), `%APPDATA%/sshterm/hosts.json` |
 | `settings.go` | `settings`, `%APPDATA%/sshterm/settings.json` |
 | `secret_windows.go` | `protect`/`unprotect`: DPAPI, the encryption of saved passwords |
 | `i18n.go` | `T`, the English-to-Chinese table of the interface |
@@ -108,6 +119,57 @@ The terminal answers a program's color questions (OSC 4, 10, 11, 12), so
 `DarkTheme()`, following the window — instead of letting the first frame set
 it, which left early questions answered with the plugin's own defaults.
 
+## Control interface
+
+`sshterm -mcp 127.0.0.1:7337` serves the window to a script or an AI: the
+same actions a person clicks, as JSON, so a test can open a host, type into
+it, split the window and look at what happened. It speaks the Model Context
+Protocol, so a client that knows MCP drives it without an adapter.
+
+| path | what |
+| --- | --- |
+| `GET /health` | whether the app is up, and how many tools there are |
+| `GET /tools` | the tools, with the JSON schema of what each takes |
+| `POST /call` | one tool: `{"name": "sessions.read", "arguments": {}}` → `{"ok": true, "result": …}` |
+| `POST /mcp` | JSON-RPC 2.0: `initialize`, `tools/list`, `tools/call`, `ping` |
+
+`sshterm -mcp-stdio` serves the same protocol on the standard input and
+output, one message a line, which is what an MCP client starts a server
+with:
+
+```json
+{
+  "mcpServers": {
+    "sshterm": {
+      "command": "sshterm.exe",
+      "args": ["-mcp-stdio"]
+    }
+  }
+}
+```
+
+From a shell, the plain endpoint is the quick one:
+
+```pwsh
+$env:APPDATA  # a scratch one keeps the real hosts out of it
+Invoke-RestMethod -Uri http://127.0.0.1:7337/call -Method Post `
+  -ContentType application/json `
+  -Body '{"name":"sessions.input","arguments":{"text":"Get-Date","enter":true}}'
+```
+
+The tools: `ui.state`, `ui.capture`, `hosts.list`, `hosts.add`,
+`hosts.delete`, `sessions.list`, `sessions.open`, `sessions.close`,
+`sessions.focus`, `sessions.input`, `sessions.read`, `sessions.clear`,
+`layout.split`, `layout.unsplit`, `panel.show`, `panel.query`, `panel.sort`,
+`settings.get`, `settings.set`, `dialog.open`, `dialog.close`, `form.fill`,
+`form.submit`. Every call runs on the window's thread, as a click does, and
+answers when the interface has caught up, so `ui.state` and `ui.capture`
+show the change a call made.
+
+The interface types into terminals and runs what they run, so it listens on
+loopback and only when the flag says so. It has no other guard: a program
+on the same machine that can reach the port can drive the window.
+
 ## Build
 
 `go run` downloads the native terminal library into the user cache. A package
@@ -123,5 +185,5 @@ go tool mygo build      # or: go run github.com/egoist/mygo/cmd/mygo@latest buil
 
 - passphrase-protected keys, ssh-agent (`ProxyJump` therefore needs a key
   without a passphrase, or the password of the jump host)
-- port forwarding, SFTP, split panes
-- remembering the last window size and open tabs
+- port forwarding, SFTP
+- remembering the last window size, the split, and open tabs

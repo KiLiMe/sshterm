@@ -1,30 +1,23 @@
+// view.go is the window: the title bar, the rail of views, the panes of
+// terminals, the panel of saved connections, and the dialog a click opens.
 package main
 
 import (
-	"strconv"
-
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 )
 
-// view is the window: the sidebar of hosts, the tabs of sessions, and the
-// dialog a click or a connection opens.
+// view builds a frame of the window.
 func (a *app) view(c *ui.Context) {
 	a.dark = c.Theme().Dark
-	// The sidebar shows the tab in front, unless a click on it is waiting
-	// to be acted on (sel differs from handled then).
-	if a.sel == a.handled {
-		if s := a.active(); s != nil {
-			a.sel = s.id()
-			a.handled = a.sel
-		}
-	}
-	ui.Row(c).Fill().AlignItems(ui.Start).Children(func() {
-		a.sidebar(c)
-		ui.Column(c).Fill().Children(func() {
-			a.bar(c)
-			a.content(c)
-			a.statusBar(c)
+	a.syncTitle(a.active())
+	ui.Column(c).Fill().Children(func() {
+		a.titleBar(c)
+		ui.Row(c).Fill().Grow(1).AlignItems(ui.Stretch).Children(func() {
+			a.rail(c)
+			a.panesView(c)
+			a.panel(c)
+			a.actions(c)
 		})
 	})
 	if a.adding {
@@ -39,129 +32,127 @@ func (a *app) view(c *ui.Context) {
 	if a.ask != nil {
 		a.askDialog(c)
 	}
+	if a.about {
+		a.aboutDialog(c)
+	}
 }
 
-// sidebar lists the terminals, the saved hosts, and the ways to add one.
-// A choice is acted on once: handled remembers the one done.
-func (a *app) sidebar(c *ui.Context) {
-	ui.Sidebar(c, &a.sel, func() {
-		ui.SidebarSection(c, T("Terminals"), nil, func() {
-			ui.SidebarItem(c, localID, nil, T("Local shell"))
-		})
-		if len(a.hosts) > 0 {
-			ui.SidebarSection(c, T("Hosts"), nil, func() {
-				for _, h := range a.hosts {
-					ui.SidebarItem(c, h.id(), nil, h.label())
-				}
-			})
-		}
-		ui.SidebarSection(c, T("More"), nil, func() {
-			ui.SidebarItem(c, "new", nil, T("New connection…"))
-			if len(a.hosts) > 0 {
-				ui.SidebarItem(c, "manage", nil, T("Edit hosts…"))
-			}
-			ui.SidebarItem(c, "settings", nil, T("Settings…"))
-		})
-	}).Width(220).FillHeight()
-	if a.sel == a.handled {
+// panesView is the middle of the window: one pane, or two split, each
+// with its own tabs.
+func (a *app) panesView(c *ui.Context) {
+	if len(a.panes) < 2 {
+		a.paneView(c, 0)
 		return
 	}
-	a.handled = a.sel
-	switch a.sel {
-	case "new":
-		a.openForm()
-	case "manage":
-		a.managing = true
-	case "settings":
-		a.settingsOpen = true
-	case localID:
-		a.openLocal()
-	default:
-		for _, h := range a.hosts {
-			if h.id() == a.sel {
-				a.connect(h, "")
-				return
-			}
-		}
+	first := func() { a.paneView(c, 0) }
+	second := func() { a.paneView(c, 1) }
+	if a.sideBySide {
+		ui.SplitPercent(c, &a.splitPct, first, second).Fill()
+		return
 	}
+	ui.SplitVerticalPercent(c, &a.splitPct, first, second).Fill()
 }
 
-// bar is the tab strip and the two buttons beside it.
-func (a *app) bar(c *ui.Context) {
+// paneView is one pane: its tabs, and the terminal of the tab in front.
+func (a *app) paneView(c *ui.Context, i int) {
+	p := a.paneAt(i)
+	if p == nil {
+		return
+	}
 	t := c.Theme()
-	ui.Row(c).Padding(8).Gap(8).Shrink(0).AlignItems(ui.Center).Background(t.Background).Children(func() {
-		if len(a.sessions) > 0 {
-			if a.current >= len(a.sessions) {
-				a.current = len(a.sessions) - 1
-			}
-			labels := make([]string, len(a.sessions))
-			for i, s := range a.sessions {
-				labels[i] = s.tabLabel()
-			}
-			ui.Tabs(c, &a.current, labels...).Grow(1).MinWidth(0)
+	ui.Column(c).Fill().Background(t.Background).Children(func() {
+		a.tabStrip(c, i)
+		s := p.at()
+		if s == nil {
+			a.emptyPane(c)
+			return
 		}
-		ui.Row(c).Gap(4).Shrink(0).Children(func() {
-			ui.Button(c, T("＋ New")).OnClick(a.openForm)
-			if len(a.sessions) > 0 {
-				ui.Button(c, T("Close")).OnClick(a.askClose)
-			}
-		})
-	})
-}
-
-// content is the terminal of the session in front, or what to do without one.
-func (a *app) content(c *ui.Context) {
-	if s := a.active(); s != nil {
-		a.syncTitle(s)
 		a.trackSize(s)
-		terminal.View(c, s.term).Fill().AutoFocus()
-		return
-	}
-	a.syncTitle(nil)
-	t := c.Theme()
-	ui.Column(c).Fill().Center().Gap(6).Children(func() {
-		ui.Text(c, T("No session open")).FontSize(16).Bold()
-		ui.Text(c, T("Pick a host on the left, or add one with ＋ New.")).FontSize(12).TextColor(t.TextMuted)
+		v := terminal.View(c, s.term).Fill()
+		if i == a.focus {
+			v.AutoFocus()
+			return
+		}
+		if v.Focused() {
+			// The pointer picked this pane's terminal, so the tabs and the
+			// title bar follow it.
+			a.focus = i
+			a.invalidate()
+		}
 	})
 }
 
-// trackSize asks for another frame when the terminal got a new size, so
-// the status bar's count is the one on screen and not the one before the
-// last layout.
-func (a *app) trackSize(s *session) {
-	cols, rows := s.term.Size()
-	size := [2]int{cols, rows}
-	if size == a.lastSize {
-		return
-	}
-	a.lastSize = size
-	a.invalidate()
+// tabStrip is a pane's tabs and the button that adds one.
+func (a *app) tabStrip(c *ui.Context, i int) {
+	p := a.paneAt(i)
+	t := c.Theme()
+	ui.Row(c).Height(36).Shrink(0).FillWidth().Padding(6, 8, 0, 8).Gap(2).
+		AlignItems(ui.Center).Background(t.Surface).
+		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+		for j, s := range p.sessions {
+			a.tab(c, i, j, s)
+		}
+		plus := ui.Box(c).Size(24, 24).Shrink(0).Radius(6).Cursor(ui.CursorPointer).
+			AlignItems(ui.Center).Justify(ui.Center).Label(T("New connection…")).
+			Tooltip(T("New connection…"))
+		switch {
+		case plus.Pressed():
+			plus.Background(t.SurfacePressed)
+		case plus.Hovered():
+			plus.Background(t.SurfaceHover)
+		}
+		plus.Children(func() {
+			ui.Icon(c, iconAdd.svg).Size(14, 14).TextColor(t.TextMuted)
+		})
+		if plus.Clicked() {
+			a.do(a.openForm)
+		}
+		ui.Spacer(c)
+	})
 }
 
-// statusBar is the line along the bottom: where the session in front goes,
-// what it is doing, and how big the terminal is.
-func (a *app) statusBar(c *ui.Context) {
+// tab is one tab of a pane, with the button that closes it.
+func (a *app) tab(c *ui.Context, pi, ti int, s *session) {
 	t := c.Theme()
-	where := T("No session")
-	state := ""
-	size := ""
-	if s := a.active(); s != nil {
-		where = s.addr()
-		state = s.state()
-		if cols, rows := s.term.Size(); cols > 0 && rows > 0 {
-			size = strconv.Itoa(cols) + "×" + strconv.Itoa(rows)
-		}
+	sel := pi == a.focus && ti == a.paneAt(pi).current
+	tab := ui.Row(c).Key(s.id()).Height(26).Shrink(0).Padding(0, 6, 0, 10).Gap(6).
+		Radius(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).Tooltip(s.addr())
+	switch {
+	case sel:
+		tab.Background(t.Background).Border(1, t.Border)
+	case tab.Hovered():
+		tab.Background(t.SurfaceHover)
 	}
-	ui.Row(c).Padding(8).Gap(12).Shrink(0).AlignItems(ui.Center).
-		Background(t.Surface).
-		Children(func() {
-			ui.Text(c, where).FontSize(11).TextColor(t.TextMuted)
-			if state != "" {
-				ui.Text(c, state).FontSize(11).TextColor(t.TextMuted)
-			}
-			ui.Row(c).Grow(1)
-			if size != "" {
-				ui.Text(c, size).FontSize(11).TextColor(t.TextMuted)
-			}
+	tab.Children(func() {
+		ui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(12, 12).TextColor(t.TextMuted)
+		ui.Text(c, s.tabLabel()).FontSize(12).SingleLine().TextColor(t.Text)
+		x := ui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(ui.CursorPointer).
+			AlignItems(ui.Center).Justify(ui.Center).Label(T("Close")).Tooltip(T("Close"))
+		if x.Hovered() {
+			x.Background(t.SurfacePressed)
+		}
+		x.Children(func() {
+			ui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
 		})
+		if x.Clicked() {
+			a.do(func() { a.closeTab(pi, ti) })
+		}
+	})
+	if tab.Clicked() {
+		a.do(func() {
+			a.focus = pi
+			a.paneAt(pi).current = ti
+		})
+	}
+}
+
+// emptyPane is a pane with no tab, telling how to open one.
+func (a *app) emptyPane(c *ui.Context) {
+	t := c.Theme()
+	ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Gap(10).Children(func() {
+		ui.Icon(c, iconTerminal.svg).Size(26, 26).TextColor(t.TextMuted)
+		ui.Text(c, T("No session open")).FontSize(13).Bold().TextColor(t.Text)
+		ui.Text(c, T("Pick a host in the panel, or add one with +.")).FontSize(12).TextColor(t.TextMuted)
+		ui.Button(c, T("New connection…")).OnClick(a.openForm)
+	})
 }

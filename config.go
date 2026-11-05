@@ -22,6 +22,8 @@ type host struct {
 	User   string `json:"user,omitempty"`
 	Key    string `json:"key,omitempty"`
 	Secret string `json:"secret,omitempty"`
+	// Group is the panel group the host shows in, empty for ungrouped.
+	Group string `json:"group,omitempty"`
 }
 
 // savedPassword is the password this host kept, empty when there is none

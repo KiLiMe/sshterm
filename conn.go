@@ -12,11 +12,8 @@ import (
 
 // openLocal opens a tab of the local shell, or shows the one open.
 func (a *app) openLocal() {
-	for i, s := range a.sessions {
-		if s.host.Host == "" {
-			a.current = i
-			return
-		}
+	if a.show(localID) {
+		return
 	}
 	a.start(&session{host: host{Name: "Local shell"}}, terminal.Options{})
 }
@@ -29,11 +26,8 @@ func (a *app) connect(h host, password string) {
 		// happens when it did not, or the file came from another account.
 		password = h.savedPassword()
 	}
-	for i, s := range a.sessions {
-		if s.host.id() == h.id() {
-			a.current = i
-			return
-		}
+	if a.show(h.id()) {
+		return
 	}
 	cfg := sshConfig(h.config(password, a.insecure))
 	where := cfg.addr()
@@ -104,46 +98,14 @@ func (a *app) start(s *session, opts terminal.Options) {
 		}
 	}
 	s.term = term
-	a.sessions = append(a.sessions, s)
-	a.current = len(a.sessions) - 1
-}
-
-// closeCurrent closes the tab in front.
-func (a *app) closeCurrent() {
-	i := a.current
-	if i < 0 || i >= len(a.sessions) {
-		return
+	p := a.paneAt(a.focus)
+	if p == nil {
+		a.panes = []*pane{{}}
+		a.focus = 0
+		p = a.panes[0]
 	}
-	s := a.sessions[i]
-	s.setClosed()
-	s.term.Close()
-	if s.conn != nil {
-		s.conn.Close()
-	}
-	a.sessions = append(a.sessions[:i], a.sessions[i+1:]...)
-	if a.current >= len(a.sessions) {
-		a.current = len(a.sessions) - 1
-	}
-	if a.current < 0 {
-		a.current = 0
-	}
-	// The sidebar selection still names the tab that just closed; clear it
-	// so this frame's dispatch does not reopen it, while a later click on
-	// the same host still counts as a change.
-	if a.sel == s.id() {
-		a.sel = ""
-		a.handled = ""
-	}
-}
-
-// closeAll closes every tab, on the way out of the window.
-func (a *app) closeAll() {
-	for _, s := range a.sessions {
-		s.term.Close()
-		if s.conn != nil {
-			s.conn.Close()
-		}
-	}
+	p.sessions = append(p.sessions, s)
+	p.current = len(p.sessions) - 1
 }
 
 // errorConn shows a dial error in the terminal instead of a window that

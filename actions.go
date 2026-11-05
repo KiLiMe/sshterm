@@ -19,11 +19,12 @@ func (a *app) openForm() {
 func (a *app) editHost(i int) {
 	h := a.hosts[i]
 	a.form = form{
-		name: h.Name,
-		host: h.Host,
-		port: strconv.Itoa(h.port()),
-		user: h.User,
-		key:  h.Key,
+		name:  h.Name,
+		host:  h.Host,
+		port:  strconv.Itoa(h.port()),
+		user:  h.User,
+		key:   h.Key,
+		group: h.Group,
 	}
 	a.clearFormErr()
 	a.edit = i
@@ -43,17 +44,6 @@ func (a *app) deleteHost(i int) {
 		log.Printf("save hosts: %v", err)
 	}
 	a.closeID(id)
-}
-
-// closeID closes the tab of the session with this sidebar id, if it has one.
-func (a *app) closeID(id string) {
-	for i, s := range a.sessions {
-		if s.id() == id {
-			a.current = i
-			a.closeCurrent()
-			return
-		}
-	}
 }
 
 // askClose drops the current tab.
@@ -86,10 +76,11 @@ func (a *app) failForm(field, msg string) {
 // while it is not valid.
 func (a *app) submit() {
 	h := host{
-		Name: strings.TrimSpace(a.form.name),
-		Host: strings.TrimSpace(a.form.host),
-		User: strings.TrimSpace(a.form.user),
-		Key:  strings.TrimSpace(a.form.key),
+		Name:  strings.TrimSpace(a.form.name),
+		Host:  strings.TrimSpace(a.form.host),
+		User:  strings.TrimSpace(a.form.user),
+		Key:   strings.TrimSpace(a.form.key),
+		Group: strings.TrimSpace(a.form.group),
 	}
 	if port := strings.TrimSpace(a.form.port); port != "" {
 		n, err := strconv.Atoi(port)
@@ -156,14 +147,6 @@ func (a *app) hostIndex(id string) int {
 	return -1
 }
 
-// active is the session in front, or nil.
-func (a *app) active() *session {
-	if a.current < 0 || a.current >= len(a.sessions) {
-		return nil
-	}
-	return a.sessions[a.current]
-}
-
 // keepSecret stores the encrypted password of the host with this id, when
 // that host is saved.
 func (a *app) keepSecret(id, secret string) {
@@ -194,7 +177,6 @@ func (a *app) setLang(l string) {
 	}
 	a.settings.Lang = l
 	lang = l
-	a.applyMenu()
 	a.saveSettingsNow()
 }
 

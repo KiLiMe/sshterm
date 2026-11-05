@@ -13,7 +13,7 @@ var zh = map[string]string{
 	"＋ New":           "＋ 新建",
 	"Close":           "关闭",
 	"No session open": "没有打开的会话",
-	"Pick a host on the left, or add one with ＋ New.": "在左侧选一个主机，或用 ＋ 新建添加。",
+	"Pick a host in the panel, or add one with +.": "在右侧面板选一个主机，或用 + 添加。",
 
 	"Saved hosts": "已保存的主机",
 	"None yet.":   "还没有。",
@@ -62,6 +62,32 @@ var zh = map[string]string{
 	"Session": "会话",
 	"View":    "视图",
 	"Quit":    "退出",
+	"File":    "文件",
+	"Help":    "帮助",
+
+	"About sshterm":                          "关于 sshterm",
+	"A terminal and an SSH client, on mygo.": "终端与 SSH 客户端，基于 mygo。",
+
+	"Saved connections": "已保存的连接",
+	"Sessions":          "会话",
+	"Filter…":           "筛选…",
+	"Sort":              "排序",
+	"By name":           "按名称",
+	"By address":        "按地址",
+	"Close all tabs":    "关闭所有标签页",
+	"Split down":        "上下分屏",
+	"Split right":       "左右分屏",
+	"Unsplit":           "取消分屏",
+	"Reconnect":         "重新连接",
+	"Clear screen":      "清屏",
+	"Close tab":         "关闭标签页",
+	"Group":             "分组",
+	"Ungrouped":         "未分组",
+	"Open":              "打开",
+	"Edit…":             "编辑…",
+
+	"No hosts yet. Add one with +.": "还没有主机，用 + 添加。",
+	"No sessions open.":             "没有打开的会话。",
 }
 
 // lang is the language of the interface, "en" or "zh".

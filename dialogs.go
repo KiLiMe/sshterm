@@ -146,6 +146,9 @@ func (a *app) dialog(c *ui.Context) {
 				ui.Field(c, T("Name"), func() {
 					ui.TextInput(c.Key("form-name"), &a.form.name).Placeholder(T("Optional"))
 				})
+				ui.Field(c, T("Group"), func() {
+					ui.TextInput(c.Key("form-group"), &a.form.group).Placeholder(T("Optional"))
+				})
 				ui.Field(c, T("Host"), func() {
 					ui.TextInput(c.Key("form-host"), &a.form.host).Placeholder("example.com")
 				}).Error(a.fieldErr("host"))
@@ -194,7 +197,6 @@ func (a *app) settingsDialog(c *ui.Context) {
 					a.do(func() {
 						a.settingsOpen = false
 						a.saveSettingsNow()
-						a.applyMenu()
 					})
 				})
 			})
@@ -203,7 +205,27 @@ func (a *app) settingsDialog(c *ui.Context) {
 	if !open {
 		a.settingsOpen = false
 		a.saveSettingsNow()
-		a.applyMenu()
+	}
+}
+
+// aboutDialog names the app, its version, and what it is built on.
+func (a *app) aboutDialog(c *ui.Context) {
+	open := a.about
+	ui.Modal(c, &open, func() {
+		ui.Column(c).Gap(10).Padding(24).Width(380).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, iconTerminal.svg).Size(28, 28).TextColor(c.Theme().Accent)
+				ui.Text(c, "sshterm").FontSize(18).Bold()
+			})
+			ui.Text(c, T("A terminal and an SSH client, on mygo.")).FontSize(12).TextColor(c.Theme().TextMuted)
+			ui.Text(c, "github.com/KiLiMe/sshterm").FontSize(12).TextColor(c.Theme().TextMuted)
+			ui.Row(c).Justify(ui.End).Children(func() {
+				ui.PrimaryButton(c, T("Done")).OnClick(func() { a.do(func() { a.about = false }) })
+			})
+		})
+	})
+	if !open {
+		a.about = false
 	}
 }
 

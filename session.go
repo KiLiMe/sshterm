@@ -17,6 +17,9 @@ type session struct {
 	mu    sync.Mutex
 	title string
 	dead  bool
+	// size is the terminal size last reported, so the app asks for a frame
+	// only when a new one arrives.
+	size [2]int
 	// closed is set when the tab goes away, so the wait that follows a
 	// deliberate Close does not report its error as a connection failure.
 	closed bool
@@ -121,4 +124,15 @@ func (s *session) setDead() {
 	s.mu.Lock()
 	s.dead = true
 	s.mu.Unlock()
+}
+
+// setSize records the terminal's size, reporting whether it changed.
+func (s *session) setSize(cols, rows int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.size == [2]int{cols, rows} {
+		return false
+	}
+	s.size = [2]int{cols, rows}
+	return true
 }

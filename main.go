@@ -9,9 +9,22 @@ package main
 import (
 	"flag"
 	"log"
+	"os"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+)
+
+// capture is where -capture writes a screenshot of the window before it
+// quits, for checking the layout without a desktop.
+var capture string
+
+// mcpAddr is where -mcp serves the control interface, and mcpStdio is
+// whether it is served on the standard input and output instead.
+var (
+	mcpAddr  string
+	mcpStdio bool
 )
 
 func main() {
@@ -22,6 +35,9 @@ func main() {
 	flag.StringVar(&cfg.Key, "key", "", "private key file; default from ~/.ssh/config, then ~/.ssh/id_ed25519, id_rsa")
 	flag.StringVar(&cfg.Password, "password", "", "password, used when no key works")
 	flag.BoolVar(&cfg.InsecureHostKey, "insecure-hostkey", false, "accept any host key")
+	flag.StringVar(&capture, "capture", "", "write a PNG screenshot of the window here and quit")
+	flag.StringVar(&mcpAddr, "mcp", "", "serve the control interface on this address, as 127.0.0.1:7337")
+	flag.BoolVar(&mcpStdio, "mcp-stdio", false, "serve the control interface on stdin and stdout")
 	flag.Parse()
 
 	saved, err := loadHosts()
@@ -31,10 +47,15 @@ func main() {
 	set := loadSettings()
 	lang = set.Lang
 	a := &app{
-		hosts:    saved.Hosts,
-		insecure: cfg.InsecureHostKey,
-		settings: set,
-		remember: set.SavePasswords,
+		hosts:     saved.Hosts,
+		insecure:  cfg.InsecureHostKey,
+		settings:  set,
+		remember:  set.SavePasswords,
+		panes:     []*pane{{}},
+		splitPct:  50,
+		panelOpen: true,
+		collapsed: map[string]bool{},
+		sortBy:    "name",
 	}
 	a.langLabel = a.labelOf(a.settings.Lang)
 
@@ -46,10 +67,33 @@ func main() {
 			MinWidth:  520,
 			MinHeight: 320,
 			StateKey:  "main",
-			Content:   ui.View(a.view),
+			// The page draws the title bar, so the tabs and the panel reach
+			// the top of the window.
+			TitleBarStyle:  mygo.TitleBarHidden,
+			TitleBarHeight: 40,
+			Content:        ui.View(a.view),
 		})
-		a.applyMenu()
 		a.win.OnClosed(a.closeAll)
+		if mcpAddr != "" {
+			a.serveMCP(mcpAddr)
+		}
+		if mcpStdio {
+			go a.serveStdio()
+		}
+		if capture != "" {
+			go func() {
+				// The first frames lay the window out; a screenshot before
+				// that shows the empty background.
+				time.Sleep(1500 * time.Millisecond)
+				png, err := a.win.CapturePage()
+				if err != nil {
+					log.Printf("capture: %v", err)
+				} else if err := os.WriteFile(capture, png, 0o644); err != nil {
+					log.Printf("capture: %v", err)
+				}
+				a.win.Close()
+			}()
+		}
 		if cfg.Host != "" {
 			a.connect(host{Host: cfg.Host, Port: cfg.Port, User: cfg.User, Key: cfg.Key}, cfg.Password)
 		} else {
@@ -66,6 +110,8 @@ func main() {
 // form is what the dialog edits, as text since the inputs are.
 type form struct {
 	name, host, port, user, key, password string
+	// group is the panel group the host shows in, empty for ungrouped.
+	group string
 }
 
 // ask is a question a connection stopped at: the host key is unknown, or
@@ -85,13 +131,22 @@ type app struct {
 	hosts    []host
 	insecure bool
 
-	sessions []*session
-	current  int
+	panes []*pane
+	// focus is the pane the keyboard and the rail act on.
+	focus int
+	// sideBySide splits the panes left and right instead of top and bottom,
+	// and splitPct is how much of the window the first one takes.
+	sideBySide bool
+	splitPct   float32
 
-	// sel is the sidebar's choice; handled is the one acted on, so a
-	// choice connects once, and again after its tab closes.
-	sel     string
-	handled string
+	// panelOpen shows the panel; panelView is what it lists, and query
+	// filters it. collapsed remembers the groups it shows folded.
+	panelOpen bool
+	panelView int
+	query     string
+	collapsed map[string]bool
+	// sortBy orders the panel's hosts, by name or by address.
+	sortBy string
 
 	adding bool
 	// fromManage remembers that the form was opened from the host list, so
@@ -105,6 +160,7 @@ type app struct {
 	edit int
 
 	managing bool
+	about    bool
 	ask      *ask
 
 	// settings is what the app remembers about itself: the language, and
@@ -123,9 +179,6 @@ type app struct {
 	// winTitle is the window title last set, so it changes only when the
 	// remote title does.
 	winTitle string
-	// lastSize is the terminal size the status bar last showed, so a new
-	// one can ask for a frame.
-	lastSize [2]int
 }
 
 // do runs fn on the UI thread and redraws, which a click handler needs:
