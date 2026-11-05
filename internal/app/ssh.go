@@ -164,6 +164,23 @@ func (c config) addr() string {
 	return net.JoinHostPort(c.Host, strconv.Itoa(port))
 }
 
+// sshFile is what ~/.ssh/config says. It is a variable so a test can
+// answer for it, without a file in the way.
+var sshFile sshSettings = sshConfigFile{}
+
+// sshSettings is the part of the ssh_config package the app uses.
+type sshSettings interface {
+	Get(alias, key string) string
+	GetAll(alias, key string) []string
+	Default(key string) string
+}
+
+type sshConfigFile struct{}
+
+func (sshConfigFile) Get(alias, key string) string      { return ssh_config.Get(alias, key) }
+func (sshConfigFile) GetAll(alias, key string) []string { return ssh_config.GetAll(alias, key) }
+func (sshConfigFile) Default(key string) string         { return ssh_config.Default(key) }
+
 // sshConfig fills in what ~/.ssh/config says about the host, the way ssh
 // reads it: the name in the form may be a Host alias, whose HostName is
 // the real one, and the block may give the user, the port, the key, and
@@ -173,7 +190,7 @@ func sshConfig(cfg config) config {
 	if alias == "" {
 		return cfg
 	}
-	if name := ssh_config.Get(alias, "HostName"); name != "" && name != alias && name != "%h" {
+	if name := sshFile.Get(alias, "HostName"); name != "" && name != alias && name != "%h" {
 		cfg.Host = expandTokens(name, alias)
 	}
 	if cfg.User == "" {
@@ -187,15 +204,15 @@ func sshConfig(cfg config) config {
 		}
 	}
 	if cfg.Key == "" {
-		for _, file := range ssh_config.GetAll(alias, "IdentityFile") {
-			if file == ssh_config.Default("IdentityFile") {
+		for _, file := range sshFile.GetAll(alias, "IdentityFile") {
+			if file == sshFile.Default("IdentityFile") {
 				continue // what the package says when the file names none
 			}
 			cfg.Key = expandTokens(file, cfg.Host)
 			break
 		}
 	}
-	if jump := sshValue(alias, "ProxyJump"); !strings.EqualFold(jump, "none") {
+	if jump := sshValue(alias, "ProxyJump"); cfg.Jump == "" && !strings.EqualFold(jump, "none") {
 		cfg.Jump = jump
 	}
 	return cfg
@@ -205,8 +222,8 @@ func sshConfig(cfg config) config {
 // answer would only be the package's default, as Port 22 and a key that
 // OpenSSH stopped using in 2005.
 func sshValue(alias, key string) string {
-	value := ssh_config.Get(alias, key)
-	if value == ssh_config.Default(key) {
+	value := sshFile.Get(alias, key)
+	if value == sshFile.Default(key) {
 		return ""
 	}
 	return value
@@ -233,12 +250,15 @@ func jumpHost(spec string) config {
 }
 
 // expandTokens replaces the parts of an ssh_config value that name the
-// home directory and the host, which the file may write as %d and %h.
+// home directory and the host, which the file may write as ~, %d and %h.
 func expandTokens(value, hostname string) string {
+	home, _ := os.UserHomeDir()
+	if strings.HasPrefix(value, "~/") {
+		value = filepath.Join(home, value[2:])
+	}
 	if !strings.Contains(value, "%") {
 		return value
 	}
-	home, _ := os.UserHomeDir()
 	value = strings.ReplaceAll(value, "%%", "\x00")
 	value = strings.ReplaceAll(value, "%d", home)
 	value = strings.ReplaceAll(value, "%h", hostname)

@@ -181,7 +181,13 @@ func (st *State) HostsIn() []host {
 		if st.SortBy == "name" {
 			return strings.ToLower(out[i].Label()) < strings.ToLower(out[j].Label())
 		}
-		return strings.ToLower(out[i].ID()) < strings.ToLower(out[j].ID())
+		// By address: the host first, so the order does not change with
+		// the user, then the port.
+		hi, hj := strings.ToLower(out[i].Host), strings.ToLower(out[j].Host)
+		if hi != hj {
+			return hi < hj
+		}
+		return out[i].DialPort() < out[j].DialPort()
 	})
 	return out
 }
