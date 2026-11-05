@@ -128,53 +128,297 @@ func (st *State) manageDialog(c *myui.Context) {
 	}
 }
 
-// dialog edits one host: the fields of a Form, with the complaint of the
-// field that has it under that field.
-func (st *State) dialog(c *myui.Context) {
-	open := st.Adding
-	title := T("New connection")
+// dialog is the new-session dialog: the kinds of session along the top,
+// the pages of the chosen one on the left, the page itself on the right.
+// Only SSH is built; the rest is the frame the others grow in.
+// DialogTitle is what the connection dialog is called: a new session, or
+// the host being edited.
+func (st *State) DialogTitle() string {
 	if st.Edit >= 0 {
-		title = T("Edit connection")
+		return T("Edit connection")
+	}
+	return T("New session")
+}
+
+// DialogView draws the connection dialog, in a window of its own: the card
+// fills the window, which the user can move anywhere, past the edge of the
+// screen too.
+func DialogView(c *myui.Context, st *State) {
+	st.WindowW, st.WindowH = c.Size()
+	t := c.Theme()
+	myui.Column(c).Fill().Background(t.Background).Children(func() {
+		st.dialogBar(c, st.DialogTitle())
+		st.dialogBody(c)
+		st.dialogFooter(c)
+	})
+}
+
+// dialogBody is the tabs, the tree of pages, and the page itself.
+func (st *State) dialogBody(c *myui.Context) {
+	st.dialogTabs(c)
+	myui.Row(c).Grow(1).Shrink(1).FillWidth().AlignItems(myui.Stretch).Children(func() {
+		st.dialogTree(c)
+		myui.Scroll(c).Grow(1).FillHeight().Children(func() {
+			myui.Column(c).FillWidth().Padding(18, 18).Gap(10).Children(func() {
+				st.dialogPage(c)
+			})
+		})
+	})
+}
+
+// dialogBar is the strip the dialog is titled with.
+func (st *State) dialogBar(c *myui.Context, title string) {
+	t := c.Theme()
+	// The bar is the window's title bar: the window has none of its own,
+	// so the bar is what drags it, and its ✕ is what closes it.
+	myui.Row(c).Height(40).Shrink(0).FillWidth().Padding(0, 12).Gap(8).
+		Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).
+		AlignItems(myui.Center).Children(func() {
+		myui.Text(c, title).FontSize(12).Bold().TextColor(t.Text).SingleLine().DragWindow()
+		myui.Spacer(c).DragWindow()
+		x := myui.Box(c).Size(20, 20).Shrink(0).Radius(4).AlignItems(myui.Center).
+			Justify(myui.Center).Cursor(myui.CursorPointer).Label(T("Close"))
+		if x.Hovered() {
+			x.Background(t.SurfaceHover)
+		}
+		x.Children(func() {
+			myui.Icon(c, iconClose.svg).Size(12, 12).TextColor(t.TextMuted)
+		})
+		if x.Clicked() {
+			st.Act.Do(st.Act.CloseForm)
+		}
+	})
+}
+
+// dialogTabs is the row of kinds of session the dialog can add.
+func (st *State) dialogTabs(c *myui.Context) {
+	t := c.Theme()
+	myui.Row(c).Height(38).Shrink(0).FillWidth().Background(t.Surface).
+		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+		for i := TabShell; i <= TabSerial; i++ {
+			i := i
+			name := tabLabel(i)
+			on := i == st.NewTab
+			tab := myui.Row(c).Grow(1).FillHeight().AlignItems(myui.Center).
+				Justify(myui.Center).Cursor(myui.CursorPointer).Label(name)
+			switch {
+			case on:
+				tab.Background(t.Background)
+			case tab.Hovered():
+				tab.Background(t.SurfaceHover)
+			}
+			tab.Children(func() {
+				ink := t.TextMuted
+				if on {
+					ink = t.Text
+				}
+				myui.Text(c, name).FontSize(12).TextColor(ink)
+			})
+			if tab.Clicked() {
+				st.Act.Do(func() { st.NewTab = i })
+			}
+		}
+	})
+}
+
+// page is one line of the dialog's tree: a page the right side shows, or
+// a heading that only groups the pages under it.
+type page struct {
+	key   string
+	label string
+	depth int
+	head  bool
+}
+
+// pages is the tree of the new-session dialog, as the dialog shows it.
+var pages = []page{
+	{key: "session", label: "Session"},
+	{key: "terminal", label: "Terminal", head: true},
+	{key: "bell", label: "Bell", depth: 1},
+	{key: "mode", label: "Mode", depth: 1},
+	{key: "keyboard", label: "Keyboard", depth: 1},
+	{key: "security", label: "Security", depth: 1},
+	{key: "log", label: "Log", depth: 1},
+	{key: "window", label: "Window", head: true},
+	{key: "selection", label: "Selection", depth: 1},
+	{key: "ssh", label: "SSH", head: true},
+	{key: "connection", label: "Connection", depth: 1},
+	{key: "proxy", label: "Proxy", depth: 1},
+	{key: "auth", label: "Authentication", depth: 1},
+	{key: "agent", label: "Agent", depth: 1},
+	{key: "password", label: "Password", depth: 1},
+	{key: "kex", label: "Key exchange", depth: 1},
+	{key: "mac", label: "MAC hash", depth: 1},
+	{key: "pubkey", label: "Public key", depth: 1},
+	{key: "sftp", label: "SFTP", depth: 1},
+	{key: "x11", label: "X11", depth: 1},
+	{key: "modem", label: "X/Y/Z Modem", depth: 1},
+}
+
+// dialogTree is the left side of the dialog: the pages of the session.
+func (st *State) dialogTree(c *myui.Context) {
+	t := c.Theme()
+	myui.Column(c).Width(200).FillHeight().Shrink(0).Background(t.Surface).
+		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
+		myui.Scroll(c).Grow(1).Children(func() {
+			myui.Column(c).Padding(8, 10).Gap(1).Children(func() {
+				for _, p := range pages {
+					p := p
+					row := myui.Row(c).Key("page:"+p.key).Height(26).Shrink(0).Gap(6).Radius(5).
+						Padding(0, 8).AlignItems(myui.Center)
+					if p.depth > 0 {
+						row.PaddingStart(22)
+					}
+					sel := st.NewSection == p.key
+					switch {
+					case sel:
+						row.Background(t.Selection)
+					case row.Hovered() && !p.head:
+						row.Background(t.SurfaceHover)
+					}
+					if p.head {
+						row.Cursor(myui.CursorDefault)
+					} else {
+						row.Cursor(myui.CursorPointer)
+					}
+					row.Children(func() {
+						if p.head {
+							myui.Icon(c, iconDown.svg).Size(12, 12).TextColor(t.TextMuted)
+						}
+						ink := t.Text
+						if p.head {
+							ink = t.TextMuted
+						}
+						myui.Text(c, T(p.label)).FontSize(12).TextColor(ink).SingleLine()
+					})
+					if !p.head && row.Clicked() {
+						st.Act.Do(func() { st.NewSection = p.key })
+					}
+				}
+			})
+		})
+	})
+}
+
+// dialogPage is the right side: the page the tree picked, or what the
+// session still has not got.
+func (st *State) dialogPage(c *myui.Context) {
+	if st.NewTab != TabSSH {
+		st.pageNote(c, tabLabel(st.NewTab), T("Not built yet."))
+		return
+	}
+	if st.NewSection != "" && st.NewSection != "session" {
+		st.pageNote(c, pageLabel(st.NewSection), T("Not built yet."))
+		return
 	}
 	passwordHelp := "Only when no key works. Never saved."
 	if st.Settings.SavePasswords {
 		passwordHelp = "Only when no key works. Saved encrypted."
 	}
-	myui.Modal(c, &open, func() {
-		myui.Column(c).Gap(10).Padding(20).Width(440).Children(func() {
-			myui.Text(c, title).FontSize(16).Bold()
-			myui.Form(c, func() {
-				myui.Field(c, T("Name"), func() {
-					myui.TextInput(c.Key("form-name"), &st.Form.Name).Placeholder(T("Optional"))
-				})
-				myui.Field(c, T("Group"), func() {
-					myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("Optional"))
-				})
-				myui.Field(c, T("Host"), func() {
-					myui.TextInput(c.Key("form-host"), &st.Form.Host).Placeholder("example.com")
-				}).Error(st.fieldErr("host"))
-				myui.Field(c, T("Port"), func() {
-					myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder("22").Width(80)
-				}).Error(st.fieldErr("port"))
-				myui.Field(c, T("User"), func() {
-					myui.TextInput(c.Key("form-user"), &st.Form.User).Placeholder(T("me"))
-				})
-				myui.Field(c, T("Key"), func() {
-					myui.TextInput(c.Key("form-key"), &st.Form.Key).Placeholder("~/.ssh/id_ed25519")
-				}).Description(T("Empty tries ~/.ssh/id_ed25519, then id_rsa, id_ecdsa"))
-				myui.Field(c, T("Password"), func() {
-					myui.TextInput(c.Key("form-password"), &st.Form.Password).Password()
-				}).Description(T(passwordHelp))
-			})
-			myui.Row(c).Gap(8).Justify(myui.End).Children(func() {
-				myui.Button(c, T("Cancel")).OnClick(func() { st.Act.Do(st.Act.CloseForm) })
-				myui.PrimaryButton(c, T("Connect")).OnClick(func() { st.Act.Do(st.Act.Submit) })
+	myui.Form(c, func() {
+		myui.Field(c, T("Name"), func() {
+			myui.TextInput(c.Key("form-name"), &st.Form.Name).Placeholder(T("Optional"))
+		})
+		myui.Field(c, T("Host"), func() {
+			myui.TextInput(c.Key("form-host"), &st.Form.Host).Placeholder(T("[user@]host"))
+		}).Error(st.fieldErr("host"))
+		myui.Field(c, T("Port"), func() {
+			myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder("22").Width(90)
+		}).Error(st.fieldErr("port"))
+		myui.Field(c, T("Label"), func() {
+			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
+				st.colorSwatch(c)
+				myui.Select(c, &st.Form.Color, tabColors).Width(150)
 			})
 		})
+		myui.Field(c, T("Group"), func() {
+			myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
+		})
+		myui.Field(c, T("Terminal"), func() {
+			myui.TextInput(c.Key("form-terminal"), &st.Form.Terminal).Placeholder("xterm-256color")
+		})
+		myui.Field(c, T("System"), func() {
+			myui.TextInput(c.Key("form-system"), &st.Form.System).Placeholder("linux")
+		})
+		myui.Field(c, T("Charset"), func() {
+			myui.TextInput(c.Key("form-charset"), &st.Form.Charset).Placeholder("UTF-8")
+		})
+		myui.Field(c, T("Description"), func() {
+			myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
+		})
+		myui.Field(c, T("SFTP"), func() {
+			myui.Checkbox(c, &st.Form.SFTP, T("Show a file browser for this host"))
+		}).Description(T("Remembered; the browser is not written yet."))
+		myui.Field(c, T("User"), func() {
+			myui.TextInput(c.Key("form-user"), &st.Form.User).Placeholder(T("me"))
+		})
+		myui.Field(c, T("Key"), func() {
+			myui.TextInput(c.Key("form-key"), &st.Form.Key).Placeholder("~/.ssh/id_ed25519")
+		}).Description(T("Empty tries ~/.ssh/id_ed25519, then id_rsa, id_ecdsa"))
+		myui.Field(c, T("Password"), func() {
+			myui.TextInput(c.Key("form-password"), &st.Form.Password).Password()
+		}).Description(T(passwordHelp))
 	})
-	if !open {
-		st.Act.CloseForm()
+}
+
+// colorSwatch shows the colour the label field has chosen.
+func (st *State) colorSwatch(c *myui.Context) {
+	t := c.Theme()
+	box := myui.Box(c).Size(22, 22).Shrink(0).Radius(5).Border(1, t.Border)
+	if ink := colorOf(st.Form.Color); ink.A > 0 {
+		box.Background(ink)
 	}
+}
+
+// dialogFooter is the row of what the dialog can do.
+func (st *State) dialogFooter(c *myui.Context) {
+	t := c.Theme()
+	myui.Row(c).Height(54).Shrink(0).FillWidth().Padding(0, 14).Gap(8).
+		AlignItems(myui.Center).Background(t.Surface).BorderWidth(1, 0, 0, 0).
+		BorderColor(t.Border).Children(func() {
+		myui.Button(c, T("Edit default settings… (E)")).Disabled(true)
+		myui.Spacer(c)
+		myui.Button(c, T("Cancel")).OnClick(func() { st.Act.Do(st.Act.CloseForm) })
+		save := myui.PrimaryButton(c, T("Save"))
+		if st.NewTab != TabSSH {
+			save.Disabled(true)
+		}
+		save.OnClick(func() { st.Act.Do(st.Act.Submit) })
+	})
+}
+
+// pageNote is what a page says while it has nothing to show.
+func (st *State) pageNote(c *myui.Context, title, note string) {
+	t := c.Theme()
+	myui.Column(c).FillWidth().Gap(6).Padding(0, 40).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, title).FontSize(13).Bold().TextColor(t.TextMuted)
+		myui.Text(c, note).FontSize(12).TextColor(t.TextMuted)
+	})
+}
+
+// tabLabel is what a kind of session is called in the dialog's tabs.
+func tabLabel(tab int) string {
+	switch tab {
+	case TabShell:
+		return T("Shell")
+	case TabSSH:
+		return "SSH"
+	case TabTelnet:
+		return T("Telnet")
+	case TabTCP:
+		return T("Tcp")
+	}
+	return T("Serial")
+}
+
+// pageLabel is what a page of the dialog is called.
+func pageLabel(key string) string {
+	for _, p := range pages {
+		if p.key == key {
+			return T(p.label)
+		}
+	}
+	return key
 }
 
 // settingsDialog holds the two things the app remembers about itself.

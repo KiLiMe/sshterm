@@ -12,6 +12,7 @@ import (
 // view builds a frame of the window.
 func (st *State) view(c *myui.Context) {
 	st.Dark = c.Theme().Dark
+	st.WindowW, st.WindowH = c.Size()
 	st.HasTermFocus = false
 	st.Act.SyncTitle(st.Active())
 	myui.Column(c).Fill().Children(func() {
@@ -25,9 +26,6 @@ func (st *State) view(c *myui.Context) {
 	})
 	if st.MenuOpen >= 0 {
 		st.menuPopup(c)
-	}
-	if st.Adding {
-		st.dialog(c)
 	}
 	if st.Managing {
 		st.manageDialog(c)
@@ -141,6 +139,9 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) {
 		tab.Background(t.SurfaceHover)
 	}
 	tab.Children(func() {
+		if ink := colorOf(s.Host.Color); ink.A > 0 {
+			myui.Box(c).Size(6, 6).Shrink(0).Radius(3).Background(ink)
+		}
 		myui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(12, 12).TextColor(t.TextMuted)
 		myui.Text(c, s.TabLabel()).FontSize(12).SingleLine().TextColor(t.Text)
 		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).

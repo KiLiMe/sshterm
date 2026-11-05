@@ -6,6 +6,8 @@ import (
 	myui "github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
+
+	"sshterm/internal/store"
 )
 
 // What the panel lists.
@@ -36,7 +38,15 @@ func (st *State) panel(c *myui.Context) {
 			myui.SearchField(c, &st.Query).Placeholder(T("Filter…")).Grow(1).MinWidth(0)
 			st.panelMenus(c)
 		})
-		myui.Scroll(c).Grow(1).Children(func() {
+		myui.Scroll(c).Grow(1).ContextMenu(func(m *myui.Menu) {
+			if m.Item(T("New session (N)")).Chosen() {
+				st.Act.Do(st.Act.OpenForm)
+			}
+			m.Submenu(T("Import (I)"), func(m *myui.Menu) {
+				m.Item(T("From ~/.ssh/config")).Disabled(true)
+				m.Item(T("From PuTTY")).Disabled(true)
+			})
+		}).Children(func() {
 			myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
 				if st.PanelView == ViewSessions {
 					st.sessionList(c)
@@ -77,8 +87,12 @@ func (st *State) panelMenus(c *myui.Context) {
 	})
 }
 
-// hostTree is the saved hosts, in their groups, the ungrouped ones last.
+// hostTree is the local shells and the saved hosts, in their groups, the
+// ungrouped ones last.
 func (st *State) hostTree(c *myui.Context) {
+	if st.shellsMatch() {
+		st.shellGroup(c)
+	}
 	list := st.HostsIn()
 	if len(list) == 0 {
 		st.panelNote(c, T("No hosts yet. Add one with +."))
@@ -118,6 +132,107 @@ func hostsIn(list []host, g string) []host {
 		}
 	}
 	return out
+}
+
+// shellsMatch is whether the filter lets the local shells through.
+func (st *State) shellsMatch() bool {
+	q := strings.ToLower(strings.TrimSpace(st.Query))
+	if q == "" {
+		return true
+	}
+	return strings.Contains("shell", q) || strings.Contains("cmd", q) ||
+		strings.Contains("powershell", q) || strings.Contains(strings.ToLower(T("Shell sessions")), q)
+}
+
+// shells are the local shells the panel always offers: the elevated ones
+// first, as a menu of them reads. Nothing runs the elevated ones yet.
+var shells = []struct {
+	shell string
+	admin bool
+}{
+	{"cmd", true},
+	{"powershell", true},
+	{"cmd", false},
+	{"powershell", false},
+}
+
+// shellGroup is the local shells, above the saved hosts.
+func (st *State) shellGroup(c *myui.Context) {
+	t := c.Theme()
+	open := !st.Collapsed["shells"]
+	row := myui.Row(c).Key("group:shells").Height(28).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
+	if row.Hovered() {
+		row.Background(t.SurfaceHover)
+	}
+	row.Children(func() {
+		myui.Icon(c, pick(open, iconDown, iconRight).svg).Size(14, 14).TextColor(t.TextMuted)
+		myui.Icon(c, pick(open, iconFolderOn, iconFolder).svg).Size(14, 14).TextColor(t.Accent)
+		myui.Text(c, T("Shell sessions")).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
+	})
+	if row.Clicked() {
+		st.Act.Do(func() { st.Collapsed["shells"] = open })
+	}
+	if !open {
+		return
+	}
+	for _, s := range shells {
+		st.shellRow(c, s.shell, s.admin)
+	}
+}
+
+// shellRow is one local shell: a click opens it, unless it asks for
+// rights the app cannot take yet.
+func (st *State) shellRow(c *myui.Context, shell string, admin bool) {
+	t := c.Theme()
+	id := store.ShellID(shell, admin)
+	label := shell
+	if admin {
+		label = "admin:" + shell
+	}
+	row := myui.Row(c).Key("shell:"+id).Height(28).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(6).AlignItems(myui.Center).PaddingStart(26)
+	if !admin {
+		row.Cursor(myui.CursorPointer)
+	}
+	switch {
+	case st.Has(id):
+		row.Background(t.Selection)
+	case row.Hovered() && !admin:
+		row.Background(t.SurfaceHover)
+	}
+	row.Children(func() {
+		ink := t.TextMuted
+		if admin {
+			ink = ink.Alpha(0.35)
+		}
+		if shell == "powershell" {
+			// The blue mark the shell's own icon has.
+			badge := t.Accent
+			mark := t.AccentText
+			if admin {
+				badge, mark = badge.Alpha(0.35), mark.Alpha(0.35)
+			}
+			myui.Box(c).Size(14, 14).Shrink(0).Radius(2).Background(badge).
+				AlignItems(myui.Center).Justify(myui.Center).Children(func() {
+				myui.Text(c, "PS").FontSize(7).Bold().TextColor(mark)
+			})
+		} else {
+			myui.Icon(c, iconTerminal.svg).Size(14, 14).TextColor(ink)
+		}
+		name := t.Text
+		if admin {
+			name = t.TextMuted
+		}
+		myui.Text(c, label).FontSize(12).TextColor(name).Grow(1).SingleLine()
+	})
+	if admin {
+		row.Tooltip(T("Runs elevated, which is not built yet."))
+		return
+	}
+	if row.Clicked() {
+		st.Act.Do(func() { st.Act.OpenShell(shell, false) })
+	}
 }
 
 // groupRow is a group's line, which folds its hosts.

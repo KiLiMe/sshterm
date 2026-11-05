@@ -22,11 +22,25 @@ saved connections on the right, and a rail of actions along the right edge.
 The panel lists the hosts in their groups, folded and unfolded, with a
 filter, a sort by name or address, and a `+` that saves a new host. Clicking
 a host opens it in a tab, or shows the tab it already has; right-clicking
-one edits or deletes it. The left rail switches the panel between hosts and
+one edits or deletes it. Above the hosts, `Shell sessions` holds the local
+shells — `cmd` and `powershell`, and the elevated ones dimmed until they
+run — each opening in a tab of its own. Right-clicking the panel's empty
+space offers `New session (N)` and `Import (I)`, the imports dimmed for now.
+The left rail switches the panel between hosts and
 open sessions, and splits the window; unsplitting keeps every tab, moving
 the ones of the pane that goes into the one that stays. The right rail acts
 on the terminal in front: reconnect, clear the screen, close the tab, and
 unsplit. Its buttons are drawn dim while there is no session to act on.
+
+`New session` is the frame the kinds of session will grow in: the tabs
+`Shell`, `SSH`, `Telnet`, `Tcp` and `Serial` along the top, the pages of the
+chosen one down the left — the session, the terminal, the window, SSH — and
+the page itself on the right. Only `SSH` is built, and of its pages only
+`Session`: name, host, port, label (a colour for the tab), group, terminal,
+system, charset, description, an SFTP toggle, user, key and password. The
+rest say `Not built yet.` The dialog opens in a window of its own, modal to
+the main one, so it can be moved anywhere, past the edge of the screen too,
+and it reopens where it was left; the page scrolls when the window is short.
 
 Typing keeps going to the terminal: a click on the band, the rails or the
 panel's empty space takes the keyboard away, so the terminal takes it back
@@ -98,7 +112,7 @@ retrying silently.
 | `internal/app/api.go` | the control interface: the tools, and what each does |
 | `internal/app/mcp.go` | the tools as a Model Context Protocol server, over HTTP and stdio |
 | `internal/ui/icons.go` | the Remix Icon set, embedded, and the icon button |
-| `internal/ui/dialogs.go` | the five modals: host form, host list, password/host-key question, settings, about |
+| `internal/ui/dialogs.go` | the modals: the new-session dialog, the host list, password/host-key question, settings, about |
 | `internal/app/actions.go` | what a click does: open/edit/delete a host, submit the form, keep a password |
 | `internal/app/conn.go` | sessions: dial, start, close, and `failConn` |
 | `internal/app/ssh.go` | `*ssh.Session` as the terminal's `Conn`, keys, `~/.ssh/config`, ProxyJump, known_hosts, TOFU |
@@ -171,7 +185,9 @@ The tools: `ui.state`, `ui.capture`, `hosts.list`, `hosts.add`,
 `sessions.focus`, `sessions.input`, `sessions.read`, `sessions.clear`,
 `layout.split`, `layout.unsplit`, `panel.show`, `panel.query`, `panel.sort`,
 `settings.get`, `settings.set`, `dialog.open`, `dialog.close`, `form.fill`,
-`form.submit`. Every call runs on the window's thread, as a click does, and
+`form.submit`. `sessions.open` takes a host's id, `local` for the local
+shell, or `shell:cmd` and `shell:powershell` for a named one. Every call
+runs on the window's thread, as a click does, and
 answers when the interface has caught up, so `ui.state` and `ui.capture`
 show the change a call made.
 

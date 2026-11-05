@@ -28,6 +28,33 @@ type Host struct {
 	Secret string `json:"secret,omitempty"`
 	// Group is the panel group the host shows in, empty for ungrouped.
 	Group string `json:"group,omitempty"`
+	// Shell is the program of a local shell session, "cmd" or
+	// "powershell", empty for a host reached over SSH.
+	Shell string `json:"shell,omitempty"`
+	// Admin asks for the shell to run elevated. Nothing runs it yet.
+	Admin bool `json:"admin,omitempty"`
+	// Color is the colour of the tab, as the palette names it, empty
+	// for the theme's own.
+	Color string `json:"color,omitempty"`
+	// Terminal is the TERM the session asks for, empty for
+	// xterm-256color.
+	Terminal string `json:"terminal,omitempty"`
+	// System is the kind of system the session is for, empty for linux.
+	System string `json:"system,omitempty"`
+	// Charset is the encoding the terminal reads, empty for UTF-8.
+	Charset string `json:"charset,omitempty"`
+	// Description is what the panel says about the host.
+	Description string `json:"description,omitempty"`
+	// SFTP is remembered for a file browser that is not written yet.
+	SFTP bool `json:"sftp,omitempty"`
+}
+
+// ShellID names a local shell session, so the same shell is one tab.
+func ShellID(shell string, admin bool) string {
+	if admin {
+		return "shell:admin:" + shell
+	}
+	return "shell:" + shell
 }
 
 // SavedPassword is the password this host kept, empty when there is none

@@ -52,15 +52,30 @@ func (s *Session) IsLocal() bool {
 // host's address.
 func (s *Session) ID() string {
 	if s.IsLocal() {
-		return store.LocalID
+		if s.Host.Shell == "" {
+			return store.LocalID
+		}
+		return store.ShellID(s.Host.Shell, s.Host.Admin)
 	}
 	return s.Host.ID()
+}
+
+// shellName is what a local shell session is called: "cmd", or
+// "admin:cmd" for the elevated one.
+func shellName(h store.Host) string {
+	if h.Admin {
+		return "admin:" + h.Shell
+	}
+	return h.Shell
 }
 
 // Addr is where the session goes: the local shell, or the address of the
 // host.
 func (s *Session) Addr() string {
 	if s.IsLocal() {
+		if s.Host.Shell != "" {
+			return shellName(s.Host)
+		}
 		return i18n.T("Local shell")
 	}
 	return s.Host.ID()
@@ -104,7 +119,11 @@ func (s *Session) TabLabel() string {
 	if s.Host.Host == "" {
 		// The local shell has a name of its own, translated like the rest
 		// of the interface; a saved host keeps the name it was given.
-		name = i18n.T("Local shell")
+		if s.Host.Shell != "" {
+			name = shellName(s.Host)
+		} else {
+			name = i18n.T("Local shell")
+		}
 	}
 	if s.dead {
 		name += " ✕"

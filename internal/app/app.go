@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/egoist/mygo"
+	myui "github.com/egoist/mygo/ui"
 
 	"sshterm/internal/session"
 	"sshterm/internal/ui"
@@ -16,6 +17,11 @@ type App struct {
 	// winTitle is the window title last set, so it changes only when the
 	// remote title does.
 	winTitle string
+	// dialog is the window the connection dialog has to itself, nil while
+	// it is shut. It is a window of its own so it can be moved anywhere,
+	// even past the edge of the screen, as the dialogs of other terminal
+	// apps can.
+	dialog *mygo.Window
 }
 
 // Quit closes the window, which ends the program.
@@ -29,7 +35,12 @@ func (a *App) Do(fn func()) {
 		fn()
 		return
 	}
-	a.Win.Update(fn)
+	a.Win.Update(func() {
+		fn()
+		if a.dialog != nil {
+			a.dialog.Invalidate()
+		}
+	})
 }
 
 // SyncTitle puts the active session's remote title in the title bar.
@@ -56,5 +67,59 @@ func (a *App) SyncTitle(s *session.Session) {
 func (a *App) Invalidate() {
 	if a.Win != nil {
 		a.Win.Invalidate()
+	}
+	if a.dialog != nil {
+		a.dialog.Invalidate()
+	}
+}
+
+// openDialog opens the connection dialog in a window of its own, modal to
+// the window that asked for it: it stays above that window, and closes
+// with it.
+func (a *App) openDialog() {
+	if a.Win == nil {
+		return
+	}
+	if a.dialog != nil {
+		a.dialog.SetTitle(a.DialogTitle())
+		a.dialog.Focus()
+		return
+	}
+	a.dialog = mygo.NewWindow(mygo.WindowOptions{
+		Title:     a.DialogTitle(),
+		Width:     720,
+		Height:    540,
+		MinWidth:  520,
+		MinHeight: 360,
+		Parent:    a.Win,
+		Modal:     true,
+		// The dialog draws its own bar, as the main window does, so the
+		// window brings no title bar and no buttons of its own: one ✕ in
+		// the bar, in the theme of the app.
+		TitleBarStyle:     mygo.TitleBarHidden,
+		TitleBarHeight:    40,
+		HideWindowButtons: true,
+		// Where the dialog was left is where it opens again, even off the
+		// screen.
+		StateKey: "connection-dialog",
+		Content: myui.View(func(c *myui.Context) {
+			ui.DialogView(c, a.State)
+		}),
+	})
+	// Closing the window, by its own button or by ours, is the same thing
+	// as cancelling the dialog.
+	a.dialog.OnClosed(func() {
+		a.dialog = nil
+		a.Adding = false
+		a.Invalidate()
+	})
+}
+
+// closeDialog closes the dialog's window, if it is open.
+func (a *App) closeDialog() {
+	w := a.dialog
+	a.dialog = nil
+	if w != nil {
+		w.Close()
 	}
 }

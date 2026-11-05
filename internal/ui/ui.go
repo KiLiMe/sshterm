@@ -20,6 +20,16 @@ import (
 // host is the saved host the panel lists.
 type host = store.Host
 
+// The kinds of session the new-session dialog offers. Only SSH is built;
+// the others are the frame the rest will grow in.
+const (
+	TabShell = iota
+	TabSSH
+	TabTelnet
+	TabTCP
+	TabSerial
+)
+
 // T is the text of the interface in the chosen language.
 func T(s string) string { return i18n.T(s) }
 
@@ -27,6 +37,8 @@ func T(s string) string { return i18n.T(s) }
 type Actions interface {
 	OpenForm()
 	OpenLocal()
+	// OpenShell opens a local shell by name: "cmd" or "powershell".
+	OpenShell(shell string, admin bool)
 	Connect(h store.Host, password string)
 	EditHost(i int)
 	DeleteHost(i int)
@@ -56,6 +68,33 @@ type Form struct {
 	Name, Host, Port, User, Key, Password string
 	// Group is the panel group the host shows in, empty for ungrouped.
 	Group string
+	// Color is the tab's colour, Terminal/System/Charset are what the
+	// session asks for, Description is a note, SFTP a toggle.
+	Color, Terminal, System, Charset, Description string
+	SFTP                                          bool
+}
+
+// tabColors is the palette a tab's colour comes from, in the order the
+// dialog offers it. The empty name means the theme's own colour.
+var tabColors = []string{"", "blue", "green", "orange", "red", "purple", "gray"}
+
+// colorOf is the colour the palette names, or no colour at all.
+func colorOf(name string) myui.Color {
+	switch name {
+	case "blue":
+		return myui.RGBA(0x35, 0x7a, 0xd6, 1)
+	case "green":
+		return myui.RGBA(0x2f, 0x9e, 0x54, 1)
+	case "orange":
+		return myui.RGBA(0xd8, 0x86, 0x1f, 1)
+	case "red":
+		return myui.RGBA(0xc4, 0x3b, 0x3b, 1)
+	case "purple":
+		return myui.RGBA(0x8b, 0x5c, 0xd6, 1)
+	case "gray":
+		return myui.RGBA(0x77, 0x7d, 0x86, 1)
+	}
+	return myui.Color{}
 }
 
 // HostKey is a host key a connection stopped at, before known_hosts has
@@ -126,6 +165,10 @@ type State struct {
 	// opened from the host list, and Edit is the host it edits, or -1.
 	Adding     bool
 	FromManage bool
+	// NewTab is the kind of session the dialog is adding (TabShell, TabSSH,
+	// …) and NewSection the page of it the tree picked.
+	NewTab     int
+	NewSection string
 	Form       Form
 	FormErr    string
 	// FormErrOn names the field FormErr belongs to, as the form shows it.
@@ -147,7 +190,10 @@ type State struct {
 	// prompt's checkbox.
 	Dark      bool
 	LangLabel string
-	Remember  bool
+	// WindowW and WindowH are the window's size, measured by view();
+	// the dialogs size themselves to fit it.
+	WindowW, WindowH float32
+	Remember         bool
 }
 
 // Active is the session of the tab in front of the focused pane.

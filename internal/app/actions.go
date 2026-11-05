@@ -16,25 +16,37 @@ func (a *App) OpenForm() {
 	a.clearFormErr()
 	a.Edit = -1
 	a.FromManage = false
+	a.NewTab = ui.TabSSH
+	a.NewSection = "session"
 	a.Adding = true
+	a.openDialog()
 }
 
 // editHost opens the form on the host at i.
 func (a *App) EditHost(i int) {
 	h := a.Hosts[i]
 	a.Form = ui.Form{
-		Name:  h.Name,
-		Host:  h.Host,
-		Port:  strconv.Itoa(h.DialPort()),
-		User:  h.User,
-		Key:   h.Key,
-		Group: h.Group,
+		Name:        h.Name,
+		Host:        h.Host,
+		Port:        strconv.Itoa(h.DialPort()),
+		User:        h.User,
+		Key:         h.Key,
+		Group:       h.Group,
+		Color:       h.Color,
+		Terminal:    h.Terminal,
+		System:      h.System,
+		Charset:     h.Charset,
+		Description: h.Description,
+		SFTP:        h.SFTP,
 	}
 	a.clearFormErr()
 	a.Edit = i
 	a.FromManage = true
+	a.NewTab = ui.TabSSH
+	a.NewSection = "session"
 	a.Managing = false
 	a.Adding = true
+	a.openDialog()
 }
 
 // deleteHost forgets the host at i and closes its tab, if open.
@@ -58,6 +70,7 @@ func (a *App) askClose() {
 // closeForm drops the form, back to the host list when it came from there.
 func (a *App) CloseForm() {
 	a.Adding = false
+	a.closeDialog()
 	if a.FromManage {
 		a.FromManage = false
 		a.Managing = true
@@ -80,11 +93,17 @@ func (a *App) failForm(field, msg string) {
 // while it is not valid.
 func (a *App) Submit() {
 	h := host{
-		Name:  strings.TrimSpace(a.Form.Name),
-		Host:  strings.TrimSpace(a.Form.Host),
-		User:  strings.TrimSpace(a.Form.User),
-		Key:   strings.TrimSpace(a.Form.Key),
-		Group: strings.TrimSpace(a.Form.Group),
+		Name:        strings.TrimSpace(a.Form.Name),
+		Host:        strings.TrimSpace(a.Form.Host),
+		User:        strings.TrimSpace(a.Form.User),
+		Key:         strings.TrimSpace(a.Form.Key),
+		Group:       strings.TrimSpace(a.Form.Group),
+		Color:       a.Form.Color,
+		Terminal:    strings.TrimSpace(a.Form.Terminal),
+		System:      strings.TrimSpace(a.Form.System),
+		Charset:     strings.TrimSpace(a.Form.Charset),
+		Description: strings.TrimSpace(a.Form.Description),
+		SFTP:        a.Form.SFTP,
 	}
 	if port := strings.TrimSpace(a.Form.Port); port != "" {
 		n, err := strconv.Atoi(port)
@@ -138,6 +157,7 @@ func (a *App) Submit() {
 	a.clearFormErr()
 	a.Adding = false
 	a.Edit = -1
+	a.closeDialog()
 	a.Connect(h, password)
 }
 

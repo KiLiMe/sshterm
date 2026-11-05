@@ -43,6 +43,9 @@ func (st *State) TitleText() string {
 		return "sshterm"
 	}
 	if s.Host.Host == "" {
+		if s.Host.Shell != "" {
+			return s.Host.Shell
+		}
 		return T("Local shell")
 	}
 	return s.Host.Label() + " — " + s.Addr()

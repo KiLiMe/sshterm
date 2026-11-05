@@ -37,13 +37,23 @@ var tools = []tool{
 		fn:     func(a *App, _ map[string]any) (any, error) { return a.uiState(), nil },
 	},
 	{
-		name:      "ui.capture",
-		desc:      "Saves a PNG of the window, and answers where it went.",
-		schema:    obj(map[string]any{"path": prop("string", "Where to write the PNG; the temp directory when empty.")}),
+		name: "ui.capture",
+		desc: "Saves a PNG of the window, and answers where it went.",
+		schema: obj(map[string]any{
+			"path":   prop("string", "Where to write the PNG; the temp directory when empty."),
+			"window": prop("string", `Which window: "main" (the default) or "dialog".`),
+		}),
 		offThread: true,
 		fn: func(a *App, args map[string]any) (any, error) {
 			if a.Win == nil {
 				return nil, errors.New("the window is not open")
+			}
+			win := a.Win
+			if argStr(args, "window") == "dialog" {
+				if a.dialog == nil {
+					return nil, errors.New("the dialog is not open")
+				}
+				win = a.dialog
 			}
 			path := argStr(args, "path")
 			if path == "" {
@@ -53,7 +63,7 @@ var tools = []tool{
 			if err != nil {
 				return nil, err
 			}
-			png, err := a.Win.CapturePage()
+			png, err := win.CapturePage()
 			if err != nil {
 				return nil, err
 			}
@@ -79,21 +89,33 @@ var tools = []tool{
 		name: "hosts.add",
 		desc: "Saves a host and answers it. Nothing is dialed: sessions.open opens it.",
 		schema: obj(map[string]any{
-			"name":     prop("string", "The name the tab and the panel show; the address when empty."),
-			"host":     prop("string", "Host name or address, or an alias of ~/.ssh/config."),
-			"port":     prop("integer", "Port; 22 when empty."),
-			"user":     prop("string", "User; the current one when empty."),
-			"key":      prop("string", "Private key file; the usual ones under ~/.ssh when empty."),
-			"password": prop("string", "Password, kept only with the Remember passwords setting on."),
-			"group":    prop("string", "The panel group it shows in; ungrouped when empty."),
+			"name":        prop("string", "The name the tab and the panel show; the address when empty."),
+			"host":        prop("string", "Host name or address, or an alias of ~/.ssh/config."),
+			"port":        prop("integer", "Port; 22 when empty."),
+			"user":        prop("string", "User; the current one when empty."),
+			"key":         prop("string", "Private key file; the usual ones under ~/.ssh when empty."),
+			"password":    prop("string", "Password, kept only with the Remember passwords setting on."),
+			"group":       prop("string", "The panel group it shows in; ungrouped when empty."),
+			"color":       prop("string", "The tab colour."),
+			"terminal":    prop("string", "The TERM; xterm-256color when empty."),
+			"system":      prop("string", "The system; linux when empty."),
+			"charset":     prop("string", "The charset; UTF-8 when empty."),
+			"description": prop("string", "A note about the host."),
+			"sftp":        prop("boolean", "Whether the host wants a file browser."),
 		}, "host"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			h := host{
-				Name:  strings.TrimSpace(argStr(args, "name")),
-				Host:  strings.TrimSpace(argStr(args, "host")),
-				User:  strings.TrimSpace(argStr(args, "user")),
-				Key:   strings.TrimSpace(argStr(args, "key")),
-				Group: strings.TrimSpace(argStr(args, "group")),
+				Name:        strings.TrimSpace(argStr(args, "name")),
+				Host:        strings.TrimSpace(argStr(args, "host")),
+				User:        strings.TrimSpace(argStr(args, "user")),
+				Key:         strings.TrimSpace(argStr(args, "key")),
+				Group:       strings.TrimSpace(argStr(args, "group")),
+				Color:       argStr(args, "color"),
+				Terminal:    strings.TrimSpace(argStr(args, "terminal")),
+				System:      strings.TrimSpace(argStr(args, "system")),
+				Charset:     strings.TrimSpace(argStr(args, "charset")),
+				Description: strings.TrimSpace(argStr(args, "description")),
+				SFTP:        argBoolDefault(args, "sftp", false),
 			}
 			if h.Host == "" {
 				return nil, errors.New("host: the address is empty")
@@ -162,12 +184,19 @@ var tools = []tool{
 	{
 		name:   "sessions.open",
 		desc:   "Opens a saved host, or the local shell, in the focused pane.",
-		schema: obj(map[string]any{"id": prop("string", "The host's id, or \"local\" for the local shell.")}, "id"),
+		schema: obj(map[string]any{"id": prop("string", "The host's id, \"local\" for the local shell, or \"shell:cmd\"/\"shell:powershell\" for a named one.")}, "id"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			id := argStr(args, "id")
 			if id == "" || id == localID {
 				a.OpenLocal()
 				return map[string]any{"opening": localID}, nil
+			}
+			if shell, ok := strings.CutPrefix(id, "shell:"); ok {
+				if strings.HasPrefix(shell, "admin:") {
+					return nil, fmt.Errorf("sessions: %q runs elevated, which is not built yet", id)
+				}
+				a.OpenShell(shell, false)
+				return map[string]any{"opening": id}, nil
 			}
 			i := a.HostIndex(id)
 			if i < 0 {
@@ -421,12 +450,18 @@ var tools = []tool{
 			"name": prop("string", "The name."), "host": prop("string", "The address."),
 			"port": prop("integer", "The port."), "user": prop("string", "The user."),
 			"key": prop("string", "The key file."), "password": prop("string", "The password."),
-			"group": prop("string", "The group."),
+			"group": prop("string", "The group."), "color": prop("string", "The tab colour."),
+			"terminal": prop("string", "The TERM."), "system": prop("string", "The system."),
+			"charset": prop("string", "The charset."), "description": prop("string", "The note."),
+			"sftp": prop("boolean", "Whether the host wants a file browser."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			for key, field := range map[string]*string{
 				"name": &a.Form.Name, "host": &a.Form.Host, "user": &a.Form.User,
 				"key": &a.Form.Key, "password": &a.Form.Password, "group": &a.Form.Group,
+				"color": &a.Form.Color, "terminal": &a.Form.Terminal,
+				"system": &a.Form.System, "charset": &a.Form.Charset,
+				"description": &a.Form.Description,
 			} {
 				if v, ok := args[key]; ok {
 					*field, _ = v.(string)
@@ -435,10 +470,16 @@ var tools = []tool{
 			if v, ok := args["port"]; ok {
 				a.Form.Port = fmt.Sprint(int(argNumber(v)))
 			}
+			if _, ok := args["sftp"]; ok {
+				a.Form.SFTP = argBool(args, "sftp")
+			}
 			a.Invalidate()
 			return map[string]any{
 				"name": a.Form.Name, "host": a.Form.Host, "port": a.Form.Port,
-				"user": a.Form.User, "group": a.Form.Group,
+				"user": a.Form.User, "group": a.Form.Group, "color": a.Form.Color,
+				"terminal": a.Form.Terminal, "system": a.Form.System,
+				"charset": a.Form.Charset, "description": a.Form.Description,
+				"sftp": a.Form.SFTP,
 			}, nil
 		},
 	},
@@ -543,14 +584,16 @@ func (a *App) uiState() map[string]any {
 		view = "sessions"
 	}
 	return map[string]any{
-		"title":  a.TitleText(),
-		"panes":  panes,
-		"split":  a.splitName(),
-		"panel":  map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy},
-		"dialog": a.DialogName(),
-		"menu":   a.MenuName(),
-		"lang":   lang(),
-		"dark":   a.Dark,
+		"title":       a.TitleText(),
+		"panes":       panes,
+		"split":       a.splitName(),
+		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy},
+		"dialog":      a.DialogName(),
+		"dialog_tab":  a.NewTab,
+		"dialog_page": a.NewSection,
+		"menu":        a.MenuName(),
+		"lang":        lang(),
+		"dark":        a.Dark,
 	}
 }
 
@@ -559,6 +602,8 @@ func (a *App) hostView(h host) map[string]any {
 	return map[string]any{
 		"id": h.ID(), "name": h.Name, "host": h.Host, "port": h.DialPort(),
 		"user": h.User, "group": h.Group,
+		"color": h.Color, "terminal": h.Terminal, "system": h.System,
+		"charset": h.Charset, "description": h.Description, "sftp": h.SFTP,
 		"key": h.Key != "", "password": h.SavedPassword() != "",
 		"open": a.hasSession(h.ID()),
 	}

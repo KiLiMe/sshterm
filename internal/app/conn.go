@@ -23,6 +23,32 @@ func (a *App) OpenLocal() {
 	a.start(&session.Session{Host: store.Host{Name: "Local shell"}}, terminal.Options{})
 }
 
+// OpenShell opens a tab of a local shell: "cmd" or "powershell", or
+// shows the one already open. The elevated ones are not built yet, so
+// asking for one does nothing.
+func (a *App) OpenShell(shell string, admin bool) {
+	if admin || shell == "" {
+		return
+	}
+	if a.Show(store.ShellID(shell, false)) {
+		return
+	}
+	a.start(&session.Session{Host: store.Host{Name: shell, Shell: shell}},
+		terminal.Options{Command: shellCommand(shell)})
+}
+
+// shellCommand is the program a named shell runs, empty for the user's
+// own shell.
+func shellCommand(shell string) []string {
+	switch shell {
+	case "cmd":
+		return []string{"cmd.exe"}
+	case "powershell":
+		return []string{"powershell.exe"}
+	}
+	return nil
+}
+
 // connect opens a tab for h, or shows the one already open, dialing off
 // the UI thread and adding the tab once the terminal can be built on it.
 func (a *App) Connect(h host, password string) {
