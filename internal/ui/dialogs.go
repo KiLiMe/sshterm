@@ -170,10 +170,13 @@ func (st *State) dialogBody(c *myui.Context) {
 func (st *State) dialogBar(c *myui.Context, title string) {
 	t := c.Theme()
 	// The bar is the window's title bar: the window has none of its own,
-	// so the bar is what drags it, and its ✕ is what closes it.
+	// so the bar is what drags it, and its ✕ is what closes it. A press
+	// starts a drag on the element it lands on, not on that element's
+	// parents, so the drag is on the row and on everything in it that is
+	// not the ✕: the title and the space beside it both move the window.
 	myui.Row(c).Height(40).Shrink(0).FillWidth().Padding(0, 12).Gap(8).
 		Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).
-		AlignItems(myui.Center).Children(func() {
+		AlignItems(myui.Center).DragWindow().Children(func() {
 		myui.Text(c, title).FontSize(12).Bold().TextColor(t.Text).SingleLine().DragWindow()
 		myui.Spacer(c).DragWindow()
 		x := myui.Box(c).Size(20, 20).Shrink(0).Radius(4).AlignItems(myui.Center).
@@ -428,6 +431,13 @@ func (st *State) settingsDialog(c *myui.Context) {
 		myui.Column(c).Gap(12).Padding(20).Width(460).Children(func() {
 			myui.Text(c, T("Settings")).FontSize(16).Bold()
 			myui.Form(c, func() {
+				myui.Field(c, T("Startup"), func() {
+					myui.RadioGroup(c, func() {
+						myui.Radio(c, &st.Settings.Startup, store.StartupNone, T("No session"))
+						myui.Radio(c, &st.Settings.Startup, store.StartupLast, T("Last session"))
+						myui.Radio(c, &st.Settings.Startup, store.StartupShell, T("Default terminal"))
+					})
+				}).Description(T("What the window opens with: nothing, the tabs it had when it last closed, or a local shell."))
 				myui.Field(c, T("Language"), func() {
 					if myui.Select(c, &st.LangLabel, []string{"English", "中文"}).Changed() {
 						st.Act.Do(func() { st.Act.SetLang(st.LangOf(st.LangLabel)) })

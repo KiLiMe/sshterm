@@ -10,8 +10,28 @@ import (
 // Settings is what the app remembers about itself: the language, and
 // whether to keep passwords.
 type Settings struct {
-	Lang          string `json:"lang,omitempty"`
-	SavePasswords bool   `json:"savePasswords,omitempty"`
+	Lang          string   `json:"lang,omitempty"`
+	SavePasswords bool     `json:"savePasswords,omitempty"`
+	Startup       string   `json:"startup,omitempty"`
+	Last          []string `json:"last,omitempty"`
+}
+
+// How the window starts: with nothing open, with the tabs it had when it was
+// last closed, or with a local shell.
+const (
+	StartupNone  = "none"
+	StartupLast  = "last"
+	StartupShell = "shell"
+)
+
+// StartupMode is the startup setting, with what an unset one means: the
+// tabs of the last time, as a terminal usually opens.
+func (s Settings) StartupMode() string {
+	switch s.Startup {
+	case StartupNone, StartupLast, StartupShell:
+		return s.Startup
+	}
+	return StartupLast
 }
 
 // SettingsPath is where the settings are saved.

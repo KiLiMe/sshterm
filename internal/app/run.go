@@ -39,6 +39,7 @@ func Run(o Options) {
 	}
 	set := loadSettings()
 	i18n.Set(set.Lang)
+	set.Startup = set.StartupMode()
 	st := &ui.State{
 		Hosts:     saved.Hosts,
 		Settings:  set,
@@ -69,7 +70,7 @@ func Run(o Options) {
 			TitleBarHeight: 40,
 			Content:        myui.View(func(c *myui.Context) { ui.View(c, a.State) }),
 		})
-		a.Win.OnClosed(a.CloseAll)
+		a.Win.OnClosed(a.onClosed)
 		if o.MCP != "" {
 			a.serveMCP(o.MCP)
 		}
@@ -93,9 +94,7 @@ func Run(o Options) {
 		if o.Host != "" {
 			a.Connect(host{Host: o.Host, Port: o.Port, User: o.User, Key: o.Key}, o.Password)
 		} else {
-			// The local shell first, which also shows the terminal works
-			// before any connection does.
-			a.OpenLocal()
+			a.startup()
 		}
 	})
 	if err := mygo.App.Run(); err != nil {

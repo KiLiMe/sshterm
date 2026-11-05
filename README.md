@@ -51,7 +51,14 @@ The interface is English or Chinese, Chinese by default on a Chinese
 Windows and switchable under `Settings…`; the choice goes to
 `%APPDATA%/sshterm/settings.json`.
 
-Flags still open a session at startup:
+`Settings…` also says what the window opens with: nothing (`无会话`), the
+tabs it had when it was last closed (`上次会话`), or a local shell
+(`默认终端`). The remembered tabs are saved beside the settings, as ids —
+`local`, `shell:cmd`, or a host's — so a session that cannot be opened any
+more (a host that was deleted) is simply skipped. `上次会话` is the default,
+which on a fresh profile means an empty window.
+
+Flags still open a session at startup, whatever the setting says:
 
 | flag | meaning |
 | --- | --- |

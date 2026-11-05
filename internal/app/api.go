@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"sshterm/internal/session"
+	"sshterm/internal/store"
 
 	"sshterm/internal/ui"
 )
@@ -383,6 +384,7 @@ var tools = []tool{
 			path, _ := configPath()
 			return map[string]any{
 				"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords,
+				"startup": a.Settings.StartupMode(), "last": a.lastSessions(),
 				"hosts": path,
 			}, nil
 		},
@@ -393,6 +395,7 @@ var tools = []tool{
 		schema: obj(map[string]any{
 			"lang":     prop("string", "\"en\" or \"zh\"."),
 			"remember": prop("boolean", "Whether passwords are kept."),
+			"startup":  prop("string", "\"none\", \"last\" or \"shell\"."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			if l := argStr(args, "lang"); l != "" {
@@ -405,9 +408,17 @@ var tools = []tool{
 				a.Settings.SavePasswords = argBool(args, "remember")
 				a.Remember = a.Settings.SavePasswords
 			}
+			if s := argStr(args, "startup"); s != "" {
+				switch s {
+				case store.StartupNone, store.StartupLast, store.StartupShell:
+					a.Settings.Startup = s
+				default:
+					return nil, fmt.Errorf("settings: the startup is none, last or shell, not %q", s)
+				}
+			}
 			a.SaveSettings()
 			a.Invalidate()
-			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords}, nil
+			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords, "startup": a.Settings.StartupMode()}, nil
 		},
 	},
 	{

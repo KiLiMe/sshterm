@@ -50,7 +50,12 @@ var zh = map[string]string{
 	"Host is required.":                      "主机不能为空。",
 	"Port must be a number from 1 to 65535.": "端口必须是 1 到 65535 之间的数字。",
 
-	"Settings":           "设置",
+	"Settings":         "设置",
+	"Startup":          "启动",
+	"No session":       "无会话",
+	"Last session":     "上次会话",
+	"Default terminal": "默认终端",
+	"What the window opens with: nothing, the tabs it had when it last closed, or a local shell.": "窗口打开时做什么：什么都不开、恢复上次关闭时的标签页，或开一个本地终端。",
 	"Language":           "语言",
 	"Passwords":          "密码",
 	"Remember passwords": "记住密码",
@@ -59,8 +64,7 @@ var zh = map[string]string{
 	"Saved.": "已保存。",
 
 	"Connected": "已连接", "Disconnected": "已断开",
-	"Closed":     "已关闭",
-	"No session": "没有会话",
+	"Closed": "已关闭",
 
 	"Session": "会话",
 	"View":    "视图",

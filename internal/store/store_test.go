@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -100,12 +101,30 @@ func TestSettings(t *testing.T) {
 	if s := LoadSettings("zh"); s.Lang != "zh" || s.SavePasswords {
 		t.Fatalf("settings from nowhere: %+v", s)
 	}
-	want := Settings{Lang: "en", SavePasswords: true}
+	want := Settings{Lang: "en", SavePasswords: true, Startup: StartupShell, Last: []string{"local", "shell:cmd"}}
 	if err := SaveSettings(want); err != nil {
 		t.Fatalf("SaveSettings: %v", err)
 	}
-	if got := LoadSettings("zh"); got != want {
+	got := LoadSettings("zh")
+	if got.Lang != want.Lang || got.SavePasswords != want.SavePasswords || got.Startup != want.Startup {
 		t.Fatalf("settings came back as %+v, want %+v", got, want)
+	}
+	if !slices.Equal(got.Last, want.Last) {
+		t.Fatalf("the remembered tabs came back as %v, want %v", got.Last, want.Last)
+	}
+}
+
+func TestStartupMode(t *testing.T) {
+	for _, tc := range []struct{ set, want string }{
+		{"", StartupLast},
+		{StartupNone, StartupNone},
+		{StartupLast, StartupLast},
+		{StartupShell, StartupShell},
+		{"nonsense", StartupLast},
+	} {
+		if got := (Settings{Startup: tc.set}).StartupMode(); got != tc.want {
+			t.Errorf("startup %q came back as %q, want %q", tc.set, got, tc.want)
+		}
 	}
 }
 
