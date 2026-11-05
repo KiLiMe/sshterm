@@ -2,3 +2,4 @@
 *.exe
 build/
 *.exe~
+*.exe.old

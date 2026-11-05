@@ -1,0 +1,122 @@
+# AGENTS.md — sshterm 交接
+
+写给下一个接手这个仓库的 AI（人也可以看）。行号按当前树写，改代码时顺手更新。
+
+## 一句话
+
+Go + [mygo](https://github.com/egoist/mygo) v0.7.4 的原生窗口 SSH 客户端；终端仿真是 mygo 的 terminal 插件（Ghostty 的 libghostty-vt）；无 webview、无 cgo。模块名 `sshterm`，Go 1.27.3。
+
+## 命令
+
+```pwsh
+go run ./cmd/sshterm                  # 按 settings 的启动方式启动
+go run ./cmd/sshterm -host h -user u -key ~/.ssh/id_ed25519
+go run ./cmd/sshterm -capture shot.png -mcp 127.0.0.1:7337
+go test ./...
+go tool mygo build                    # 产出 build/；mygo.json 里有 name/identifier/version/out/main
+```
+
+flag 全表在 `cmd/sshterm/main.go:16-27`：`-host -port -user -key -password -insecure-hostkey -capture -mcp -mcp-stdio`。
+
+## 依赖方向（硬规则，违反即循环导入）
+
+```
+cmd/sshterm -> internal/app -> {internal/ui, internal/session, internal/store, internal/i18n}
+internal/ui      -> {session, store, i18n, mygo/ui}   # 不 import app
+internal/session -> {store, i18n}                     # 只认 Terminal 接口 (internal/session/session.go:17)
+internal/store, internal/i18n -> 无内部依赖
+```
+
+`internal/ui` 要关窗口、重连、弹对话框，一律调 `ui.State.Act`（`ui.Actions` 接口，`internal/ui/ui.go:37`），实现在 `internal/app/actions.go`。这是项目唯一的分层缝，别绕过。
+
+## 核心不变量
+
+- `ui.State`（`internal/ui/ui.go:123`）是整窗状态，单实例；`ui.View(c, st)`（ui.go:281）只负责画它。
+- **每帧重置**的字段：`HasTermFocus`（`internal/ui/view.go:16`）、`HasSearchField`。只在 view() 里赋值，其它地方只读。
+- 焦点归还顺序不能改：先算 `SearchFocused`，再把键盘还给终端（`internal/ui/view.go:44-47`）。
+- 一个 `*terminal.Terminal` 只能挂到**一个** `terminal.View` 上（`internal/ui/view.go:85`）；切 pane/tab 时别复用同一个 Terminal 实例。
+- `internal/session` 是纯模型（`Set`/`Pane`，session.go:196/210），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
+- 模态对话框是**独立窗口**（`internal/app/app.go:79-117`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
+
+## 控制接口（自检主力）
+
+`-mcp 127.0.0.1:7337` 起 HTTP：`GET /health`、`GET /tools`、`POST /call`、`POST /mcp`（JSON-RPC 2.0，protocolVersion `2025-06-18`）；`-mcp-stdio` 是行分隔 JSON-RPC。
+
+- 工具表：`internal/app/api.go:33` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:22）。
+- `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
+- 其余经 `a.onUI`（api.go:541）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
+- 24 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear` `layout.split/unsplit` `panel.show/query/sort` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。
+- 无鉴权，只听 loopback；flag 一开，本机任何程序都能驱动窗口。
+
+改 UI 后的标准验证流程（无桌面也能跑）：
+
+1. 把 `$env:APPDATA` 指到临时目录，别动真实的 hosts/settings。
+2. 后台起 `go run ./cmd/sshterm -mcp 127.0.0.1:7337`。
+3. `Invoke-RestMethod http://127.0.0.1:7337/call -Method Post -ContentType application/json -Body '{"name":"ui.state","arguments":{}}'`
+4. `{"name":"ui.capture","arguments":{"path":"x.png","window":"main"}}` 看像素，`ui.state` 看结构。
+5. 收工 kill 掉。
+
+也可以只跑 `-capture`：内部 sleep 1500ms 再 `CapturePage()`（`internal/app/run.go:84-85`），截早了是空背景。
+
+## mygo v0.7.4 踩过的坑（都是真踩的）
+
+1. **Element 是 pass 作用域句柄**。跨帧保存会 panic：`ui: element from pass %d used in pass %d; keep a ui.Handle instead`（`mygo/ui/frame.go:106`）。要跨 pass，用 `ui.Handle`。
+2. `Element.Focused()`（`mygo/ui/input.go:1283`）**含 windowFocus**，窗口没焦点时永远 false；`Element.FocusWithin()`（`mygo/ui/input.go:1296`）沿父链、不含 windowFocus。字段焦点在 `afterInput` 里设置，**同一 pass 内查会滞后一帧**，所以只在 `view()` 末尾查（view.go:44）。
+3. **拖动窗口只认命中的 target 自己**带 `flagDragWindow`，不往父级找：`mygo/ui/input.go:371` 判 `target.flags&flagDragWindow != 0 && target.flags&(interactive&^flagDragWindow) == 0`。想让整条标题栏能拖，就让栏自己可拖，并别让子元素先吃掉按下事件。
+4. `Scroll` **必须有界高度**（`Grow(1).FillHeight()`，见 `internal/ui/dialogs.go:161`），否则内容会把卡片撑出窗口——修过一次的回归点。
+5. 模态卡片**不能用 `c.Size()` 量自己**（那是 modal 自身尺寸），用 `State.WindowW/H`（view.go:15 存）。
+6. `Window.Update(fn)` 在窗口线程执行并重绘；goroutine 里改状态必须走 `App.Do`（app.go:33）或 `App.Invalidate`（app.go:67），直接改只会等下一次意外重绘。
+7. `App.Do` 顺手 invalidate 了 `a.dialog`（app.go:33-45），对话框里的点击不需要额外刷新。
+8. `ui.Icon(c, s *myui.SVG)` 只吃 `.svg`；图标在 `internal/ui/icons.go`。`myui.RGBA(r, g, b uint8, alpha float32)`。
+9. 第一次 `NewWindow` 在返回**之前**就构了第一帧——`SyncTitle` 里 `a.Win == nil` 的分支就是为这个（app.go:47-58）。
+
+## 代码地图
+
+| 路径 | 行数 | 干什么 |
+| --- | --- | --- |
+| `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
+| `internal/app/run.go` | 103 | 组装 State/App，开主窗口，`-capture` 截图 |
+| `internal/app/app.go` | 125 | App：UI 线程调度、标题同步、模态对话框窗口 |
+| `internal/app/actions.go` | 213 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
+| `internal/app/api.go` | 707 | 24 个控制工具的 schema 与实现 |
+| `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
+| `internal/app/ssh.go` | 400 | `~/.ssh/config`、拨号、host key、ProxyJump |
+| `internal/app/conn.go` | 178 | 把 session 接到真实终端与连接上 |
+| `internal/app/panes.go` | 113 | 本地 shell / 面板数据的桥 |
+| `internal/app/startup.go` | 75 | 启动方式与「上次的 tab」 |
+| `internal/app/store.go` | 40 | hosts/settings 的读写包装 |
+| `internal/ui/ui.go` | 281 | State/Actions/Form/Ask 与面板的过滤排序 |
+| `internal/ui/view.go` | 176 | 一帧的全部布局 |
+| `internal/ui/dialogs.go` | 509 | 连接/管理/设置/关于/密码/主机密钥对话框 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 344/91/261/52 | 右面板、左右轨、菜单栏、标题栏 |
+| `internal/session/session.go` | 362 | Pane/Tab 模型与 Terminal 接口 |
+| `internal/store/config.go` `settings.go` `secret_windows.go` | 152/84/66 | hosts.json、settings.json、DPAPI |
+| `internal/i18n/i18n.go` + `lang_*.go` | 162/16/19 | 英文字面量 → 中文 map，系统语言探测 |
+
+## 测试现状
+
+`go test ./...` 绿。四个测试文件：
+
+- `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:169），测试替身回答它，不需要真文件。
+- `internal/session/session_test.go`（13 个）：Pane/Set 模型——加/切/关/拆/合、标题、尺寸变化。
+- `internal/store/store_test.go`（9 个）：路径、hosts 读写、settings、启动模式、密码。
+- `internal/ui/ui_test.go`（6 个）：面板的过滤/排序/分组（纯函数）。
+
+**UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍。
+
+## 约定
+
+- 界面文案英文写在代码里，中文进 `internal/i18n/i18n.go` 的 `zh` map；**查不到就保持英文**（故意的，漏翻能看见）。新增文案必须同时进 map。
+- 注释解释 why，不复述代码；每个包的头注释写职责边界。
+- 换行 LF：`.gitattributes` 是 `* text=auto eol=lf`。
+- 提交信息风格：`sshterm: <小写描述短语>`，空行后分段讲行为变化与修掉的 bug（`git log` 前几条就是模板）。
+- 落盘：`%AppData%\sshterm\hosts.json`（config.go:110）、`%AppData%\sshterm\settings.json`（settings.go:44）；密码走 DPAPI（secret_windows.go），文件 0600。
+
+## 已知问题 / TODO
+
+README 的 "Not done yet"：
+
+- passphrase 保护的密钥、ssh-agent（因此 `ProxyJump` 需要无口令密钥，或跳板机密码）
+- 端口转发、SFTP（表单里的 SFTP 开关目前只是个字段）
+- 记住窗口大小、split 比例；打开的 tab 已经能记住（`startup` = none/last/shell）
+- 新建会话对话框里只有 Shell 与 SSH 两页是真的；Telnet/TCP/Serial 是空壳（`internal/ui/ui.go:26-30` 的 Tab* 常量）
