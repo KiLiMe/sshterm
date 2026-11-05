@@ -1,0 +1,229 @@
+// panel.go is the right side of the window: the saved connections, in
+// their groups, or the tabs open, filtered by its search field.
+package ui
+
+import (
+	myui "github.com/egoist/mygo/ui"
+	"strconv"
+	"strings"
+)
+
+// What the panel lists.
+const (
+	ViewHosts = iota
+	ViewSessions
+)
+
+// panel is the saved connections or the sessions, and the field that
+// filters them.
+func (st *State) panel(c *myui.Context) {
+	if !st.PanelOpen {
+		return
+	}
+	t := c.Theme()
+	title, n := T("Saved connections"), len(st.Hosts)
+	if st.PanelView == ViewSessions {
+		title, n = T("Sessions"), len(st.All())
+	}
+	myui.Column(c).Key("panel").Width(272).FillHeight().Shrink(0).Background(t.Surface).
+		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
+		myui.Row(c).Padding(12, 12, 2, 14).Shrink(0).Gap(6).AlignItems(myui.Center).Children(func() {
+			myui.Text(c, strings.ToUpper(title)).FontSize(10).Bold().TextColor(t.TextMuted).
+				Grow(1).SingleLine()
+			myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
+		})
+		myui.Row(c).Padding(0, 10, 8, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {
+			myui.SearchField(c, &st.Query).Placeholder(T("Filter…")).Grow(1).MinWidth(0)
+			st.panelMenus(c)
+		})
+		myui.Scroll(c).Grow(1).Children(func() {
+			myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
+				if st.PanelView == ViewSessions {
+					st.sessionList(c)
+					return
+				}
+				st.hostTree(c)
+			})
+		})
+	})
+}
+
+// panelMenus is the panel's sort and more buttons.
+func (st *State) panelMenus(c *myui.Context) {
+	if add := iconButton(c, iconAdd, T("New connection…"), false); add.Clicked() {
+		st.Act.Do(st.Act.OpenForm)
+	}
+	sort := iconButton(c, iconSort, T("Sort"), false)
+	sort.Menu(func(m *myui.Menu) {
+		if m.Item(T("By name")).Checked(st.SortBy == "name").Chosen() {
+			st.Act.Do(func() { st.SortBy = "name" })
+		}
+		if m.Item(T("By address")).Checked(st.SortBy == "addr").Chosen() {
+			st.Act.Do(func() { st.SortBy = "addr" })
+		}
+	})
+	more := iconButton(c, iconMore, T("More"), false)
+	more.Menu(func(m *myui.Menu) {
+		if m.Item(T("Edit hosts…")).Chosen() {
+			st.Act.Do(func() { st.Managing = true })
+		}
+		if m.Item(T("Settings…")).Chosen() {
+			st.Act.Do(func() { st.SettingsOpen = true })
+		}
+		m.Separator()
+		if m.Item(T("Close all tabs")).Chosen() {
+			st.Act.Do(st.Act.CloseAll)
+		}
+	})
+}
+
+// hostTree is the saved hosts, in their groups, the ungrouped ones last.
+func (st *State) hostTree(c *myui.Context) {
+	list := st.HostsIn()
+	if len(list) == 0 {
+		st.panelNote(c, T("No hosts yet. Add one with +."))
+		return
+	}
+	names := groups(list)
+	for _, g := range names {
+		st.groupRow(c, g, g, len(hostsIn(list, g)))
+		if st.Collapsed[g] {
+			continue
+		}
+		for _, h := range hostsIn(list, g) {
+			st.hostRow(c, h, true)
+		}
+	}
+	loose := hostsIn(list, "")
+	if len(loose) == 0 {
+		return
+	}
+	if len(names) > 0 {
+		st.groupRow(c, "", T("Ungrouped"), len(loose))
+		if st.Collapsed[""] {
+			return
+		}
+	}
+	for _, h := range loose {
+		st.hostRow(c, h, len(names) > 0)
+	}
+}
+
+// hostsIn is the hosts of this list in group g.
+func hostsIn(list []host, g string) []host {
+	var out []host
+	for _, h := range list {
+		if h.Group == g {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// groupRow is a group's line, which folds its hosts.
+func (st *State) groupRow(c *myui.Context, key, label string, n int) {
+	t := c.Theme()
+	open := !st.Collapsed[key]
+	row := myui.Row(c).Key("group:"+key).Height(28).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
+	if row.Hovered() {
+		row.Background(t.SurfaceHover)
+	}
+	row.Children(func() {
+		myui.Icon(c, pick(open, iconDown, iconRight).svg).Size(14, 14).TextColor(t.TextMuted)
+		myui.Icon(c, pick(open, iconFolderOn, iconFolder).svg).Size(14, 14).TextColor(t.Accent)
+		myui.Text(c, label).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
+		myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
+	})
+	if row.Clicked() {
+		st.Act.Do(func() { st.Collapsed[key] = open })
+	}
+}
+
+// hostRow is one saved host: a click opens it, the right button edits it.
+func (st *State) hostRow(c *myui.Context, h host, indent bool) {
+	t := c.Theme()
+	open := st.Has(h.ID())
+	row := myui.Row(c).Key("host:"+h.ID()).Height(28).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(h.ID())
+	if indent {
+		row.PaddingStart(26)
+	}
+	switch {
+	case open:
+		row.Background(t.Selection)
+	case row.Hovered():
+		row.Background(t.SurfaceHover)
+	}
+	row.Children(func() {
+		myui.Icon(c, iconHost.svg).Size(14, 14).TextColor(t.Accent)
+		myui.Text(c, h.Label()).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
+	})
+	row.Menu(func(m *myui.Menu) {
+		if m.Item(T("Open")).Chosen() {
+			st.Act.Do(func() {
+				if !st.Act.Show(h.ID()) {
+					st.Act.Connect(h, "")
+				}
+			})
+		}
+		if i := st.Act.HostIndex(h.ID()); i >= 0 {
+			if m.Item(T("Edit…")).Chosen() {
+				st.Act.Do(func() { st.Act.EditHost(i) })
+			}
+			m.Separator()
+			if m.Item(T("Delete")).Chosen() {
+				st.Act.Do(func() { st.Act.DeleteHost(i) })
+			}
+		}
+	})
+	if row.Clicked() {
+		st.Act.Do(func() {
+			if !st.Act.Show(h.ID()) {
+				st.Act.Connect(h, "")
+			}
+		})
+	}
+}
+
+// sessionList is the tabs open, pane by pane.
+func (st *State) sessionList(c *myui.Context) {
+	t := c.Theme()
+	list := st.All()
+	if len(list) == 0 {
+		st.panelNote(c, T("No sessions open."))
+		return
+	}
+	for _, s := range list {
+		s := s
+		pi, ti := st.Find(s.ID())
+		sel := pi == st.Tabs.Focus && st.PaneAt(pi).Current == ti
+		row := myui.Row(c).Key("tab:"+s.ID()).Height(30).Shrink(0).Padding(0, 8).Gap(6).
+			Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
+		switch {
+		case sel:
+			row.Background(t.Selection)
+		case row.Hovered():
+			row.Background(t.SurfaceHover)
+		}
+		row.Children(func() {
+			myui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(14, 14).TextColor(t.TextMuted)
+			myui.Column(c).Grow(1).Gap(0).Children(func() {
+				myui.Text(c, s.TabLabel()).FontSize(12).TextColor(t.Text).SingleLine()
+				myui.Text(c, s.Addr()).FontSize(10).TextColor(t.TextMuted).SingleLine()
+			})
+		})
+		if row.Clicked() {
+			st.Act.Do(func() {
+				st.Tabs.Focus = pi
+				st.PaneAt(pi).Current = ti
+			})
+		}
+	}
+}
+
+// panelNote is what the panel says when it has nothing to list.
+func (st *State) panelNote(c *myui.Context, text string) {
+	t := c.Theme()
+	myui.Text(c, text).FontSize(12).TextColor(t.TextMuted).Padding(12, 8).SingleLine()
+}

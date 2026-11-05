@@ -1,13 +1,13 @@
 // icons.go is the interface's icon set: SVGs from Remix Icon, embedded in
-// the binary and drawn by ui.Icon in the color of the text around them.
+// the binary and drawn by myui.Icon in the color of the text around them.
 // Remix Icon is licensed under the Apache License 2.0, which its LICENSE
 // and NOTICE in icons/ carry.
-package main
+package ui
 
 import (
 	"embed"
 
-	"github.com/egoist/mygo/ui"
+	myui "github.com/egoist/mygo/ui"
 )
 
 //go:embed icons/svg/*.svg
@@ -16,7 +16,7 @@ var iconFiles embed.FS
 // icon is one parsed Remix Icon, named as its file in icons/svg.
 type icon struct {
 	name string
-	svg  *ui.SVG
+	svg  *myui.SVG
 }
 
 // loadIcon parses the icon named name, one of the SVGs embedded in icons.
@@ -25,7 +25,7 @@ func loadIcon(name string) *icon {
 	if err != nil {
 		panic("icons: no Remix Icon " + name + " in icons/svg")
 	}
-	return &icon{name: name, svg: ui.MustParseSVG(data)}
+	return &icon{name: name, svg: myui.MustParseSVG(data)}
 }
 
 // The icons the interface draws, by what they mean.
@@ -66,10 +66,10 @@ var (
 // iconButton is a square button showing only an icon, lit while the
 // pointer rests on it and while it is the one showing. The caller reads
 // Clicked, or gives it a Menu.
-func iconButton(c *ui.Context, ic *icon, label string, on bool) ui.Element {
+func iconButton(c *myui.Context, ic *icon, label string, on bool) myui.Element {
 	t := c.Theme()
-	b := ui.Box(c).Size(26, 26).Shrink(0).Radius(6).Cursor(ui.CursorPointer).
-		AlignItems(ui.Center).Justify(ui.Center).Label(label).Tooltip(label)
+	b := myui.Box(c).Size(26, 26).Shrink(0).Radius(6).Cursor(myui.CursorPointer).
+		AlignItems(myui.Center).Justify(myui.Center).Label(label).Tooltip(label)
 	switch {
 	case b.Pressed():
 		b.Background(t.SurfacePressed)
@@ -81,7 +81,7 @@ func iconButton(c *ui.Context, ic *icon, label string, on bool) ui.Element {
 		color = t.Text
 	}
 	b.Children(func() {
-		ui.Icon(c, ic.svg).Size(15, 15).TextColor(color)
+		myui.Icon(c, ic.svg).Size(15, 15).TextColor(color)
 	})
 	return b
 }

@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package store
 
 import (
 	"encoding/base64"
@@ -29,9 +29,9 @@ func blobOf(b []byte) dataBlob {
 	return dataBlob{size: uint32(len(b)), data: &b[0]}
 }
 
-// protect encrypts a password with the account of the current user, so that
+// Protect encrypts a password with the account of the current user, so that
 // only that account on this machine can read it back.
-func protect(plain string) (string, error) {
+func Protect(plain string) (string, error) {
 	in := blobOf([]byte(plain))
 	var out dataBlob
 	// CRYPTPROTECT_UI_FORBIDDEN: never put up a dialog of its own.
@@ -46,8 +46,8 @@ func protect(plain string) (string, error) {
 	return base64.StdEncoding.EncodeToString(unsafe.Slice(out.data, out.size)), nil
 }
 
-// unprotect reverses protect.
-func unprotect(secret string) (string, error) {
+// Unprotect reverses Protect.
+func Unprotect(secret string) (string, error) {
 	raw, err := base64.StdEncoding.DecodeString(secret)
 	if err != nil {
 		return "", err

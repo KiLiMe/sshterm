@@ -2,5 +2,6 @@
   "name": "sshterm",
   "identifier": "dev.kilime.sshterm",
   "version": "0.1.0",
-  "out": "build"
+  "out": "build",
+  "main": "./cmd/sshterm"
 }

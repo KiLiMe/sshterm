@@ -1,3 +1,4 @@
 # The built binary, and what `mygo build` leaves behind.
 *.exe
 build/
+*.exe~

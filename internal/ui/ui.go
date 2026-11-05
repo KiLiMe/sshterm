@@ -1,0 +1,229 @@
+// Package ui draws the window: the band with its menus, the rails, the
+// panes of terminals, the panel of saved connections, and the dialogs.
+//
+// It draws a State and does nothing else: a click calls an Actions method,
+// which changes the state and asks for a frame. The state lives here, so
+// the package that owns the window can be kept free of layout.
+package ui
+
+import (
+	"sort"
+	"strings"
+
+	myui "github.com/egoist/mygo/ui"
+
+	"sshterm/internal/i18n"
+	"sshterm/internal/session"
+	"sshterm/internal/store"
+)
+
+// host is the saved host the panel lists.
+type host = store.Host
+
+// T is the text of the interface in the chosen language.
+func T(s string) string { return i18n.T(s) }
+
+// Actions is what a click does: the window, as the interface sees it.
+type Actions interface {
+	OpenForm()
+	OpenLocal()
+	Connect(h store.Host, password string)
+	EditHost(i int)
+	DeleteHost(i int)
+	CloseTab(pi, ti int)
+	CloseCurrent()
+	CloseAll()
+	Split(sideBySide bool)
+	Unsplit()
+	Reconnect()
+	ClearScreen()
+	Submit()
+	CloseForm()
+	KeepSecret(id, secret string)
+	SetLang(l string)
+	SaveSettings()
+	Show(id string) bool
+	HostIndex(id string) int
+	Invalidate()
+	SyncTitle(s *session.Session)
+	TrackSize(s *session.Session)
+	Do(fn func())
+	Quit()
+}
+
+// Form is what the connection dialog edits, as text since the inputs are.
+type Form struct {
+	Name, Host, Port, User, Key, Password string
+	// Group is the panel group the host shows in, empty for ungrouped.
+	Group string
+}
+
+// HostKey is a host key a connection stopped at, before known_hosts has
+// it: what the dialog shows, and what it records when trusted.
+type HostKey interface {
+	// Type is the algorithm, as ssh names it.
+	Type() string
+	// Fingerprint is the key, as ssh shows it.
+	Fingerprint() string
+	// Trust records the key, so the next connection knows it.
+	Trust() error
+}
+
+// Ask is a question a connection stopped at: the host key is unknown, or
+// the server wants a password the app does not have.
+type Ask struct {
+	Host     store.Host
+	Addr     string  // where the host resolved to, for the dialog to name
+	Password string  // what was tried, retried after the answer
+	Key      HostKey // the host key in question, when the key is unknown
+	Value    string  // the password prompt's field
+	Err      string
+}
+
+// State is what the window draws, and what a click acts on.
+type State struct {
+	// Act is the window: what the buttons call.
+	Act Actions
+
+	// Tabs is the panes of the window, the tabs in them, and which one has
+	// the keyboard.
+	Tabs *session.Set
+	// SplitPct is how much of the window the first pane takes.
+	SplitPct float32
+	// Hosts are the saved hosts the panel lists.
+	Hosts []store.Host
+
+	// PanelOpen shows the panel; PanelView is what it lists, and Query
+	// filters it. Collapsed remembers the groups it shows folded, and
+	// SortBy orders the hosts, by name or by address.
+	PanelOpen bool
+	PanelView int
+	Query     string
+	Collapsed map[string]bool
+	SortBy    string
+
+	// MenuOpen is the menu of the band that shows, -1 for none, and MenuHi
+	// the item of it the pointer or the keys highlighted. MenuButtons are
+	// the labels of the band, which the open menu attaches its panel to.
+	MenuOpen       int
+	MenuHi         int
+	MenuButtons    [3]myui.Element
+	MenuTakeFocus  bool
+	MenuJustOpened bool
+
+	// SearchFocused is whether the panel's filter is the one typing, so the
+	// terminal leaves the keys with it; SearchField is the field of this
+	// pass it is asked of. TermFocus is the terminal of the focused pane in
+	// this pass, and HasTermFocus says there is one: the keys go back to it
+	// when nothing else is typing.
+	SearchFocused  bool
+	SearchField    myui.Element
+	HasSearchField bool
+	TermFocus      myui.Element
+	HasTermFocus   bool
+
+	// Adding shows the connection dialog, FromManage remembers that it was
+	// opened from the host list, and Edit is the host it edits, or -1.
+	Adding     bool
+	FromManage bool
+	Form       Form
+	FormErr    string
+	// FormErrOn names the field FormErr belongs to, as the form shows it.
+	FormErrOn string
+	Edit      int
+
+	Managing bool
+	About    bool
+	Ask      *Ask
+
+	// Settings is what the app remembers about itself: the language, and
+	// whether to keep passwords. SettingsOpen shows its dialog.
+	Settings     store.Settings
+	SettingsOpen bool
+
+	// Dark is the window's theme, so terminals answer programs' color
+	// questions with the colors the window draws. LangLabel is the language
+	// picker's choice, named as it shows it, and Remember is the password
+	// prompt's checkbox.
+	Dark      bool
+	LangLabel string
+	Remember  bool
+}
+
+// Active is the session of the tab in front of the focused pane.
+func (st *State) Active() *session.Session { return st.Tabs.Active() }
+
+// PaneAt is pane i, or nil.
+func (st *State) PaneAt(i int) *session.Pane { return st.Tabs.At(i) }
+
+// All is every session open, pane by pane, tab by tab.
+func (st *State) All() []*session.Session { return st.Tabs.All() }
+
+// Has reports whether the session with this id is open.
+func (st *State) Has(id string) bool { return st.Tabs.Has(id) }
+
+// Find is where the session with this id sits: its pane and its tab.
+func (st *State) Find(id string) (pi, ti int) { return st.Tabs.Find(id) }
+
+// HostsIn returns the saved hosts filtered by the panel's query, in the
+// panel's order.
+func (st *State) HostsIn() []host {
+	q := strings.ToLower(strings.TrimSpace(st.Query))
+	out := make([]host, 0, len(st.Hosts))
+	for _, h := range st.Hosts {
+		if q == "" || strings.Contains(strings.ToLower(h.Label()), q) ||
+			strings.Contains(strings.ToLower(h.ID()), q) ||
+			strings.Contains(strings.ToLower(h.Group), q) {
+			out = append(out, h)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if st.SortBy == "name" {
+			return strings.ToLower(out[i].Label()) < strings.ToLower(out[j].Label())
+		}
+		return strings.ToLower(out[i].ID()) < strings.ToLower(out[j].ID())
+	})
+	return out
+}
+
+// groups is the names of the groups these hosts are in, sorted.
+func groups(list []host) []string {
+	seen := map[string]bool{}
+	var names []string
+	for _, h := range list {
+		if h.Group != "" && !seen[h.Group] {
+			seen[h.Group] = true
+			names = append(names, h.Group)
+		}
+	}
+	sort.Slice(names, func(i, j int) bool {
+		return strings.ToLower(names[i]) < strings.ToLower(names[j])
+	})
+	return names
+}
+
+// DialogName is the dialog the window shows, if any.
+func (st *State) DialogName() string {
+	switch {
+	case st.Ask != nil:
+		return "ask"
+	case st.Adding:
+		return "connection"
+	case st.Managing:
+		return "manage"
+	case st.SettingsOpen:
+		return "settings"
+	case st.About:
+		return "about"
+	}
+	return ""
+}
+
+// takeKeys reports whether the terminal may take the keyboard back: a
+// dialog, a menu, or the panel's filter has it when one of them shows.
+func (st *State) takeKeys() bool {
+	return st.DialogName() == "" && st.MenuOpen < 0 && !st.SearchFocused
+}
+
+// View builds a frame of the window.
+func View(c *myui.Context, st *State) { st.view(c) }

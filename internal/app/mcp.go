@@ -2,7 +2,7 @@
 // JSON-RPC 2.0 over HTTP, or over the app's standard input and output. An
 // AI client, or a script, drives the window through it the way a person
 // does, one tool at a time.
-package main
+package app
 
 import (
 	"bufio"
@@ -40,7 +40,7 @@ type rpcResponse struct {
 }
 
 // rpc answers one message of the protocol, or nil for a notification.
-func (a *app) rpc(req rpcRequest) *rpcResponse {
+func (a *App) rpc(req rpcRequest) *rpcResponse {
 	resp := &rpcResponse{JSONRPC: "2.0", ID: req.ID}
 	switch req.Method {
 	case "initialize":
@@ -100,7 +100,7 @@ func toolList() []any {
 // serveMCP answers the control interface over HTTP until the process
 // ends. The paths are /mcp for the protocol, /call for one tool by name,
 // /tools for what there is, and /health for whether the app is up.
-func (a *app) serveMCP(addr string) {
+func (a *App) serveMCP(addr string) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": "sshterm", "tools": len(tools)})
@@ -181,7 +181,7 @@ func (a *app) serveMCP(addr string) {
 // output, one JSON-RPC message a line, as the protocol's stdio transport
 // has it. The log keeps to the standard error, which the client reads as
 // the server's own words.
-func (a *app) serveStdio() {
+func (a *App) serveStdio() {
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 1<<16), 1<<20)
 	out := json.NewEncoder(os.Stdout)

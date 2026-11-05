@@ -1,4 +1,4 @@
-package main
+package store
 
 import (
 	"encoding/json"
@@ -7,14 +7,15 @@ import (
 	"path/filepath"
 )
 
-// settings is what the app remembers about itself: the language, and
+// Settings is what the app remembers about itself: the language, and
 // whether to keep passwords.
-type settings struct {
+type Settings struct {
 	Lang          string `json:"lang,omitempty"`
 	SavePasswords bool   `json:"savePasswords,omitempty"`
 }
 
-func settingsPath() (string, error) {
+// SettingsPath is where the settings are saved.
+func SettingsPath() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
@@ -22,9 +23,11 @@ func settingsPath() (string, error) {
 	return filepath.Join(dir, "sshterm", "settings.json"), nil
 }
 
-func loadSettings() settings {
-	s := settings{Lang: systemLang()}
-	path, err := settingsPath()
+// LoadSettings reads the settings back, the language of the system when the
+// file is not there yet or says nothing about it.
+func LoadSettings(fallback string) Settings {
+	s := Settings{Lang: fallback}
+	path, err := SettingsPath()
 	if err != nil {
 		return s
 	}
@@ -36,16 +39,17 @@ func loadSettings() settings {
 		return s
 	}
 	if err := json.Unmarshal(data, &s); err != nil {
-		return settings{Lang: systemLang()}
+		return Settings{Lang: fallback}
 	}
 	if s.Lang == "" {
-		s.Lang = systemLang()
+		s.Lang = fallback
 	}
 	return s
 }
 
-func saveSettings(s settings) error {
-	path, err := settingsPath()
+// SaveSettings writes the settings back, readable by this account only.
+func SaveSettings(s Settings) error {
+	path, err := SettingsPath()
 	if err != nil {
 		return err
 	}

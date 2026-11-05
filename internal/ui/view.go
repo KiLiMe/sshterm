@@ -1,0 +1,175 @@
+// view.go is the window: the title bar, the rail of views, the panes of
+// terminals, the panel of saved connections, and the dialog a click opens.
+package ui
+
+import (
+	"github.com/egoist/mygo/plugins/terminal"
+	myui "github.com/egoist/mygo/ui"
+
+	"sshterm/internal/session"
+)
+
+// view builds a frame of the window.
+func (st *State) view(c *myui.Context) {
+	st.Dark = c.Theme().Dark
+	st.HasTermFocus = false
+	st.Act.SyncTitle(st.Active())
+	myui.Column(c).Fill().Children(func() {
+		st.titleBar(c)
+		myui.Row(c).Fill().Grow(1).AlignItems(myui.Stretch).Children(func() {
+			st.rail(c)
+			st.panesView(c)
+			st.panel(c)
+			st.actions(c)
+		})
+	})
+	if st.MenuOpen >= 0 {
+		st.menuPopup(c)
+	}
+	if st.Adding {
+		st.dialog(c)
+	}
+	if st.Managing {
+		st.manageDialog(c)
+	}
+	if st.SettingsOpen {
+		st.settingsDialog(c)
+	}
+	if st.Ask != nil {
+		st.askDialog(c)
+	}
+	if st.About {
+		st.aboutDialog(c)
+	}
+	// The filter has had its say by now: the terminal takes the keys back
+	// unless a dialog, a menu or the filter has them.
+	st.SearchFocused = st.HasSearchField && st.SearchField.FocusWithin()
+	if st.HasTermFocus && st.takeKeys() && !st.TermFocus.Focused() {
+		st.TermFocus.Focus()
+	}
+}
+
+// panesView is the middle of the window: one pane, or two split, each
+// with its own tabs.
+func (st *State) panesView(c *myui.Context) {
+	if len(st.Tabs.Panes) < 2 {
+		st.paneView(c, 0)
+		return
+	}
+	first := func() { st.paneView(c, 0) }
+	second := func() { st.paneView(c, 1) }
+	if st.Tabs.SideBySide {
+		myui.SplitPercent(c, &st.SplitPct, first, second).Fill()
+		return
+	}
+	myui.SplitVerticalPercent(c, &st.SplitPct, first, second).Fill()
+}
+
+// paneView is one pane: its tabs, and the terminal of the tab in front.
+func (st *State) paneView(c *myui.Context, i int) {
+	p := st.PaneAt(i)
+	if p == nil {
+		return
+	}
+	t := c.Theme()
+	myui.Column(c).Fill().Background(t.Background).Children(func() {
+		st.tabStrip(c, i)
+		s := p.At()
+		if s == nil {
+			st.emptyPane(c)
+			return
+		}
+		st.Act.TrackSize(s)
+		term, ok := s.Term.(*terminal.Terminal)
+		if !ok {
+			return
+		}
+		v := terminal.View(c, term).Fill()
+		if i == st.Tabs.Focus {
+			v.AutoFocus()
+			st.TermFocus, st.HasTermFocus = v, true
+			return
+		}
+		if v.Focused() {
+			// The pointer picked this pane's terminal, so the tabs and the
+			// title bar follow it.
+			st.Tabs.Focus = i
+			st.Act.Invalidate()
+		}
+	})
+}
+
+// tabStrip is a pane's tabs and the button that adds one.
+func (st *State) tabStrip(c *myui.Context, i int) {
+	p := st.PaneAt(i)
+	t := c.Theme()
+	myui.Row(c).Height(36).Shrink(0).FillWidth().Padding(6, 8, 0, 8).Gap(2).
+		AlignItems(myui.Center).Background(t.Surface).
+		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+		for j, s := range p.Tabs {
+			st.tab(c, i, j, s)
+		}
+		plus := myui.Box(c).Size(24, 24).Shrink(0).Radius(6).Cursor(myui.CursorPointer).
+			AlignItems(myui.Center).Justify(myui.Center).Label(T("New connection…")).
+			Tooltip(T("New connection…"))
+		switch {
+		case plus.Pressed():
+			plus.Background(t.SurfacePressed)
+		case plus.Hovered():
+			plus.Background(t.SurfaceHover)
+		}
+		plus.Children(func() {
+			myui.Icon(c, iconAdd.svg).Size(14, 14).TextColor(t.TextMuted)
+		})
+		if plus.Clicked() {
+			st.Act.Do(st.Act.OpenForm)
+		}
+		myui.Spacer(c)
+	})
+}
+
+// tab is one tab of a pane, with the button that closes it.
+func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) {
+	t := c.Theme()
+	sel := pi == st.Tabs.Focus && ti == st.PaneAt(pi).Current
+	tab := myui.Row(c).Key(s.ID()).Height(26).Shrink(0).Padding(0, 6, 0, 10).Gap(6).
+		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
+	switch {
+	case sel:
+		tab.Background(t.Background).Border(1, t.Border)
+	case tab.Hovered():
+		tab.Background(t.SurfaceHover)
+	}
+	tab.Children(func() {
+		myui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(12, 12).TextColor(t.TextMuted)
+		myui.Text(c, s.TabLabel()).FontSize(12).SingleLine().TextColor(t.Text)
+		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
+			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
+		if x.Hovered() {
+			x.Background(t.SurfacePressed)
+		}
+		x.Children(func() {
+			myui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
+		})
+		if x.Clicked() {
+			st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
+		}
+	})
+	if tab.Clicked() {
+		st.Act.Do(func() {
+			st.Tabs.Focus = pi
+			st.PaneAt(pi).Current = ti
+		})
+	}
+}
+
+// emptyPane is a pane with no tab, telling how to open one.
+func (st *State) emptyPane(c *myui.Context) {
+	t := c.Theme()
+	myui.Column(c).Fill().AlignItems(myui.Center).Justify(myui.Center).Gap(10).Children(func() {
+		myui.Icon(c, iconTerminal.svg).Size(26, 26).TextColor(t.TextMuted)
+		myui.Text(c, T("No session open")).FontSize(13).Bold().TextColor(t.Text)
+		myui.Text(c, T("Pick a host in the panel, or add one with +.")).FontSize(12).TextColor(t.TextMuted)
+		myui.Button(c, T("New connection…")).OnClick(st.Act.OpenForm)
+	})
+}

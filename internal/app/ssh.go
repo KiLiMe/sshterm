@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"errors"
@@ -342,6 +342,15 @@ type unknownHostKey struct {
 func (e *unknownHostKey) Error() string {
 	return "unknown host key for " + e.Host + ": " + ssh.FingerprintSHA256(e.Key)
 }
+
+// Type is the algorithm of the key, as ssh names it.
+func (e *unknownHostKey) Type() string { return e.Key.Type() }
+
+// Fingerprint is the key, as ssh shows it.
+func (e *unknownHostKey) Fingerprint() string { return ssh.FingerprintSHA256(e.Key) }
+
+// Trust records the key, so the next connection knows it.
+func (e *unknownHostKey) Trust() error { return e.trust() }
 
 // trust appends the key to ~/.ssh/known_hosts, as ssh does after a yes.
 func (e *unknownHostKey) trust() error {

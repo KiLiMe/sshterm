@@ -1,4 +1,7 @@
-package main
+// Package i18n is the text of the interface: English as written in the
+// code, Chinese where the map has it. It knows nothing about the window,
+// so anything that shows text can ask it.
+package i18n
 
 // zh maps the English text of the interface to Chinese. A string not in
 // here stays English, so a missed one shows up instead of vanishing.
@@ -92,6 +95,16 @@ var zh = map[string]string{
 
 // lang is the language of the interface, "en" or "zh".
 var lang = "en"
+
+// Set is the language the interface speaks from now on.
+func Set(l string) {
+	lang = l
+}
+
+// Lang is the language the interface speaks, "en" or "zh".
+func Lang() string {
+	return lang
+}
 
 // T is the text of the interface in that language.
 func T(s string) string {

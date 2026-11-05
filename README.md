@@ -7,9 +7,9 @@ no cgo.
 ## Use
 
 ```pwsh
-go run . -host example.com -user me -key ~/.ssh/id_ed25519
-go run . -host example.com -user me -password 'secret'
-go run .                      # no -host: the local shell, for testing
+go run ./cmd/sshterm -host example.com -user me -key ~/.ssh/id_ed25519
+go run ./cmd/sshterm -host example.com -user me -password 'secret'
+go run ./cmd/sshterm          # no -host: the local shell, for testing
 ```
 
 The window draws its own title bar: the `File`, `View` and `Help` menus at
@@ -23,8 +23,15 @@ The panel lists the hosts in their groups, folded and unfolded, with a
 filter, a sort by name or address, and a `+` that saves a new host. Clicking
 a host opens it in a tab, or shows the tab it already has; right-clicking
 one edits or deletes it. The left rail switches the panel between hosts and
-open sessions, and splits the window. The right rail acts on the terminal in
-front: reconnect, clear the screen, close the tab.
+open sessions, and splits the window; unsplitting keeps every tab, moving
+the ones of the pane that goes into the one that stays. The right rail acts
+on the terminal in front: reconnect, clear the screen, close the tab, and
+unsplit. Its buttons are drawn dim while there is no session to act on.
+
+Typing keeps going to the terminal: a click on the band, the rails or the
+panel's empty space takes the keyboard away, so the terminal takes it back
+at the end of the pass — unless a dialog, a menu or the panel's filter has
+it.
 
 The interface is English or Chinese, Chinese by default on a Chinese
 Windows and switchable under `Settings…`; the choice goes to
@@ -79,26 +86,27 @@ retrying silently.
 
 | file | what |
 | --- | --- |
-| `main.go` | flags, the `app` struct, the window |
-| `chrome.go` | the band at the top: menus, the session's name, the drag area |
-| `rail.go` | the two rails of icons: views on the left, actions on the right |
-| `view.go` | the frame: band, rails, panes, panel, and the dialogs over it |
-| `panes.go` | the panes and their tabs: open, split, close, find |
-| `panel.go` | the panel: the groups of hosts, the filter, the sort |
-| `menu.go` | the `File`, `View` and `Help` menus of the band |
-| `api.go` | the control interface: the tools, and what each does |
-| `mcp.go` | the tools as a Model Context Protocol server, over HTTP and stdio |
-| `icons.go` | the Remix Icon set, embedded, and the icon button |
-| `dialogs.go` | the five modals: host form, host list, password/host-key question, settings, about |
-| `actions.go` | what a click does: open/edit/delete a host, submit the form, keep a password |
-| `conn.go` | sessions: dial, start, close, and `failConn` |
-| `ssh.go` | `*ssh.Session` as the terminal's `Conn`, keys, `~/.ssh/config`, ProxyJump, known_hosts, TOFU |
-| `config.go` | `host` (with its `group`), `%APPDATA%/sshterm/hosts.json` |
-| `settings.go` | `settings`, `%APPDATA%/sshterm/settings.json` |
-| `secret_windows.go` | `protect`/`unprotect`: DPAPI, the encryption of saved passwords |
-| `i18n.go` | `T`, the English-to-Chinese table of the interface |
-| `lang_windows.go` | the language of Windows, for the default |
-| `session.go` | one tab: its host, terminal, title, and whether it is closed |
+| `cmd/sshterm/main.go` | the flags, and `app.Run` |
+| `internal/app/run.go` | `Options`, and the window: what it loads at start and wires |
+| `internal/app/app.go` | `App`: the state, the window, and the title it keeps |
+| `internal/ui/chrome.go` | the band at the top: menus, the session's name, the drag area |
+| `internal/ui/rail.go` | the two rails of icons: views on the left, actions on the right |
+| `internal/ui/view.go` | the frame: band, rails, panes, panel, and the dialogs over it |
+| `internal/app/panes.go` | the panes and their tabs: open, split, close, find, reconnect |
+| `internal/ui/panel.go` | the panel: the groups of hosts, the filter, the sort |
+| `internal/ui/menu.go` | the `File`, `View` and `Help` menus of the band |
+| `internal/app/api.go` | the control interface: the tools, and what each does |
+| `internal/app/mcp.go` | the tools as a Model Context Protocol server, over HTTP and stdio |
+| `internal/ui/icons.go` | the Remix Icon set, embedded, and the icon button |
+| `internal/ui/dialogs.go` | the five modals: host form, host list, password/host-key question, settings, about |
+| `internal/app/actions.go` | what a click does: open/edit/delete a host, submit the form, keep a password |
+| `internal/app/conn.go` | sessions: dial, start, close, and `failConn` |
+| `internal/app/ssh.go` | `*ssh.Session` as the terminal's `Conn`, keys, `~/.ssh/config`, ProxyJump, known_hosts, TOFU |
+| `internal/app/store.go` | the names the app uses for the packages below |
+| `internal/store/` | what is remembered between runs: `Host` (with its `group`), `hosts.json`, `settings.json`, `Protect`/`Unprotect` (DPAPI) |
+| `internal/i18n/` | `T`, the English-to-Chinese table, and the language of the system |
+| `internal/ui/` | the window's drawing: `State`, the `Actions` it calls back, the frame, the dialogs |
+| `internal/session/` | the tabs: a `Session` (host, terminal, title, closed), a `Pane`, and the `Set` that splits them |
 
 ## How it works
 
@@ -180,7 +188,8 @@ for distribution needs the CLI, which puts the library in the app:
 go tool mygo build      # or: go run github.com/egoist/mygo/cmd/mygo@latest build
 ```
 
-`mygo.json` holds the app name, identifier and version for packaging.
+`mygo.json` holds the app name, identifier and version for packaging, and
+`main` says where the program's `main` package is (`./cmd/sshterm`).
 
 ## Not done yet
 

@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"bytes"
@@ -8,28 +8,33 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/plugins/terminal"
+
+	"sshterm/internal/session"
+	"sshterm/internal/store"
+
+	"sshterm/internal/ui"
 )
 
 // openLocal opens a tab of the local shell, or shows the one open.
-func (a *app) openLocal() {
-	if a.show(localID) {
+func (a *App) OpenLocal() {
+	if a.Show(localID) {
 		return
 	}
-	a.start(&session{host: host{Name: "Local shell"}}, terminal.Options{})
+	a.start(&session.Session{Host: store.Host{Name: "Local shell"}}, terminal.Options{})
 }
 
 // connect opens a tab for h, or shows the one already open, dialing off
 // the UI thread and adding the tab once the terminal can be built on it.
-func (a *app) connect(h host, password string) {
+func (a *App) Connect(h host, password string) {
 	if password == "" {
 		// A password the host kept, when it kept one; asking again is what
 		// happens when it did not, or the file came from another account.
-		password = h.savedPassword()
+		password = h.SavedPassword()
 	}
-	if a.show(h.id()) {
+	if a.Show(h.ID()) {
 		return
 	}
-	cfg := sshConfig(h.config(password, a.insecure))
+	cfg := sshConfig(sshConfigOf(h, password, a.Insecure))
 	where := cfg.addr()
 	go func() {
 		conn, err := dial(cfg)
@@ -38,32 +43,32 @@ func (a *app) connect(h host, password string) {
 		// password the app has not got.
 		var unknown *unknownHostKey
 		if errors.As(err, &unknown) {
-			a.do(func() { a.ask = &ask{host: h, addr: where, password: password, key: unknown} })
+			a.Do(func() { a.Ask = &ui.Ask{Host: h, Addr: where, Password: password, Key: unknown} })
 			return
 		}
 		if err != nil && wantsPassword(err) {
-			a.do(func() {
-				q := &ask{host: h, addr: where, password: password}
+			a.Do(func() {
+				q := &ui.Ask{Host: h, Addr: where, Password: password}
 				if password != "" {
-					q.err = "The server turned that password down."
+					q.Err = "The server turned that password down."
 				}
-				a.ask = q
+				a.Ask = q
 			})
 			return
 		}
-		a.win.Update(func() {
-			s := &session{host: h, conn: conn}
+		a.Win.Update(func() {
+			s := &session.Session{Host: h, Conn: conn}
 			if err != nil {
 				a.start(s, terminal.Options{Conn: errorConn(err)})
 				return
 			}
 			a.start(s, terminal.Options{Conn: conn})
 			go func() {
-				if err := conn.wait(); err != nil && !s.isClosed() {
-					log.Printf("ssh %s: %v", h.label(), err)
+				if err := conn.wait(); err != nil && !s.IsClosed() {
+					log.Printf("ssh %s: %v", h.Label(), err)
 				}
-				s.setDead()
-				a.invalidate()
+				s.SetDead()
+				a.Invalidate()
 			}()
 		})
 	}()
@@ -71,23 +76,23 @@ func (a *app) connect(h host, password string) {
 
 // start builds s's terminal with opts and shows it. Must run on the UI
 // thread, since the terminal plugin builds its view there.
-func (a *app) start(s *session, opts terminal.Options) {
+func (a *App) start(s *session.Session, opts terminal.Options) {
 	// The terminal answers a program's color questions (OSC 4, 10, 11,
 	// 12), so it needs the colors before the first frame draws, not after.
 	if opts.Theme == nil {
-		if a.dark {
+		if a.Dark {
 			opts.Theme = terminal.DarkTheme()
 		} else {
 			opts.Theme = terminal.LightTheme()
 		}
 	}
 	opts.OnTitle = func(title string) {
-		s.setTitle(title)
-		a.invalidate()
+		s.SetTitle(title)
+		a.Invalidate()
 	}
 	opts.OnExit = func(int) {
-		s.setDead()
-		a.invalidate()
+		s.SetDead()
+		a.Invalidate()
 	}
 	term, err := terminal.New(opts)
 	if err != nil {
@@ -97,15 +102,8 @@ func (a *app) start(s *session, opts terminal.Options) {
 			return
 		}
 	}
-	s.term = term
-	p := a.paneAt(a.focus)
-	if p == nil {
-		a.panes = []*pane{{}}
-		a.focus = 0
-		p = a.panes[0]
-	}
-	p.sessions = append(p.sessions, s)
-	p.current = len(p.sessions) - 1
+	s.Term = term
+	a.Tabs.Add(s)
 }
 
 // errorConn shows a dial error in the terminal instead of a window that
@@ -115,6 +113,18 @@ func errorConn(err error) io.ReadWriteCloser {
 	msg := "\r\n\x1b[31m" + err.Error() + "\x1b[0m\r\n\r\n" +
 		"Fix the connection and try again.\r\n"
 	return &failConn{r: bytes.NewReader([]byte(msg)), done: make(chan struct{})}
+}
+
+// sshConfigOf is what the SSH layer dials for a saved host.
+func sshConfigOf(h host, password string, insecure bool) config {
+	return config{
+		Host:            h.Host,
+		Port:            h.Port,
+		User:            h.User,
+		Key:             h.Key,
+		Password:        password,
+		InsecureHostKey: insecure,
+	}
 }
 
 // failConn holds a message for the terminal to read, then waits: a Conn

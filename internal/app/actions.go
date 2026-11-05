@@ -1,0 +1,193 @@
+package app
+
+import (
+	"log"
+	"strconv"
+	"strings"
+
+	"sshterm/internal/i18n"
+
+	"sshterm/internal/ui"
+)
+
+// openForm starts a new host in the form.
+func (a *App) OpenForm() {
+	a.Form = ui.Form{Port: "22"}
+	a.clearFormErr()
+	a.Edit = -1
+	a.FromManage = false
+	a.Adding = true
+}
+
+// editHost opens the form on the host at i.
+func (a *App) EditHost(i int) {
+	h := a.Hosts[i]
+	a.Form = ui.Form{
+		Name:  h.Name,
+		Host:  h.Host,
+		Port:  strconv.Itoa(h.DialPort()),
+		User:  h.User,
+		Key:   h.Key,
+		Group: h.Group,
+	}
+	a.clearFormErr()
+	a.Edit = i
+	a.FromManage = true
+	a.Managing = false
+	a.Adding = true
+}
+
+// deleteHost forgets the host at i and closes its tab, if open.
+func (a *App) DeleteHost(i int) {
+	if i < 0 || i >= len(a.Hosts) {
+		return
+	}
+	id := a.Hosts[i].ID()
+	a.Hosts = append(a.Hosts[:i], a.Hosts[i+1:]...)
+	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+		log.Printf("save hosts: %v", err)
+	}
+	a.CloseID(id)
+}
+
+// askClose drops the current tab.
+func (a *App) askClose() {
+	a.Do(a.CloseCurrent)
+}
+
+// closeForm drops the form, back to the host list when it came from there.
+func (a *App) CloseForm() {
+	a.Adding = false
+	if a.FromManage {
+		a.FromManage = false
+		a.Managing = true
+	}
+}
+
+// clearFormErr takes the form's complaint away.
+func (a *App) clearFormErr() {
+	a.FormErr = ""
+	a.FormErrOn = ""
+}
+
+// failForm names the field the form complains about.
+func (a *App) failForm(field, msg string) {
+	a.FormErr = msg
+	a.FormErrOn = field
+}
+
+// submit saves the form's host and connects to it, keeping the dialog up
+// while it is not valid.
+func (a *App) Submit() {
+	h := host{
+		Name:  strings.TrimSpace(a.Form.Name),
+		Host:  strings.TrimSpace(a.Form.Host),
+		User:  strings.TrimSpace(a.Form.User),
+		Key:   strings.TrimSpace(a.Form.Key),
+		Group: strings.TrimSpace(a.Form.Group),
+	}
+	if port := strings.TrimSpace(a.Form.Port); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			a.failForm("port", T("Port must be a number from 1 to 65535."))
+			return
+		}
+		h.Port = n
+	}
+	if h.Host == "" {
+		a.failForm("host", T("Host is required."))
+		return
+	}
+	// The password of the form is used once and kept only when the
+	// settings say to keep it; editing a host keeps what it had.
+	password := a.Form.Password
+	switch {
+	case password != "":
+		if a.Settings.SavePasswords {
+			secret, err := protect(password)
+			if err != nil {
+				log.Printf("save password: %v", err)
+			}
+			h.Secret = secret
+		}
+	case a.Edit >= 0 && a.Edit < len(a.Hosts):
+		h.Secret = a.Hosts[a.Edit].Secret
+	default:
+		if i := a.HostIndex(h.ID()); i >= 0 {
+			h.Secret = a.Hosts[i].Secret
+		}
+	}
+	oldID := ""
+	if a.Edit >= 0 && a.Edit < len(a.Hosts) {
+		oldID = a.Hosts[a.Edit].ID()
+	}
+	if i := a.HostIndex(h.ID()); i >= 0 {
+		a.Hosts[i] = h
+	} else if a.Edit >= 0 && a.Edit < len(a.Hosts) {
+		a.Hosts[a.Edit] = h
+	} else {
+		a.Hosts = append(a.Hosts, h)
+	}
+	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+		log.Printf("save hosts: %v", err)
+	}
+	if a.Edit >= 0 && a.Edit < len(a.Hosts) && oldID != "" && oldID != h.ID() {
+		// The address changed: the tab for the old one is not this host.
+		a.CloseID(oldID)
+	}
+	a.clearFormErr()
+	a.Adding = false
+	a.Edit = -1
+	a.Connect(h, password)
+}
+
+// hostIndex is where the host with this sidebar id is saved, or -1.
+func (a *App) HostIndex(id string) int {
+	for i, h := range a.Hosts {
+		if h.ID() == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// keepSecret stores the encrypted password of the host with this id, when
+// that host is saved.
+func (a *App) KeepSecret(id, secret string) {
+	for i := range a.Hosts {
+		if a.Hosts[i].ID() != id {
+			continue
+		}
+		a.Hosts[i].Secret = secret
+		if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+			log.Printf("save hosts: %v", err)
+		}
+		return
+	}
+}
+
+// saveSettingsNow writes the settings back, complaining to the log only:
+// nothing the user can do about a file they cannot write.
+func (a *App) SaveSettings() {
+	if err := saveSettings(a.Settings); err != nil {
+		log.Printf("save settings: %v", err)
+	}
+}
+
+// setLang switches the language of the interface and remembers it.
+func (a *App) SetLang(l string) {
+	if l == lang() {
+		return
+	}
+	a.Settings.Lang = l
+	i18n.Set(l)
+	a.SaveSettings()
+}
+
+// wantsPassword reports whether the server turned the attempt down for
+// want of credentials, which a password prompt can fix.
+func wantsPassword(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "unable to authenticate") ||
+		strings.Contains(msg, "no credentials")
+}

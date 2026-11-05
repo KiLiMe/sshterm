@@ -1,0 +1,104 @@
+package app
+
+import (
+	"log"
+	"os"
+	"time"
+
+	"github.com/egoist/mygo"
+	myui "github.com/egoist/mygo/ui"
+
+	"sshterm/internal/i18n"
+	"sshterm/internal/session"
+	"sshterm/internal/ui"
+)
+
+// Options is what the command line asks for.
+type Options struct {
+	// Host is connected to at start, when it is not empty.
+	Host     string
+	Port     int
+	User     string
+	Key      string
+	Password string
+	Insecure bool
+	// Capture is where a screenshot of the window is written before it
+	// quits, for checking the layout without a desktop.
+	Capture string
+	// MCP is where the control interface is served, and MCPStdio is
+	// whether it is served on the standard input and output instead.
+	MCP      string
+	MCPStdio bool
+}
+
+// Run opens the window and runs it until it closes.
+func Run(o Options) {
+	saved, err := loadHosts()
+	if err != nil {
+		log.Printf("hosts: %v", err)
+	}
+	set := loadSettings()
+	i18n.Set(set.Lang)
+	st := &ui.State{
+		Hosts:     saved.Hosts,
+		Settings:  set,
+		Remember:  set.SavePasswords,
+		Tabs:      session.New(),
+		SplitPct:  50,
+		PanelOpen: true,
+		Collapsed: map[string]bool{},
+		SortBy:    "name",
+		MenuOpen:  -1,
+		MenuHi:    -1,
+	}
+	a := &App{State: st, Insecure: o.Insecure}
+	st.Act = a
+	st.LangLabel = st.LabelOf(st.Settings.Lang)
+
+	mygo.App.WhenReady(func() {
+		a.Win = mygo.NewWindow(mygo.WindowOptions{
+			Title:     "sshterm",
+			Width:     1000,
+			Height:    620,
+			MinWidth:  520,
+			MinHeight: 320,
+			StateKey:  "main",
+			// The page draws the title bar, so the tabs and the panel reach
+			// the top of the window.
+			TitleBarStyle:  mygo.TitleBarHidden,
+			TitleBarHeight: 40,
+			Content:        myui.View(func(c *myui.Context) { ui.View(c, a.State) }),
+		})
+		a.Win.OnClosed(a.CloseAll)
+		if o.MCP != "" {
+			a.serveMCP(o.MCP)
+		}
+		if o.MCPStdio {
+			go a.serveStdio()
+		}
+		if o.Capture != "" {
+			go func() {
+				// The first frames lay the window out; a screenshot before
+				// that shows the empty background.
+				time.Sleep(1500 * time.Millisecond)
+				png, err := a.Win.CapturePage()
+				if err != nil {
+					log.Printf("capture: %v", err)
+				} else if err := os.WriteFile(o.Capture, png, 0o644); err != nil {
+					log.Printf("capture: %v", err)
+				}
+				a.Win.Close()
+			}()
+		}
+		if o.Host != "" {
+			a.Connect(host{Host: o.Host, Port: o.Port, User: o.User, Key: o.Key}, o.Password)
+		} else {
+			// The local shell first, which also shows the terminal works
+			// before any connection does.
+			a.OpenLocal()
+		}
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

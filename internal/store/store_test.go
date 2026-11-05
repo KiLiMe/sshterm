@@ -1,0 +1,182 @@
+package store
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+// configDir points the user configuration directory of this test at a
+// directory of its own, so nothing is read from or written to the real one.
+func configDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("AppData", dir)         // Windows
+	t.Setenv("XDG_CONFIG_HOME", dir) // Linux
+	t.Setenv("HOME", dir)            // macOS and Linux fallback
+	return dir
+}
+
+func TestPaths(t *testing.T) {
+	dir := configDir(t)
+	hosts, err := ConfigPath()
+	if err != nil {
+		t.Fatalf("ConfigPath: %v", err)
+	}
+	settings, err := SettingsPath()
+	if err != nil {
+		t.Fatalf("SettingsPath: %v", err)
+	}
+	if !strings.HasPrefix(hosts, dir) || !strings.HasPrefix(settings, dir) {
+		t.Fatalf("paths outside the configuration directory: %q, %q", hosts, settings)
+	}
+	if filepath.Base(hosts) != "hosts.json" || filepath.Base(settings) != "settings.json" {
+		t.Fatalf("unexpected file names: %q, %q", hosts, settings)
+	}
+	if filepath.Dir(hosts) != filepath.Dir(settings) {
+		t.Fatalf("hosts and settings in different directories: %q, %q", hosts, settings)
+	}
+}
+
+func TestLoadHostsMissing(t *testing.T) {
+	configDir(t)
+	f, err := LoadHosts()
+	if err != nil {
+		t.Fatalf("LoadHosts: %v", err)
+	}
+	if len(f.Hosts) != 0 {
+		t.Fatalf("hosts from nowhere: %v", f.Hosts)
+	}
+}
+
+func TestHostsRoundTrip(t *testing.T) {
+	dir := configDir(t)
+	want := HostsFile{Hosts: []Host{
+		{Name: "prod-web", Host: "172.16.0.100", User: "root", Group: "test"},
+		{Host: "10.0.0.21", Port: 2222, User: "build", Key: "id_ed25519"},
+	}}
+	if err := SaveHosts(want); err != nil {
+		t.Fatalf("SaveHosts: %v", err)
+	}
+	path := filepath.Join(dir, "sshterm", "hosts.json")
+	if runtime.GOOS != "windows" {
+		if info, err := os.Stat(path); err != nil {
+			t.Fatalf("stat: %v", err)
+		} else if mode := info.Mode().Perm(); mode != 0o600 {
+			t.Fatalf("hosts saved %v, want 0600", mode)
+		}
+	}
+	got, err := LoadHosts()
+	if err != nil {
+		t.Fatalf("LoadHosts: %v", err)
+	}
+	if len(got.Hosts) != 2 || got.Hosts[0] != want.Hosts[0] || got.Hosts[1] != want.Hosts[1] {
+		t.Fatalf("hosts came back as %+v, want %+v", got.Hosts, want.Hosts)
+	}
+}
+
+func TestLoadHostsBroken(t *testing.T) {
+	dir := configDir(t)
+	path := filepath.Join(dir, "sshterm", "hosts.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadHosts(); err == nil {
+		t.Fatal("broken hosts read without a word")
+	} else if !strings.Contains(err.Error(), path) {
+		t.Fatalf("error does not name the file: %v", err)
+	}
+}
+
+func TestSettings(t *testing.T) {
+	configDir(t)
+	// Nothing saved yet: the language of the system, passwords not kept.
+	if s := LoadSettings("zh"); s.Lang != "zh" || s.SavePasswords {
+		t.Fatalf("settings from nowhere: %+v", s)
+	}
+	want := Settings{Lang: "en", SavePasswords: true}
+	if err := SaveSettings(want); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	if got := LoadSettings("zh"); got != want {
+		t.Fatalf("settings came back as %+v, want %+v", got, want)
+	}
+}
+
+func TestSettingsWithoutLanguage(t *testing.T) {
+	dir := configDir(t)
+	path := filepath.Join(dir, "sshterm", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(Settings{SavePasswords: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := LoadSettings("zh"); got.Lang != "zh" || !got.SavePasswords {
+		t.Fatalf("settings came back as %+v, want the system language", got)
+	}
+}
+
+func TestHostIdentity(t *testing.T) {
+	tests := []struct {
+		host  Host
+		id    string
+		label string
+		port  int
+	}{
+		{Host{Host: "example.com"}, "example.com:22", "example.com", 22},
+		{Host{Host: "example.com", User: "root"}, "root@example.com:22", "root@example.com", 22},
+		{Host{Host: "example.com", User: "root", Port: 2222}, "root@example.com:2222", "root@example.com", 2222},
+		{Host{Host: "10.0.0.1", Name: "db"}, "10.0.0.1:22", "db", 22},
+	}
+	for _, tt := range tests {
+		if got := tt.host.ID(); got != tt.id {
+			t.Errorf("ID(%+v) = %q, want %q", tt.host, got, tt.id)
+		}
+		if got := tt.host.Label(); got != tt.label {
+			t.Errorf("Label(%+v) = %q, want %q", tt.host, got, tt.label)
+		}
+		if got := tt.host.DialPort(); got != tt.port {
+			t.Errorf("DialPort(%+v) = %d, want %d", tt.host, got, tt.port)
+		}
+	}
+}
+
+func TestSecret(t *testing.T) {
+	secret, err := Protect("hunter2")
+	if runtime.GOOS != "windows" {
+		if err == nil {
+			t.Fatal("a password kept without a keyring")
+		}
+		return
+	}
+	if err != nil {
+		t.Fatalf("Protect: %v", err)
+	}
+	if secret == "hunter2" || strings.Contains(secret, "hunter2") {
+		t.Fatalf("the password was kept in the open: %q", secret)
+	}
+	plain, err := Unprotect(secret)
+	if err != nil {
+		t.Fatalf("Unprotect: %v", err)
+	}
+	if plain != "hunter2" {
+		t.Fatalf("Unprotect = %q, want hunter2", plain)
+	}
+	if h := (Host{Secret: secret}); h.SavedPassword() != "hunter2" {
+		t.Fatalf("SavedPassword = %q, want hunter2", h.SavedPassword())
+	}
+	if h := (Host{Secret: "not base64!"}); h.SavedPassword() != "" {
+		t.Fatalf("SavedPassword read a broken secret: %q", h.SavedPassword())
+	}
+}
