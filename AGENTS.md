@@ -133,15 +133,20 @@ internal/store, internal/i18n -> 无内部依赖
 
 ## 测试现状
 
-`go test ./...` 绿。五个测试文件：
+`go test ./...` 绿，62 个测试。五个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:169），测试替身回答它，不需要真文件。
 - `internal/session/session_test.go`（21 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复。
-- `internal/store/store_test.go`（14 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
+- `internal/store/store_test.go`（15 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
 - `internal/ui/ui_test.go`（6 个）：面板的过滤/排序/分组（纯函数）。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍。
+
+## 文档
+
+- `docs/roadmap.md`：五条主线的阶段计划、每项的验收标准、不做的东西。改完一项顺手勾掉。
+- `docs/todo.md`：现在的痛点（含 Tab 补全那条的排查记录与已知事实）、已知问题的**原因**、技术债、基线数字。踩到新坑加一行，别只写在提交信息里。
 
 ## 约定
 

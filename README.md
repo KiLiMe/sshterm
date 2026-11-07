@@ -241,7 +241,16 @@ go tool mygo build      # or: go run github.com/egoist/mygo/cmd/mygo@latest buil
 
 ## Not done yet
 
-- passphrase-protected keys, ssh-agent (`ProxyJump` therefore needs a key
-  without a passphrase, or the password of the jump host)
-- port forwarding, SFTP
-- remembering the last window size, the split, and open tabs
+What the app does today and what is planned is in `docs/roadmap.md`; the
+rough edges, with the reason behind each, are in `docs/todo.md`. The short
+version:
+
+- passphrase-protected keys and ssh-agent, so `ProxyJump` still needs a key
+  without a passphrase, or the jump host's password
+- Zmodem, and dragging a file out of the panel to the desktop
+- search inside a terminal's output, and completion for anything but the
+  lines this app remembers
+- a tree of sessions rather than the groups the panel lists
+- remote (`-R`) and dynamic (`-D`) forwarding; only `-L` is there, one
+  tunnel per line in a host's form
+- remembering the window's size and place

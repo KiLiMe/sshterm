@@ -1,0 +1,103 @@
+# 待办与已知问题
+
+`docs/roadmap.md` 说「要做什么」，这里说「现在哪里疼」：能立刻动手的、
+已经知道原因的、以及原则上不做的。行号按 `1a769ec` 后的树写。
+
+---
+
+## 一、立刻能做的（按价值）
+
+### 1. Tab 补全：拦截点选错了
+
+- 已完成的部分：`internal/app/complete.go` 曾写过一版（历史里唯一的整行
+  前缀匹配 → 打剩余字符），逻辑本身可用，但**位置不对**，已回退。
+- 症状：在 `relayConn.Write` 里拦 `0x09` 不生效——`sessions.input "\t"`
+  之后输入行凭空多出几个字符（`uname` → `ere`，`echo comp` →
+  `n-hello`），`log.Printf` 一次都没打印。
+- 已知事实：
+  - `sessions.input` 走 `s.Term.Send([]byte(text))`（`internal/app/api.go:269`）
+  - `Terminal.Send` 是 `t.in.push(...)`（`mygo@v0.7.4/plugins/terminal/terminal.go:1062`），
+    队列线程 `inputQueue.run` 把每项写进 `t.src`
+  - `t.src = opts.Conn`（同文件 `terminal.go:654`），理论上是我们的
+    `relayConn`，但实测没有走到
+  - 终端有一张 keybind 表（`plugins/terminal/keys.go:17` 有
+    `ui.KeyTab: {vt.KeyTab, '\t'}`），真实键盘的 Tab 走
+    `Options.OnKey`（`terminal.go:258`：`OnKey func(mods ui.Modifiers, key ui.Key) bool`），
+    返回 true 就不再往下传
+- 下一步：先查清 `Send` 的字节到底在哪一层被改写（在 `relayConn` 的
+  `Read`/`Write` 各加一行日志，同时打印 `t.src` 的类型），**再**决定是
+  在 `OnKey` 里补全（真实键盘可用，但 MCP 测不到）还是继续在 relay 层
+  （两者都能测）。别在没搞清路径的情况下继续往 relay 上叠代码。
+
+### 2. 文件视图不跟外部变化
+
+面板列出的目录只在 `files.open` / 刷新时读一次：远端别人加了文件、本地
+`git checkout` 换了树，都看不见。可在 `loadDir` 成功后起一个 5 秒的
+轮询（只在面板可见且 `ViewFiles` 时），或在 `Transfer` 结束时自动刷新。
+
+### 3. 传输只有一条
+
+`ui.Transfer` 是单槽位（`internal/ui/transfer.go`）：两个文件同时传，
+进度条互相覆盖。改成 `[]Transfer` + 每行一条进度，`files.download`
+返回 index 以便轮询。
+
+### 4. 搜索结果点不进去
+
+`files.search` 的结果是相对路径（`walk` 里拼的 `rel + "/" + name`），
+双击只 `OpenPath(join(...))`，对文件应当「定位到父目录并选中」而不是
+当作目录打开。现在点文件会报错。
+
+---
+
+## 二、已知问题（有原因，暂时接受）
+
+| 症状 | 原因 | 位置 |
+| --- | --- | --- |
+| telnet / tcp / 串口断线不重连 | 无 host key、无密码可重试，重拨没有意义 | `internal/app/redial.go` 的 `dropped` |
+| 端口转发只能本地（`-L`） | 远程与动态转发未实现 | `internal/app/forward.go` |
+| 串口固定 8N1 与六档速率 | 对话框只给了速率 | `internal/ui/dialogs.go` 的 `serialPage` |
+| 没开保管库时密码用 DPAPI | Windows 账户绑定，换账户读不出 | `internal/store/secret_windows.go` |
+| 主密码只在内存里 | 关窗即失效，每次启动都要输 | `internal/app/vault.go` |
+| 历史 500 行上限、文件搜索深度 4 / 300 命中 | 硬编码，够用但不可调 | `history.go` `historyMax`、`files.go` `searchMax` |
+| 中文漏翻会显示英文 | 故意的：`i18n.go` 查不到就返回原文 | `internal/i18n/i18n.go` |
+| 窗口大小不记忆 | 未做 | `docs/roadmap.md` 阶段 5 |
+| 面板一次只能看一个视图 | `PanelView` 是单值 | `internal/ui/ui.go` |
+
+---
+
+## 三、技术债
+
+- `internal/app/api.go` 现在 1280 行、48 个工具挤在一个 `var tools []tool`：
+  按域拆成 `api_hosts.go` / `api_files.go` / `api_layout.go` 很值得，
+  但要在 `tool` 结构稳定之后。
+- `internal/ui/dialogs.go` 900+ 行，五个对话框一个文件；拆分标准同上。
+- **UI 布局没有单测**：只能 `-mcp` + `ui.capture` 截图核。每次改布局都要
+  重跑一次截图，这是当前的验收手段，别偷懒。
+- `i18n` 是手工 map，漏一条不报警（规则：新增文案必须同时进 map）。
+- 状态既在 `App` 又在 `ui.State`：`Reconnect`/`Complete` 这类「指针设置
+  + 复选框」的双份是历史包袱，`Complete` 那条已经删掉了，剩下的
+  `Reconnect` 也该找机会收成一份。
+
+---
+
+## 四、原则上不做
+
+- 不做 webview：整个界面是 mygo 的原生 UI，终端是 libghostty-vt。
+- 不引进 cgo：串口用 `go.bug.st/serial` 的纯 Go 实现。
+- 不把会话数据放云端：全部落 `%AppData%\sshterm\`，沙箱规则见
+  `AGENTS.md`。
+
+---
+
+## 五、基线（改动前后对照用）
+
+```pwsh
+go test ./...                    # 62 个测试，全绿
+go build ./...                   # 无警告
+go vet ./...                     # 干净
+```
+
+- 内部依赖方向见 `AGENTS.md`，违反即循环导入。
+- 控制接口 48 个工具，`GET /tools` 列出。
+- 无桌面验证流程：`$env:APPDATA` 指到 `tmp_*` 目录 → 起
+  `-mcp 127.0.0.1:7337` → `POST /call` → `ui.capture` 看像素。
