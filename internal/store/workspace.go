@@ -17,6 +17,9 @@ type Workspace struct {
 	Layout *layout.Node        `json:"layout,omitempty"`
 	Tabs   map[string][]string `json:"tabs,omitempty"`
 	Focus  string              `json:"focus,omitempty"`
+	// Dock is where the panel sat: one of the places the move-to menu
+	// offers, empty for the whole right side.
+	Dock string `json:"dock,omitempty"`
 }
 
 // WorkspacePath is where the workspace is saved.

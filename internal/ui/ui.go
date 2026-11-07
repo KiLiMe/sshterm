@@ -44,6 +44,8 @@ type Actions interface {
 	// NewHostInGroup starts a host in the connection dialog, already in
 	// this group.
 	NewHostInGroup(group string)
+	// MoveHost puts a saved host in another group, empty for none.
+	MoveHost(id, group string) bool
 	// Ungroup moves every host of this group, and of the levels below it,
 	// up one level, so the group is gone and its hosts are not.
 	Ungroup(key string)
@@ -203,6 +205,10 @@ type State struct {
 	// SortBy orders the hosts, by name or by address.
 	PanelOpen bool
 	PanelView int
+	// PanelDock is where the panel sits: "" or "right" for the whole
+	// height beside the panes, "left" for the other side, and "left-top",
+	// "right-bottom" and the rest for half of one side.
+	PanelDock string
 	Query     string
 	Collapsed map[string]bool
 	SortBy    string
@@ -415,6 +421,32 @@ func GroupPath(g string) []string {
 			out = append(out, part)
 		}
 	}
+	return out
+}
+
+// DockName is the place a saved name means, and the empty one, the whole
+// right side, for a name this window does not know.
+func DockName(name string) string {
+	for _, d := range panelDocks {
+		if d.key == name {
+			return name
+		}
+	}
+	return ""
+}
+
+// GroupChoices is every group these hosts are in, by full path and in tree
+// order, which is what a "move to" submenu lists.
+func GroupChoices(list []host) []string {
+	var out []string
+	var walk func(n *groupNode)
+	walk = func(n *groupNode) {
+		for _, k := range n.Kids {
+			out = append(out, k.Key)
+			walk(k)
+		}
+	}
+	walk(groupTree(list))
 	return out
 }
 

@@ -5,6 +5,7 @@ import (
 
 	"sshterm/internal/session"
 	"sshterm/internal/store"
+	"sshterm/internal/ui"
 )
 
 // onClosed remembers the tabs the window had, so that "last session" can
@@ -50,7 +51,7 @@ func (a *App) startup() {
 // were opened from, so the next run can put every tab back in its pane.
 func (a *App) SaveWorkspace() error {
 	snap := a.Tabs.Snapshot()
-	ws := store.Workspace{Layout: snap.Layout, Tabs: snap.Tabs}
+	ws := store.Workspace{Layout: snap.Layout, Tabs: snap.Tabs, Dock: a.PanelDock}
 	if p := a.Tabs.Focused(); p != nil {
 		ws.Focus = p.ID
 	}
@@ -66,6 +67,7 @@ func (a *App) RestoreWorkspace() bool {
 	if err != nil || len(ws.Tabs) == 0 {
 		return false
 	}
+	a.PanelDock = ui.DockName(ws.Dock)
 	restored := a.takeWorkspace(ws)
 	for _, id := range restored {
 		for _, entry := range ws.Tabs[id] {

@@ -4,6 +4,7 @@ package ui
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
@@ -29,8 +30,7 @@ func (st *State) view(c *myui.Context) {
 		st.titleBar(c)
 		myui.Row(c).Fill().Grow(1).AlignItems(myui.Stretch).Children(func() {
 			st.rail(c)
-			st.panesView(c)
-			st.panel(c)
+			st.body(c)
 			st.actions(c)
 		})
 	})
@@ -58,6 +58,54 @@ func (st *State) view(c *myui.Context) {
 	if st.HasTermFocus && st.takeKeys() && !st.TermFocus.Focused() {
 		st.TermFocus.Focus()
 	}
+}
+
+// body is what sits between the rails: the panes, and the panel beside them
+// or in a corner of the window, as the dock says.
+func (st *State) body(c *myui.Context) {
+	dock := st.PanelDock
+	if !st.PanelOpen {
+		dock = ""
+	}
+	left := strings.HasPrefix(dock, "left")
+	if strings.HasSuffix(dock, "top") || strings.HasSuffix(dock, "bottom") {
+		myui.Column(c).Fill().Children(func() {
+			if strings.HasSuffix(dock, "top") {
+				st.dockRow(c, left)
+			}
+			st.panesView(c)
+			if strings.HasSuffix(dock, "bottom") {
+				st.dockRow(c, left)
+			}
+		})
+		return
+	}
+	myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
+		if left {
+			st.panel(c)
+		}
+		st.panesView(c)
+		if !left {
+			st.panel(c)
+		}
+	})
+}
+
+// dockRow is the panel in a corner: half the height of the window, on the
+// left or the right of the panes. The height is given, not grown into: the
+// tree of hosts is taller than the half it may have, and growing would let
+// it take the whole window.
+func (st *State) dockRow(c *myui.Context, left bool) {
+	height := (st.WindowH - 40) / 2
+	myui.Row(c).Height(height).Shrink(0).FillWidth().AlignItems(myui.Stretch).Children(func() {
+		if !left {
+			myui.Spacer(c)
+		}
+		st.panel(c)
+		if left {
+			myui.Spacer(c)
+		}
+	})
 }
 
 // panesView is the middle of the window: the panes, arranged as the

@@ -192,16 +192,10 @@ var tools = []tool{
 		}, "id"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			id := argStr(args, "id")
-			i := a.HostIndex(id)
-			if i < 0 {
+			if !a.MoveHost(id, argStr(args, "group")) {
 				return nil, fmt.Errorf("hosts: no host %q", id)
 			}
-			a.Hosts[i].Group = strings.TrimSpace(argStr(args, "group"))
-			if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
-				return nil, fmt.Errorf("hosts: %v", err)
-			}
-			a.Invalidate()
-			return map[string]any{"id": id, "group": a.Hosts[i].Group}, nil
+			return map[string]any{"id": id, "group": a.Hosts[a.HostIndex(id)].Group}, nil
 		},
 	},
 	{
@@ -417,6 +411,23 @@ var tools = []tool{
 			a.PanelOpen = argBoolDefault(args, "open", true)
 			a.Invalidate()
 			return a.uiState()["panel"], nil
+		},
+	},
+	{
+		name: "panel.dock",
+		desc: "Puts the panel on a side of the window, the whole height or half of it.",
+		schema: obj(map[string]any{
+			"dock": prop("string", "right (the default), left, left-top, left-bottom, right-top or right-bottom."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			dock := ui.DockName(argStr(args, "dock"))
+			if argStr(args, "dock") != "" && dock == "" {
+				return nil, fmt.Errorf("panel: no dock %q", argStr(args, "dock"))
+			}
+			a.PanelDock = dock
+			a.PanelOpen = true
+			a.Invalidate()
+			return map[string]any{"dock": a.PanelDock}, nil
 		},
 	},
 	{
@@ -1183,7 +1194,7 @@ func (a *App) uiState() map[string]any {
 		"panes":       panes,
 		"layout":      a.Tabs.Layout,
 		"split":       a.splitName(),
-		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected},
+		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected, "dock": a.PanelDock},
 		"files":       files,
 		"transfer":    transferState(a.Transfer),
 		"dialog":      a.DialogName(),

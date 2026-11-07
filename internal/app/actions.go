@@ -31,6 +31,24 @@ func (a *App) NewHostInGroup(group string) {
 	a.Form.Group = group
 }
 
+// MoveHost puts a saved host in a group, empty for none.
+func (a *App) MoveHost(id, group string) bool {
+	i := a.HostIndex(id)
+	if i < 0 {
+		return false
+	}
+	group = strings.TrimSpace(group)
+	if a.Hosts[i].Group == group {
+		return true
+	}
+	a.Hosts[i].Group = group
+	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+		log.Printf("save hosts: %v", err)
+	}
+	a.Invalidate()
+	return true
+}
+
 // Ungroup lifts the hosts of a group, and of everything below it, one level
 // up: "prod>web" and "prod>web>old" both become "prod".
 func (a *App) Ungroup(key string) {

@@ -103,6 +103,15 @@ func (st *State) panelMenus(c *myui.Context) {
 	})
 	more := iconButton(c, iconMore, T("More"), false)
 	more.Menu(func(m *myui.Menu) {
+		m.Submenu(T("Move to"), func(s *myui.Menu) {
+			for _, d := range panelDocks {
+				d := d
+				if s.Item(T(d.label)).Radio(st.PanelDock == d.key).Chosen() {
+					st.Act.Do(func() { st.PanelDock = d.key })
+				}
+			}
+		})
+		m.Separator()
 		if m.Item(T("Edit hosts…")).Chosen() {
 			st.Act.Do(st.Act.OpenManage)
 		}
@@ -114,6 +123,17 @@ func (st *State) panelMenus(c *myui.Context) {
 			st.Act.Do(st.Act.CloseAll)
 		}
 	})
+}
+
+// panelDocks are the places the panel can sit, as the move-to menu lists
+// them: the whole height of a side, or half of one.
+var panelDocks = []struct{ key, label string }{
+	{"left-top", "Left top"},
+	{"left-bottom", "Left bottom"},
+	{"left", "Left"},
+	{"right-top", "Right top"},
+	{"right-bottom", "Right bottom"},
+	{"right", "Right"},
 }
 
 // hostTree is the local shells and the saved hosts, in their groups, the
@@ -370,6 +390,21 @@ func (st *State) hostRow(c *myui.Context, h host, depth int) {
 			if m.Item(T("Edit…")).Chosen() {
 				st.Act.Do(func() { st.Act.EditHost(i) })
 			}
+			id, was := h.ID(), h.Group
+			m.Submenu(T("Move to"), func(s *myui.Menu) {
+				for _, g := range GroupChoices(st.Hosts) {
+					g := g
+					if s.Item(g).Radio(strings.EqualFold(g, was)).Chosen() {
+						st.Act.Do(func() { st.Act.MoveHost(id, g) })
+					}
+				}
+				if was != "" {
+					s.Separator()
+					if s.Item(T("Ungrouped")).Chosen() {
+						st.Act.Do(func() { st.Act.MoveHost(id, "") })
+					}
+				}
+			})
 			m.Separator()
 			if m.Item(T("Delete")).Chosen() {
 				st.Act.Do(func() { st.Act.DeleteHost(i) })

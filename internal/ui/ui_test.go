@@ -171,6 +171,24 @@ func TestGroupTree(t *testing.T) {
 	}
 }
 
+// A move-to menu lists every group in tree order, deepest ones included.
+func TestGroupChoices(t *testing.T) {
+	list := []host{
+		{Host: "a", Group: "prod>web"},
+		{Host: "b", Group: "lab"},
+		{Host: "c", Group: "prod>db"},
+		{Host: "d"},
+	}
+	got := GroupChoices(list)
+	want := []string{"lab", "prod", "prod>db", "prod>web"}
+	if !equal(got, want) {
+		t.Fatalf("choices are %v, want %v", got, want)
+	}
+	if got := GroupChoices([]host{{Host: "x"}}); len(got) != 0 {
+		t.Fatalf("ungrouped hosts gave %v", got)
+	}
+}
+
 // Ungrouping "prod>web" leaves its hosts in "prod" and the ones below it
 // there too, case aside on the way.
 func TestUngroupHosts(t *testing.T) {
