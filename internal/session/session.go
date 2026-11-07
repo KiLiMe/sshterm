@@ -255,6 +255,10 @@ type Pane struct {
 	ID      string
 	Tabs    []*Session
 	Current int
+	// fresh is set by Split and cleared by the first tab: a pane that was
+	// split open on purpose is empty and expects to stay, while one whose
+	// last tab was closed has nothing left to be.
+	fresh bool
 }
 
 // At is the session in front of the pane, or nil.
@@ -518,6 +522,7 @@ func (s *Set) AddTo(id string, sess *Session) {
 		sess.key = s.freeKey(sess.ID())
 	}
 	p.Add(sess)
+	p.fresh = false
 	s.Focus = s.PaneIndex(p.ID)
 }
 
@@ -566,7 +571,7 @@ func (s *Set) Split(sideBySide bool) bool {
 	if !s.Layout.SplitLeaf(cur.ID, id, dir, false) {
 		return false
 	}
-	s.Panes = append(s.Panes, &Pane{ID: id})
+	s.Panes = append(s.Panes, &Pane{ID: id, fresh: true})
 	s.Focus = len(s.Panes) - 1
 	return true
 }
@@ -585,6 +590,35 @@ func (s *Set) SplitOf(id string, sideBySide bool) bool {
 // Unsplit closes the focused pane, giving its tabs to the pane that takes
 // its place.
 func (s *Set) Unsplit() { s.ClosePane(s.Focus) }
+
+// PrunePanes closes the panes that have no tab, while one pane is left: a
+// split whose last session was closed has nothing to show, and the window
+// gives the room back to the panes that have something. A pane that was
+// split open a moment ago stays, since nothing closes a tab to get there.
+// It reports how many panes went.
+func (s *Set) PrunePanes() int {
+	n := 0
+	for i := len(s.Panes) - 1; i >= 0 && len(s.Panes) > 1; i-- {
+		p := s.Panes[i]
+		if len(p.Tabs) > 0 || p.fresh {
+			continue
+		}
+		s.ensureLayout()
+		s.Layout.Remove(p.ID)
+		s.Panes = append(s.Panes[:i], s.Panes[i+1:]...)
+		if s.Focus > i {
+			s.Focus--
+		}
+		n++
+	}
+	if s.Focus >= len(s.Panes) {
+		s.Focus = len(s.Panes) - 1
+	}
+	if s.Focus < 0 {
+		s.Focus = 0
+	}
+	return n
+}
 
 // ClosePane closes the pane at i: its tabs move to the pane that takes its
 // place in the layout, and that pane takes the keyboard. The last pane is

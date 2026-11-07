@@ -330,7 +330,7 @@ var tools = []tool{
 	},
 	{
 		name: "layout.split",
-		desc: "Splits a pane in two, stacked or side by side; the new pane is empty and takes the keyboard.",
+		desc: "Splits a pane in two, stacked or side by side; the new pane opens another tab of the same session and takes the keyboard.",
 		schema: obj(map[string]any{
 			"side": prop("string", "\"down\" (the default) or \"right\"."),
 			"pane": prop("string", "The pane to split, by id or index; the focused one when empty."),
@@ -340,7 +340,7 @@ var tools = []tool{
 			id := a.paneArg(args, "pane")
 			if id == "" {
 				a.Split(side)
-			} else if !a.Tabs.SplitOf(id, side) {
+			} else if !a.SplitOf(id, side) {
 				return nil, fmt.Errorf("layout: pane %q cannot be split", id)
 			}
 			a.Invalidate()

@@ -43,7 +43,8 @@ internal/store, internal/i18n -> 无内部依赖
 - `internal/session` 是纯模型（`Set`/`Pane`，session.go 的 `Set` 段起于 `type Set struct`），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
 - **窗格最多 4 个**（`session.MaxPanes`），排布是 `layout.Node` 树：叶子是窗格 id（`p1`、`p2`…），折分带方向（`Row` 左右 / `Col` 上下）与第一侧的百分比（`layout.MinRatio 10`–`MaxRatio 90`，默认 50）。`Set.Panes` 的顺序就是树的叶子顺序，`Set.Layout` 是唯一排布来源；分割、关闭窗格都同时改两者。
 - 窗格矩形由 `SplitPercent(&node.Ratio, …)` 画（`internal/ui/view.go` 的 `nodeView`），**比率指针就是存盘值**：拖动分隔线等于改工作区。
-- `Set.Split` 分割**聚焦**的窗格（`SplitOf` 指定一个），新窗格空着并拿到焦点；`ClosePane/Unsplit` 把它的 tab 交给占位的窗格，最后一格不关。
+- `Set.Split` 分割**聚焦**的窗格（`SplitOf` 指定一个），新窗格拿到焦点；`App.Split/SplitOf` 随后用 `cloneInto` 在里头**再开一个前台会话的 tab**（同一个 host 重新拨号 / 同一个本地 shell），所以分割出来的窗格不会是空的——照着 NyaTerm 的"上下分屏（复制当前会话）"。`ClosePane/Unsplit` 把它的 tab 交给占位的窗格，最后一格不关。
+- **没有 tab 的窗格会自动消失**：`App.afterClose`（每个关闭路径都走它）调 `Set.PrunePanes`，把空窗格从 `Layout` 里摘掉、让位给有内容的窗格；`Pane.fresh`（`Split` 置位、第一个 tab 清掉）是唯一的例外，否则刚分割出来的窗格会立刻被删。恢复工作区（`RestoreWorkspace`）末尾也 prune 一次：entry 全没了的窗格不值得恢复。
 - 工作区（`%AppData%\sshterm\workspace.json`，`internal/store/workspace.go`）只存形状与每个窗格的入口 id，**不存会话本身**；恢复时 `Session.Pane` 指明 tab 回哪个窗格（`App.openInto` → `startLocal`/`startShell`/`ConnectInto`）。
 - 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（view.go 的 `tabStrip`）。
 - **广播**（`internal/app/relay.go`）：`buildTerm` 把连接包成 `relayConn`（`raw` 是原连接），`Write` 先写 raw、再 `recordInput` 记历史、再在 `State.Broadcast` 时 `relay` 给每个窗格**当前**的会话（隐藏 tab 收不到）；`Read` 先 `feedTriggers` 再返回，触发器的模式只在这里看得见。

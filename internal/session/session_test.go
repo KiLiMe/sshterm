@@ -411,6 +411,40 @@ func TestSplitOfSplitsThePaneNamed(t *testing.T) {
 	}
 }
 
+// A split whose last tab was closed has nothing to show: the pane goes, and
+// the layout gives its room back, though the last pane is never pruned.
+func TestPrunePanesTakesTheEmptyOnes(t *testing.T) {
+	set := New()
+	set.Add(newSession("a"))
+	set.Split(false) // an empty pane, made on purpose
+	if len(set.Panes) != 2 || set.PrunePanes() != 0 {
+		t.Fatal("the pane just split open was pruned")
+	}
+	set.Add(newSession("b"))
+	set.Focus = 1
+	set.CloseCurrent()
+	set.PrunePanes()
+	if len(set.Panes) != 1 {
+		t.Fatalf("closing the pane's only tab left %d panes", len(set.Panes))
+	}
+	if set.Layout == nil || !set.Layout.IsLeaf() {
+		t.Fatalf("the layout did not collapse: %+v", set.Layout)
+	}
+	if set.Focus != 0 || set.Active() == nil || set.Active().Host.Host != "a" {
+		t.Fatalf("focus went to %d, active %v", set.Focus, set.Active())
+	}
+	set.Split(true)
+	if set.PrunePanes() != 0 {
+		t.Fatal("a pane split open a moment ago was pruned")
+	}
+	set.Add(newSession("c"))
+	set.CloseCurrent()
+	set.PrunePanes()
+	if len(set.Panes) != 1 {
+		t.Fatalf("the last pane was not kept: %d", len(set.Panes))
+	}
+}
+
 func TestClosePaneGivesTheTabsToItsNeighbour(t *testing.T) {
 	set := New()
 	a := newSession("a")

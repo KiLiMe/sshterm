@@ -74,6 +74,9 @@ func (a *App) RestoreWorkspace() bool {
 			a.openInto(id, entry)
 		}
 	}
+	// A pane whose entries are all gone (a host deleted since) would sit
+	// there empty: the split it was is not worth restoring.
+	a.Tabs.PrunePanes()
 	if i := a.Tabs.PaneIndex(ws.Focus); i >= 0 {
 		a.Tabs.Focus = i
 	}

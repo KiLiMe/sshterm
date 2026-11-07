@@ -26,31 +26,83 @@ func (a *App) Show(id string) bool { return a.Tabs.Show(id) }
 
 func (a *App) ShowKey(key string) bool { return a.Tabs.ShowKey(key) }
 
-func (a *App) Split(sideBySide bool) { a.Tabs.Split(sideBySide) }
+// Split breaks the pane in front in two and opens a copy of the session that
+// was in front in the new pane: a split is another terminal on the same
+// host, not a pane to fill in later, so a split is never empty.
+func (a *App) Split(sideBySide bool) {
+	s := a.Tabs.Active()
+	if !a.Tabs.Split(sideBySide) {
+		return
+	}
+	a.cloneInto(s, a.Tabs.Focused().ID)
+}
+
+// SplitOf splits the pane with this id, the way Split splits the one in
+// front, and reports whether it could.
+func (a *App) SplitOf(id string, sideBySide bool) bool {
+	s := a.Tabs.Opened("")
+	if p := a.Tabs.PaneByID(id); p != nil {
+		s = p.At()
+	}
+	if !a.Tabs.SplitOf(id, sideBySide) {
+		return false
+	}
+	a.cloneInto(s, a.Tabs.Focused().ID)
+	return true
+}
+
+// cloneInto opens another tab of a session's own host in a pane: the same
+// login dialed again, another local shell, or a saved shell host.
+func (a *App) cloneInto(s *session.Session, pane string) {
+	if s == nil {
+		return
+	}
+	switch {
+	case s.Host.Host != "" || s.Host.Protocol == "shell":
+		a.ConnectInto(s.Host, "", pane)
+	case s.ID() == store.LocalID:
+		a.startLocal(pane)
+	default:
+		a.startShell(pane, s.Host.Shell)
+	}
+}
 
 func (a *App) Unsplit() { a.Tabs.Unsplit() }
 
-func (a *App) CloseTab(pi, ti int) { a.Tabs.CloseTab(pi, ti); a.pruneForwards() }
+func (a *App) CloseTab(pi, ti int) {
+	a.Tabs.CloseTab(pi, ti)
+	a.afterClose()
+}
 
-func (a *App) CloseCurrent() { a.Tabs.CloseCurrent(); a.pruneForwards() }
+func (a *App) CloseCurrent() { a.Tabs.CloseCurrent(); a.afterClose() }
 
-func (a *App) CloseID(id string) { a.Tabs.CloseID(id); a.pruneForwards() }
+func (a *App) CloseID(id string) { a.Tabs.CloseID(id); a.afterClose() }
+
+// afterClose is what every way of closing a tab does once the tab is gone:
+// the tunnels of a session that is no longer open are closed with it, and a
+// pane left with no tab gives its room back.
+func (a *App) afterClose() {
+	a.pruneForwards()
+	if a.Tabs.PrunePanes() > 0 {
+		a.Invalidate()
+	}
+}
 
 // closeKeyOrID closes the tab with this key, or the first tab of the panel
 // entry when the id names an entry, and reports whether one was closed.
 func (a *App) closeKeyOrID(id string) bool {
 	if a.Tabs.CloseKey(id) {
-		a.pruneForwards()
+		a.afterClose()
 		return true
 	}
 	if a.Tabs.CloseFirst(id) {
-		a.pruneForwards()
+		a.afterClose()
 		return true
 	}
 	return false
 }
 
-func (a *App) CloseAll() { a.Tabs.CloseAll(); a.pruneForwards() }
+func (a *App) CloseAll() { a.Tabs.CloseAll(); a.afterClose() }
 
 // reconnect dials the focused session's host again, in a new tab.
 func (a *App) Reconnect() {
