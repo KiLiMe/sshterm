@@ -126,6 +126,8 @@ func (st *State) menuItems(i int) []menuItem {
 			{label: T("Split right"), run: func() { st.Act.Split(true) }},
 			{label: T("Unsplit"), off: len(st.Tabs.Panes) < 2, run: st.Act.Unsplit},
 			{sep: true},
+			{label: T("Broadcast input"), checked: st.Broadcast, run: func() { st.Broadcast = !st.Broadcast }},
+			{sep: true},
 			{label: "English", radio: true, checked: i18n.Lang() != "zh", run: func() { st.Act.SetLang("en") }},
 			{label: "中文", radio: true, checked: i18n.Lang() == "zh", run: func() { st.Act.SetLang("zh") }},
 			{sep: true},

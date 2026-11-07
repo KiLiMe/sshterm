@@ -1,6 +1,7 @@
 package app
 
 import (
+	"io"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -33,6 +34,10 @@ type App struct {
 	// comes while one is in flight does not start another.
 	redialMu  sync.Mutex
 	redialing map[*session.Session]bool
+
+	// raw is the connection under each terminal's, so that a broadcast
+	// writes once and does not loop back through the relay. UI thread only.
+	raw map[*session.Session]io.Writer
 }
 
 // Quit closes the window, which ends the program.

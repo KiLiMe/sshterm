@@ -68,6 +68,11 @@ func (st *State) rail(c *myui.Context) {
 		railButton(c, iconCode, T("Local shell"), false, func() {
 			st.Act.Do(st.Act.OpenLocal)
 		})
+		// Broadcast sits with the ways to open a session: it is about where
+		// what is typed goes.
+		railButton(c, iconBroadcast, T("Broadcast input"), st.Broadcast, func() {
+			st.Act.Do(func() { st.Broadcast = !st.Broadcast })
+		})
 		myui.Spacer(c)
 		railButton(c, iconSplitDown, T("Split down"), st.Tabs.Layout.HasDir(layout.Col), func() {
 			st.Act.Do(func() { st.Act.Split(false) })

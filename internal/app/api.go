@@ -433,6 +433,18 @@ var tools = []tool{
 		},
 	},
 	{
+		name:   "sessions.broadcast",
+		desc:   "Sends what is typed in one terminal to the servers in the others, as a batch of hosts needs, or stops doing it.",
+		schema: obj(map[string]any{"on": prop("boolean", "On to broadcast, off to stop; the state answers either way.")}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			if _, ok := args["on"]; ok {
+				a.Broadcast = argBool(args, "on")
+			}
+			a.Invalidate()
+			return map[string]any{"broadcast": a.Broadcast}, nil
+		},
+	},
+	{
 		name:   "panel.query",
 		desc:   "Filters the panel's hosts.",
 		schema: obj(map[string]any{"text": prop("string", "What to match; empty lists every host.")}),
@@ -761,6 +773,7 @@ func (a *App) uiState() map[string]any {
 		"menu":        a.MenuName(),
 		"lang":        lang(),
 		"dark":        a.Dark,
+		"broadcast":   a.Broadcast,
 	}
 }
 

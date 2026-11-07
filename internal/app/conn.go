@@ -189,6 +189,18 @@ func (a *App) start(s *session.Session, opts terminal.Options) {
 // buildTerm is the terminal of start, without the tab: a session that dials
 // again keeps its tab and gets a new terminal.
 func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
+	// A server's terminal types through a relay, which copies what is typed
+	// to the other servers when the window broadcasts. The raw connection
+	// is kept apart, so a broadcast writes once and does not come back.
+	if opts.Conn != nil && s.Conn != nil {
+		if w, ok := s.Conn.(io.Writer); ok {
+			if a.raw == nil {
+				a.raw = make(map[*session.Session]io.Writer)
+			}
+			a.raw[s] = w
+			opts.Conn = &relayConn{ReadWriteCloser: opts.Conn, raw: w, a: a, s: s}
+		}
+	}
 	// The terminal answers a program's color questions (OSC 4, 10, 11,
 	// 12), so it needs the colors before the first frame draws, not after.
 	if opts.Theme == nil {

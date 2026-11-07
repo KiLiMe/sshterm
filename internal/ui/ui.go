@@ -213,6 +213,9 @@ type State struct {
 	// Reconnect is the settings checkbox's value, since the setting itself
 	// is a pointer whose nil means yes.
 	Reconnect bool
+	// Broadcast sends what is typed in one pane to the servers in the
+	// others, as a batch of hosts needs.
+	Broadcast bool
 
 	// Selected is the panel entry last clicked. A click only chooses the
 	// row: it neither opens nor shows a tab, so the panel can be looked at
