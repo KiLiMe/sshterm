@@ -73,6 +73,9 @@ type Actions interface {
 	// forgets it.
 	RunSnippet(i int)
 	DeleteSnippet(i int)
+	// SearchFiles walks the directory the file view lists, for the rows
+	// that match, empty asks for the directory again.
+	SearchFiles(q string)
 	HostIndex(id string) int
 	Invalidate()
 	SyncTitle(s *session.Session)

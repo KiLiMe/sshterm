@@ -397,6 +397,29 @@ var tools = []tool{
 		},
 	},
 	{
+		name:      "files.search",
+		desc:      "Walks the directory the file view lists and shows what matches; an empty query lists the directory again.",
+		offThread: true,
+		schema: obj(map[string]any{
+			"query": prop("string", "What the names must contain; empty asks for the directory."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.Do(func() {
+				a.PanelOpen, a.PanelView = true, ui.ViewFiles
+				a.SearchFiles(argStr(args, "query"))
+			})
+			deadline := time.Now().Add(30 * time.Second)
+			for time.Now().Before(deadline) {
+				time.Sleep(100 * time.Millisecond)
+				st := a.filesNow()
+				if !st.Searching {
+					return filesState(st), nil
+				}
+			}
+			return nil, errors.New("files: the search did not end in thirty seconds")
+		},
+	},
+	{
 		name:      "files.download",
 		desc:      "Copies a file of the session in front to this machine, without asking where.",
 		offThread: true,
@@ -897,15 +920,23 @@ func (a *App) sessionByID(id string) (*session.Session, error) {
 
 // filesState is a listing as the control interface reports it.
 func filesState(f ui.Files) map[string]any {
-	names := make([]string, 0, len(f.Entries))
-	for _, e := range f.Entries {
+	rows := f.Entries
+	if f.Results != nil {
+		rows = f.Results
+	}
+	names := make([]string, 0, len(rows))
+	for _, e := range rows {
 		kind := "file:"
 		if e.Dir {
 			kind = "dir:"
 		}
 		names = append(names, kind+e.Name)
 	}
-	return map[string]any{"key": f.Key, "path": f.Path, "remote": f.Remote, "err": f.Err, "loading": f.Loading, "entries": names}
+	return map[string]any{
+		"key": f.Key, "path": f.Path, "remote": f.Remote, "err": f.Err,
+		"loading": f.Loading, "query": f.Query, "searching": f.Searching,
+		"entries": names,
+	}
 }
 
 // transferState is the copy in or out of this machine, as a tool sees it.

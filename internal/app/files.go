@@ -34,6 +34,9 @@ func (a *App) OpenPath(path string) {
 	}
 	f.Key = key
 	f.Remote = remoteOf(s)
+	// Opening a directory is how a search ends: the rows are the
+	// directory's again.
+	f.Results, f.Query, f.Searching = nil, "", false
 	// An empty path is the session's own directory, which the listing
 	// answers with once it knows: until then the view says nothing.
 	f.Path = path
@@ -165,4 +168,148 @@ func (c *sshConn) sftpClient() (*sftp.Client, error) {
 	}
 	c.sf = cl
 	return cl, nil
+}
+
+// SearchFiles walks the directory the file view lists, off the window
+// thread, and shows what matches instead of the directory. An empty query
+// asks for the directory again, which is what clearing the box means.
+func (a *App) SearchFiles(q string) {
+	s := a.Tabs.Active()
+	if s == nil {
+		return
+	}
+	key, dir := s.Key(), a.State.Files.Path
+	f := &a.State.Files
+	q = strings.TrimSpace(q)
+	if q == "" {
+		f.Results = nil
+		f.Searching = false
+		if dir != "" {
+			a.OpenPath(dir)
+		}
+		return
+	}
+	if f.Key != key {
+		return
+	}
+
+	a.searchSeq++
+	seq := a.searchSeq
+	f.Searching = true
+	a.Invalidate()
+	go func() {
+		found, err := searchTree(s, dir, q)
+
+		a.Do(func() {
+			if seq != a.searchSeq || a.State.Files.Key != key {
+				return
+			}
+			f := &a.State.Files
+			f.Searching = false
+			f.Results = found
+			f.Err = ""
+			if err != nil {
+				f.Err = err.Error()
+			}
+		})
+	}()
+}
+
+// searchMax is how many matches a walk shows: a search of a home directory
+// can find thousands, and the panel is 272 pixels wide. searchVisit and
+// searchDepth are the walk's budget: a home directory holds caches with
+// hundreds of thousands of entries, and a search box that takes a minute is
+// not one.
+const (
+	searchMax   = 300
+	searchVisit = 3000
+	searchDepth = 4
+)
+
+// searchTree walks under root for the names that match, directories first
+// like a listing. It answers in a budget's time rather than the whole
+// filesystem's, since that is what a search box means.
+func searchTree(s *session.Session, root, q string) ([]ui.FileEntry, error) {
+	q = strings.ToLower(q)
+	var list func(dir string) ([]os.FileInfo, error)
+	if c, ok := s.Conn.(*sshConn); ok && c != nil {
+		cl, err := c.sftpClient()
+		if err != nil {
+			return nil, err
+		}
+		if root == "" {
+			if root, err = cl.Getwd(); err != nil {
+				return nil, err
+			}
+		}
+		list = func(dir string) ([]os.FileInfo, error) { return cl.ReadDir(dir) }
+	} else {
+		if root == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return nil, err
+			}
+			root = home
+		}
+		list = func(dir string) ([]os.FileInfo, error) {
+			items, err := os.ReadDir(dir)
+			if err != nil {
+				return nil, err
+			}
+			infos := make([]os.FileInfo, 0, len(items))
+			for _, it := range items {
+				if info, err := it.Info(); err == nil {
+					infos = append(infos, info)
+				}
+			}
+			return infos, nil
+		}
+	}
+	out := []ui.FileEntry{}
+	visits := 0
+	var walk func(dir, rel string, depth int)
+	walk = func(dir, rel string, depth int) {
+		if len(out) >= searchMax || visits >= searchVisit {
+			return
+		}
+		infos, err := list(dir)
+		if err != nil {
+			// A directory the other side will not read is skipped, not an
+			// end: a home directory always has one.
+			return
+		}
+		for _, info := range infos {
+			visits++
+			child := info.Name()
+			if rel != "" {
+				child = rel + "/" + info.Name()
+			}
+			if strings.Contains(strings.ToLower(info.Name()), q) {
+				out = append(out, ui.FileEntry{Name: child, Dir: info.IsDir(), Size: info.Size()})
+				if len(out) >= searchMax {
+					return
+				}
+			}
+			if info.IsDir() && depth < searchDepth && visits < searchVisit {
+				walk(dir+"/"+info.Name(), child, depth+1)
+			}
+		}
+	}
+	walk(root, "", 0)
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Dir != out[j].Dir {
+			return out[i].Dir
+		}
+		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+	})
+	return out, nil
+}
+
+// filesNow is the file view as the window thread has it, which a tool that
+// runs elsewhere needs before it answers: a.Do queues the read and returns,
+// it does not wait for it.
+func (a *App) filesNow() ui.Files {
+	ch := make(chan ui.Files, 1)
+	a.Do(func() { ch <- a.State.Files })
+	return <-ch
 }

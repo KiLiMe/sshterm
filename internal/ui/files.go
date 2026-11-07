@@ -32,6 +32,12 @@ type Files struct {
 	// Remote says the listing is a server's, which is what makes a
 	// download or an upload possible.
 	Remote bool
+	// Query is what the box above the list asks for. Results, when it has
+	// any, are what the rows show instead of the directory: names under
+	// the path, found by a walk.
+	Query     string
+	Results   []FileEntry
+	Searching bool
 }
 
 // parent is the directory above path, as far as the view can tell: one
@@ -86,31 +92,43 @@ func (st *State) filesBody(c *myui.Context) {
 			}
 		}
 	})
+	myui.Row(c).Padding(0, 10, 4, 12).Gap(2).Shrink(0).Children(func() {
+		if box := myui.SearchField(c, &f.Query).Placeholder(T("Search in this directory…")).Grow(1).MinWidth(0); box.Changed() {
+			st.Act.Do(func() { st.Act.SearchFiles(f.Query) })
+		}
+	})
 	st.transferBar(c)
+	rows := f.Entries
+	if f.Results != nil {
+		rows = f.Results
+	}
 	switch {
 	case f.Err != "":
 		myui.Text(c, f.Err).FontSize(12).TextColor(t.Danger).Padding(12, 8)
 		return
-	case f.Loading && len(f.Entries) == 0:
+	case (f.Loading || f.Searching) && len(rows) == 0:
 		myui.Text(c, T("Loading…")).FontSize(12).TextColor(t.TextMuted).Padding(12, 8)
 		return
-	case len(f.Entries) == 0:
+	case len(rows) == 0 && f.Results != nil:
+		st.panelNote(c, T("Nothing matches."))
+		return
+	case len(rows) == 0:
 		st.panelNote(c, T("This directory is empty."))
 		return
 	}
 	myui.Scroll(c).Grow(1).Children(func() {
 		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
-			st.fileRows(c)
+			st.fileRows(c, rows)
 		})
 	})
 }
 
 // fileRows is one row per entry, directories and files alike, the selected
 // one lit and a directory opened by a double click.
-func (st *State) fileRows(c *myui.Context) {
+func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 	t := c.Theme()
 	f := &st.Files
-	for i, e := range f.Entries {
+	for i, e := range entries {
 		i, e := i, e
 		row := myui.Row(c).Key("file:"+strconv.Itoa(i)).Height(26).Shrink(0).Padding(0, 8).Gap(6).
 			Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)

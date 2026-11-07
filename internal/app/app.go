@@ -30,6 +30,10 @@ type App struct {
 	// which has no frame to wait for. It is touched on the UI thread only.
 	filesChan chan ui.Files
 
+	// searchSeq counts the searches of the file view, so that a walk that
+	// comes back late does not paint over a newer one.
+	searchSeq int
+
 	// redialing is the sessions with a dial running, so that a drop that
 	// comes while one is in flight does not start another.
 	redialMu  sync.Mutex
