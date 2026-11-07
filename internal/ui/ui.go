@@ -210,6 +210,9 @@ type State struct {
 	// the dialogs size themselves to fit it.
 	WindowW, WindowH float32
 	Remember         bool
+	// Reconnect is the settings checkbox's value, since the setting itself
+	// is a pointer whose nil means yes.
+	Reconnect bool
 
 	// Selected is the panel entry last clicked. A click only chooses the
 	// row: it neither opens nor shows a tab, so the panel can be looked at

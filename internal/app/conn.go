@@ -169,8 +169,11 @@ func (a *App) connect(h host, password string, fresh bool, pane string) {
 				if err := conn.wait(); err != nil && !s.IsClosed() {
 					log.Printf("ssh %s: %v", h.Label(), err)
 				}
-				s.SetDead()
-				a.Invalidate()
+				a.Do(func() {
+					s.SetDead()
+					a.Invalidate()
+					a.dropped(s)
+				})
 			}()
 		})
 	}()
@@ -179,6 +182,13 @@ func (a *App) connect(h host, password string, fresh bool, pane string) {
 // start builds s's terminal with opts and shows it. Must run on the UI
 // thread, since the terminal plugin builds its view there.
 func (a *App) start(s *session.Session, opts terminal.Options) {
+	a.buildTerm(s, opts)
+	a.Tabs.AddTo(s.Pane, s)
+}
+
+// buildTerm is the terminal of start, without the tab: a session that dials
+// again keeps its tab and gets a new terminal.
+func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 	// The terminal answers a program's color questions (OSC 4, 10, 11,
 	// 12), so it needs the colors before the first frame draws, not after.
 	if opts.Theme == nil {
@@ -195,6 +205,7 @@ func (a *App) start(s *session.Session, opts terminal.Options) {
 	opts.OnExit = func(int) {
 		s.SetDead()
 		a.Invalidate()
+		a.dropped(s)
 	}
 	term, err := terminal.New(opts)
 	if err != nil {
@@ -205,7 +216,6 @@ func (a *App) start(s *session.Session, opts terminal.Options) {
 		}
 	}
 	s.Term = term
-	a.Tabs.AddTo(s.Pane, s)
 }
 
 // errorConn shows a dial error in the terminal instead of a window that

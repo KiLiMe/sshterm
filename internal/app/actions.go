@@ -189,6 +189,10 @@ func (a *App) KeepSecret(id, secret string) {
 // saveSettingsNow writes the settings back, complaining to the log only:
 // nothing the user can do about a file they cannot write.
 func (a *App) SaveSettings() {
+	// The setting is a pointer whose nil means yes; the checkbox keeps the
+	// value, under a name the Reconnect method does not take.
+	r := a.State.Reconnect
+	a.Settings.Reconnect = &r
 	if err := saveSettings(a.Settings); err != nil {
 		log.Printf("save settings: %v", err)
 	}

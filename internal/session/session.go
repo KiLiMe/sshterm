@@ -43,6 +43,8 @@ type Session struct {
 	mu    sync.Mutex
 	title string
 	dead  bool
+	// redials counts the times the session was opened again after a drop.
+	redials int
 	// size is the terminal size last reported, so the app asks for a frame
 	// only when a new one arrives.
 	size [2]int
@@ -167,6 +169,23 @@ func (s *Session) SetDead() {
 	s.mu.Lock()
 	s.dead = true
 	s.mu.Unlock()
+}
+
+// Revive clears what a dropped connection left, so that a new one can take
+// its place, and counts the time it took.
+func (s *Session) Revive() {
+	s.mu.Lock()
+	s.dead = false
+	s.redials++
+	s.mu.Unlock()
+}
+
+// Redials is how many times the session was opened again after a drop: the
+// app stops trying after a few.
+func (s *Session) Redials() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.redials
 }
 
 func (s *Session) IsDead() bool {

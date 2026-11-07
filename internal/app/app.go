@@ -1,6 +1,8 @@
 package app
 
 import (
+	"sync"
+
 	"github.com/egoist/mygo"
 	myui "github.com/egoist/mygo/ui"
 
@@ -26,6 +28,11 @@ type App struct {
 	// filesChan is where the next listing goes, for the control interface,
 	// which has no frame to wait for. It is touched on the UI thread only.
 	filesChan chan ui.Files
+
+	// redialing is the sessions with a dial running, so that a drop that
+	// comes while one is in flight does not start another.
+	redialMu  sync.Mutex
+	redialing map[*session.Session]bool
 }
 
 // Quit closes the window, which ends the program.

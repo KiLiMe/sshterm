@@ -14,6 +14,17 @@ type Settings struct {
 	SavePasswords bool     `json:"savePasswords,omitempty"`
 	Startup       string   `json:"startup,omitempty"`
 	Last          []string `json:"last,omitempty"`
+	// Reconnect is whether a session dials again after its connection
+	// drops; unset means yes, as a terminal usually does.
+	Reconnect *bool `json:"reconnect,omitempty"`
+}
+
+// ReconnectOn is the reconnect setting, with what an unset one means.
+func (s Settings) ReconnectOn() bool {
+	if s.Reconnect == nil {
+		return true
+	}
+	return *s.Reconnect
 }
 
 // How the window starts: with nothing open, with the tabs it had when it was

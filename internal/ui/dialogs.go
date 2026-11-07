@@ -427,6 +427,11 @@ func pageLabel(key string) string {
 // settingsDialog holds the two things the app remembers about itself.
 func (st *State) settingsDialog(c *myui.Context) {
 	open := st.SettingsOpen
+	if open {
+		// The setting is a pointer so that an unset one means yes; the
+		// checkbox works on the value.
+		st.Reconnect = st.Settings.ReconnectOn()
+	}
 	myui.Modal(c, &open, func() {
 		myui.Column(c).Gap(12).Padding(20).Width(460).Children(func() {
 			myui.Text(c, T("Settings")).FontSize(16).Bold()
@@ -446,6 +451,9 @@ func (st *State) settingsDialog(c *myui.Context) {
 				myui.Field(c, T("Passwords"), func() {
 					myui.Checkbox(c, &st.Settings.SavePasswords, T("Remember passwords"))
 				}).Description(T("Saved passwords are encrypted with your Windows account, and only for it."))
+				myui.Field(c, T("Reconnect"), func() {
+					myui.Checkbox(c, &st.Reconnect, T("Reconnect automatically"))
+				}).Description(T("A session whose connection drops dials again, three times, before it stays dead."))
 			})
 			myui.Row(c).Gap(8).Justify(myui.End).Children(func() {
 				myui.PrimaryButton(c, T("Done")).OnClick(func() {
