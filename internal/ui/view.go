@@ -3,6 +3,8 @@
 package ui
 
 import (
+	"strconv"
+
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
@@ -101,12 +103,37 @@ func (st *State) paneView(c *myui.Context, i int) {
 func (st *State) tabStrip(c *myui.Context, i int) {
 	p := st.PaneAt(i)
 	t := c.Theme()
+	ts := st.tabScrollOf(p)
 	myui.Row(c).Height(36).Shrink(0).FillWidth().Padding(6, 8, 0, 8).Gap(2).
 		AlignItems(myui.Center).Background(t.Surface).
 		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-		for j, s := range p.Tabs {
-			st.tab(c, i, j, s)
-		}
+		tabs := myui.ScrollHorizontal(c).Grow(1).Height(26).Gap(2).
+			AlignItems(myui.Center).Scrollbars(false).TrackScroll(&ts.scroll)
+		// A tab bar scrolls sideways with the wheel, without asking for
+		// Shift as a scroll view would.
+		tabs.HandleInput(func(ev myui.InputEvent) bool {
+			if ev.Kind != myui.InputScroll || ev.DX == 0 && ev.DY == 0 {
+				return false
+			}
+			if ev.DX != 0 {
+				ts.scroll.X += ev.DX
+			} else {
+				ts.scroll.X += ev.DY
+			}
+			return true
+		})
+		tabs.Children(func() {
+			for j, s := range p.Tabs {
+				tab := st.tab(c, i, j, s)
+				if j == p.Current && ts.current != p.Current {
+					// The tab in front changed, by opening another, by a
+					// click in the panel, or by a close: show it, rather
+					// than leave it clipped past the strip's end.
+					tab.ScrollIntoView()
+				}
+			}
+			ts.current = p.Current
+		})
 		plus := myui.Box(c).Size(24, 24).Shrink(0).Radius(6).Cursor(myui.CursorPointer).
 			AlignItems(myui.Center).Justify(myui.Center).Label(T("New connection…")).
 			Tooltip(T("New connection…"))
@@ -122,15 +149,14 @@ func (st *State) tabStrip(c *myui.Context, i int) {
 		if plus.Clicked() {
 			st.Act.Do(st.Act.OpenForm)
 		}
-		myui.Spacer(c)
 	})
 }
 
 // tab is one tab of a pane, with the button that closes it.
-func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) {
+func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Element {
 	t := c.Theme()
 	sel := pi == st.Tabs.Focus && ti == st.PaneAt(pi).Current
-	tab := myui.Row(c).Key(s.ID()).Height(26).Shrink(0).Padding(0, 6, 0, 10).Gap(6).
+	tab := myui.Row(c).Key(s.Key()).Height(26).Shrink(0).Padding(0, 6, 0, 10).Gap(6).
 		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
 	switch {
 	case sel:
@@ -139,6 +165,9 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) {
 		tab.Background(t.SurfaceHover)
 	}
 	tab.Children(func() {
+		if st.Count(s.ID()) > 1 {
+			myui.Text(c, strconv.Itoa(st.instanceNo(s))).FontSize(10).TextColor(t.TextMuted)
+		}
 		if ink := colorOf(s.Host.Color); ink.A > 0 {
 			myui.Box(c).Size(6, 6).Shrink(0).Radius(3).Background(ink)
 		}
@@ -162,6 +191,7 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) {
 			st.PaneAt(pi).Current = ti
 		})
 	}
+	return tab
 }
 
 // emptyPane is a pane with no tab, telling how to open one.

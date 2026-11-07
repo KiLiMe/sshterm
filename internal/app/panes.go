@@ -16,11 +16,15 @@ func (a *App) paneAt(i int) *session.Pane { return a.Tabs.At(i) }
 
 func (a *App) all() []*session.Session { return a.Tabs.All() }
 
-func (a *App) findSession(id string) (pi, ti int) { return a.Tabs.Find(id) }
+func (a *App) findSession(key string) (pi, ti int) { return a.Tabs.Find(key) }
+
+func (a *App) findProfile(id string) (pi, ti int) { return a.Tabs.FindProfile(id) }
 
 func (a *App) hasSession(id string) bool { return a.Tabs.Has(id) }
 
 func (a *App) Show(id string) bool { return a.Tabs.Show(id) }
+
+func (a *App) ShowKey(key string) bool { return a.Tabs.ShowKey(key) }
 
 func (a *App) Split(sideBySide bool) { a.Tabs.Split(sideBySide) }
 
@@ -32,6 +36,15 @@ func (a *App) CloseCurrent() { a.Tabs.CloseCurrent() }
 
 func (a *App) CloseID(id string) { a.Tabs.CloseID(id) }
 
+// closeKeyOrID closes the tab with this key, or the first tab of the panel
+// entry when the id names an entry, and reports whether one was closed.
+func (a *App) closeKeyOrID(id string) bool {
+	if a.Tabs.CloseKey(id) {
+		return true
+	}
+	return a.Tabs.CloseFirst(id)
+}
+
 func (a *App) CloseAll() { a.Tabs.CloseAll() }
 
 // reconnect dials the focused session's host again, in a new tab.
@@ -40,16 +53,20 @@ func (a *App) Reconnect() {
 	if s == nil {
 		return
 	}
-	if s.ID() == store.LocalID {
+	if s.Host.Host == "" {
 		// A local shell is started again as one: dialing its host would
 		// ask SSH for an address that does not exist.
 		a.CloseCurrent()
-		a.OpenLocal()
+		if s.ID() == store.LocalID {
+			a.OpenLocalNew()
+		} else {
+			a.OpenShellNew(s.Host.Shell)
+		}
 		return
 	}
 	h := s.Host
 	a.CloseCurrent()
-	a.Connect(h, "")
+	a.ConnectNew(h, "")
 }
 
 // clearScreen wipes the focused terminal's screen.

@@ -180,15 +180,28 @@ func (st *State) shellGroup(c *myui.Context) {
 	}
 }
 
+// clearSelected lets the pressed shade of a click go once the pointer leaves
+// the row, so a single click leaves no marker behind.
+func (st *State) clearSelected(id string, row myui.Element) {
+	if st.Selected == id && !row.Hovered() {
+		st.Selected = ""
+	}
+}
+
 // localRow is the local terminal: the shell the window runs when no shell
-// is named, with the program it runs beside it.
+// is named, with the program it runs beside it. A click chooses the row; a
+// double click opens a terminal in a new tab.
 func (st *State) localRow(c *myui.Context) {
 	t := c.Theme()
+	n := st.Count(store.LocalID)
 	row := myui.Row(c).Key(store.LocalID).Height(28).Shrink(0).Padding(0, 8).Gap(6).
 		Radius(6).AlignItems(myui.Center).PaddingStart(26).Cursor(myui.CursorPointer)
+	st.clearSelected(store.LocalID, row)
 	switch {
-	case st.Has(store.LocalID):
+	case st.activeID() == store.LocalID:
 		row.Background(t.Selection)
+	case st.Selected == store.LocalID:
+		row.Background(t.SurfacePressed)
 	case row.Hovered():
 		row.Background(t.SurfaceHover)
 	}
@@ -198,21 +211,35 @@ func (st *State) localRow(c *myui.Context) {
 		if st.LocalShell != "" {
 			myui.Text(c, st.LocalShell).FontSize(10).TextColor(t.TextMuted)
 		}
+		if n > 1 {
+			myui.Text(c, "×"+strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
+		}
 	})
-	if row.Clicked() {
-		st.Act.Do(st.Act.OpenLocal)
+	switch {
+	case row.DoubleClicked():
+		st.Act.Do(func() {
+			st.Selected = store.LocalID
+			st.Act.OpenNew(store.LocalID)
+		})
+	case row.Clicked():
+		st.Act.Do(func() { st.Selected = store.LocalID })
 	}
 }
 
-// shellRow is one local shell: a click opens it.
+// shellRow is one local shell: a click chooses it, a double click opens a
+// tab of it.
 func (st *State) shellRow(c *myui.Context, shell string) {
 	t := c.Theme()
 	id := store.ShellID(shell, false)
+	n := st.Count(id)
 	row := myui.Row(c).Key(id).Height(28).Shrink(0).Padding(0, 8).Gap(6).
 		Radius(6).AlignItems(myui.Center).PaddingStart(26).Cursor(myui.CursorPointer)
+	st.clearSelected(id, row)
 	switch {
-	case st.Has(id):
+	case st.activeID() == id:
 		row.Background(t.Selection)
+	case st.Selected == id:
+		row.Background(t.SurfacePressed)
 	case row.Hovered():
 		row.Background(t.SurfaceHover)
 	}
@@ -227,9 +254,18 @@ func (st *State) shellRow(c *myui.Context, shell string) {
 			myui.Icon(c, iconTerminal.svg).Size(14, 14).TextColor(t.TextMuted)
 		}
 		myui.Text(c, shell).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
+		if n > 1 {
+			myui.Text(c, "×"+strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
+		}
 	})
-	if row.Clicked() {
-		st.Act.Do(func() { st.Act.OpenShell(shell, false) })
+	switch {
+	case row.DoubleClicked():
+		st.Act.Do(func() {
+			st.Selected = id
+			st.Act.OpenNew(id)
+		})
+	case row.Clicked():
+		st.Act.Do(func() { st.Selected = id })
 	}
 }
 
@@ -253,24 +289,31 @@ func (st *State) groupRow(c *myui.Context, key, label string, n int) {
 	}
 }
 
-// hostRow is one saved host: a click opens it, the right button edits it.
+// hostRow is one saved host: a click chooses it, a double click opens
+// another login, the right button edits it.
 func (st *State) hostRow(c *myui.Context, h host, indent bool) {
 	t := c.Theme()
-	open := st.Has(h.ID())
+	n := st.Count(h.ID())
 	row := myui.Row(c).Key("host:"+h.ID()).Height(28).Shrink(0).Padding(0, 8).Gap(6).
 		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(h.ID())
 	if indent {
 		row.PaddingStart(26)
 	}
+	st.clearSelected(h.ID(), row)
 	switch {
-	case open:
+	case st.activeID() == h.ID():
 		row.Background(t.Selection)
+	case st.Selected == h.ID():
+		row.Background(t.SurfacePressed)
 	case row.Hovered():
 		row.Background(t.SurfaceHover)
 	}
 	row.Children(func() {
 		myui.Icon(c, iconHost.svg).Size(14, 14).TextColor(t.Accent)
 		myui.Text(c, h.Label()).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
+		if n > 1 {
+			myui.Text(c, "×"+strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
+		}
 	})
 	row.Menu(func(m *myui.Menu) {
 		if m.Item(T("Open")).Chosen() {
@@ -290,12 +333,14 @@ func (st *State) hostRow(c *myui.Context, h host, indent bool) {
 			}
 		}
 	})
-	if row.Clicked() {
+	switch {
+	case row.DoubleClicked():
 		st.Act.Do(func() {
-			if !st.Act.Show(h.ID()) {
-				st.Act.Connect(h, "")
-			}
+			st.Selected = h.ID()
+			st.Act.ConnectNew(h, "")
 		})
+	case row.Clicked():
+		st.Act.Do(func() { st.Selected = h.ID() })
 	}
 }
 
@@ -309,9 +354,9 @@ func (st *State) sessionList(c *myui.Context) {
 	}
 	for _, s := range list {
 		s := s
-		pi, ti := st.Find(s.ID())
+		pi, ti := st.Find(s.Key())
 		sel := pi == st.Tabs.Focus && st.PaneAt(pi).Current == ti
-		row := myui.Row(c).Key("tab:"+s.ID()).Height(30).Shrink(0).Padding(0, 8).Gap(6).
+		row := myui.Row(c).Key("tab:"+s.Key()).Height(30).Shrink(0).Padding(0, 8).Gap(6).
 			Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
 		switch {
 		case sel:
@@ -320,6 +365,9 @@ func (st *State) sessionList(c *myui.Context) {
 			row.Background(t.SurfaceHover)
 		}
 		row.Children(func() {
+			if st.Count(s.ID()) > 1 {
+				myui.Text(c, strconv.Itoa(st.instanceNo(s))).FontSize(10).TextColor(t.TextMuted)
+			}
 			myui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(14, 14).TextColor(t.TextMuted)
 			myui.Column(c).Grow(1).Gap(0).Children(func() {
 				myui.Text(c, s.TabLabel()).FontSize(12).TextColor(t.Text).SingleLine()

@@ -21,12 +21,18 @@ saved connections on the right, and a rail of actions along the right edge.
 
 The panel lists the hosts in their groups, folded and unfolded, with a
 filter, a sort by name or address, and a `+` that saves a new host. Clicking
-a host opens it in a tab, or shows the tab it already has; right-clicking
-one edits or deletes it. Above the hosts, `Shell sessions` holds the local terminal — the shell the
+a host only chooses it in the panel, without opening or switching anything;
+double-clicking opens a login in a new tab, and the tabs of one entry are numbered
+(1, 2, 3), so several sessions of a host stay apart. Right-clicking one
+edits or deletes it. Above the hosts, `Shell sessions` holds the local terminal — the shell the
 window opens for `默认终端`, with the program it runs (`pwsh`) beside it —
-and `cmd` and `powershell`, each opening in a tab of its own; the shell the
-local terminal already runs is not listed twice, and a shell that is open
-keeps its row highlighted. Right-clicking the panel's empty
+and `cmd` and `powershell`, each opened by a double click in a tab of its own;
+another double click opens another, and the shell the local terminal already runs is not
+listed twice. The row of the session in front is highlighted; the row last
+clicked keeps a pressed shade while the pointer rests on it; an entry with tabs open behind it shows its count (`×2`).
+When the tabs outgrow the strip it scrolls sideways, with the wheel or a
+touchpad, and a tab opened in front scrolls into view.
+Right-clicking the panel's empty
 space offers `New session (N)` and `Import (I)`, the imports dimmed for now.
 The left rail switches the panel between hosts and
 open sessions, and splits the window; unsplitting keeps every tab, moving
@@ -56,7 +62,8 @@ Windows and switchable under `Settings…`; the choice goes to
 `Settings…` also says what the window opens with: nothing (`无会话`), the
 tabs it had when it was last closed (`上次会话`), or a local shell
 (`默认终端`). The remembered tabs are saved beside the settings, as ids —
-`local`, `shell:cmd`, or a host's — so a session that cannot be opened any
+`local`, `shell:cmd`, or a host's — one entry per tab, so a window closed
+with three `cmd` tabs reopens with three; a session that cannot be opened any
 more (a host that was deleted) is simply skipped. `上次会话` is the default,
 which on a fresh profile means an empty window.
 
@@ -195,7 +202,10 @@ The tools: `ui.state`, `ui.capture`, `hosts.list`, `hosts.add`,
 `layout.split`, `layout.unsplit`, `panel.show`, `panel.query`, `panel.sort`,
 `settings.get`, `settings.set`, `dialog.open`, `dialog.close`, `form.fill`,
 `form.submit`. `sessions.open` takes a host's id, `local` for the local
-shell, or `shell:cmd` and `shell:powershell` for a named one. Every call
+shell, or `shell:cmd` and `shell:powershell` for a named one; `"new": true`
+opens another tab even when one is open. `sessions.list` answers each tab's
+key in `id` and its panel entry in `profile`, and the other `sessions.*`
+calls take either. Every call
 runs on the window's thread, as a click does, and
 answers when the interface has caught up, so `ui.state` and `ui.capture`
 show the change a call made.

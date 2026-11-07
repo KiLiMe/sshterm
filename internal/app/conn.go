@@ -20,11 +20,17 @@ import (
 	"sshterm/internal/ui"
 )
 
-// openLocal opens a tab of the local shell, or shows the one open.
+// OpenLocal opens a tab of the local shell, or shows the one open.
 func (a *App) OpenLocal() {
 	if a.Show(localID) {
 		return
 	}
+	a.OpenLocalNew()
+}
+
+// OpenLocalNew starts another tab of the local shell, even when one is
+// open.
+func (a *App) OpenLocalNew() {
 	_, command := defaultShell()
 	a.start(&session.Session{Host: store.Host{Name: "Local shell"}}, terminal.Options{Command: command})
 }
@@ -37,6 +43,15 @@ func (a *App) OpenShell(shell string, admin bool) {
 		return
 	}
 	if a.Show(store.ShellID(shell, false)) {
+		return
+	}
+	a.OpenShellNew(shell)
+}
+
+// OpenShellNew starts another tab of a local shell, even when one is
+// open.
+func (a *App) OpenShellNew(shell string) {
+	if shell == "" {
 		return
 	}
 	a.start(&session.Session{Host: store.Host{Name: shell, Shell: shell}},
@@ -79,15 +94,27 @@ func shellCommand(shell string) []string {
 	return nil
 }
 
-// connect opens a tab for h, or shows the one already open, dialing off
-// the UI thread and adding the tab once the terminal can be built on it.
+// Connect opens a tab for h, or shows the one already open.
 func (a *App) Connect(h host, password string) {
+	a.connect(h, password, false)
+}
+
+// ConnectNew dials h in another tab, even when one is open: a second
+// session on the same host is its own login.
+func (a *App) ConnectNew(h host, password string) {
+	a.connect(h, password, true)
+}
+
+// connect is Connect, with fresh telling whether an open tab satisfies
+// the request: it dials off the UI thread and adds the tab once the
+// terminal can be built on it.
+func (a *App) connect(h host, password string, fresh bool) {
 	if password == "" {
 		// A password the host kept, when it kept one; asking again is what
 		// happens when it did not, or the file came from another account.
 		password = h.SavedPassword()
 	}
-	if a.Show(h.ID()) {
+	if !fresh && a.Show(h.ID()) {
 		return
 	}
 	cfg := sshConfig(sshConfigOf(h, password, a.Insecure))

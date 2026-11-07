@@ -37,9 +37,13 @@ func T(s string) string { return i18n.T(s) }
 type Actions interface {
 	OpenForm()
 	OpenLocal()
+	// OpenNew opens another tab of the panel entry, even when one is open.
+	OpenNew(id string)
 	// OpenShell opens a local shell by name: "cmd" or "powershell".
 	OpenShell(shell string, admin bool)
 	Connect(h store.Host, password string)
+	// ConnectNew dials h in another tab, even when one is open.
+	ConnectNew(h store.Host, password string)
 	EditHost(i int)
 	DeleteHost(i int)
 	CloseTab(pi, ti int)
@@ -197,6 +201,23 @@ type State struct {
 	// the dialogs size themselves to fit it.
 	WindowW, WindowH float32
 	Remember         bool
+
+	// Selected is the panel entry last clicked. A click only chooses the
+	// row: it neither opens nor shows a tab, so the panel can be looked at
+	// without the session in front changing; a double click opens a tab.
+	// The pressed shade goes when the pointer leaves the row.
+	Selected string
+
+	// tabScrolls is where each pane's tab strip is scrolled, and the tab
+	// it last brought into view.
+	tabScrolls map[*session.Pane]*tabScroll
+}
+
+// tabScroll is a tab strip's place: the scroll itself, and the tab in
+// front as the strip last showed it.
+type tabScroll struct {
+	scroll  myui.ScrollState
+	current int
 }
 
 // Active is the session of the tab in front of the focused pane.
@@ -208,11 +229,49 @@ func (st *State) PaneAt(i int) *session.Pane { return st.Tabs.At(i) }
 // All is every session open, pane by pane, tab by tab.
 func (st *State) All() []*session.Session { return st.Tabs.All() }
 
-// Has reports whether the session with this id is open.
+// Has reports whether any session opened from this panel entry is open.
 func (st *State) Has(id string) bool { return st.Tabs.Has(id) }
 
-// Find is where the session with this id sits: its pane and its tab.
-func (st *State) Find(id string) (pi, ti int) { return st.Tabs.Find(id) }
+// Count is how many sessions opened from this panel entry are open.
+func (st *State) Count(id string) int { return st.Tabs.Count(id) }
+
+// Find is where the session with this key sits: its pane and its tab.
+func (st *State) Find(key string) (pi, ti int) { return st.Tabs.Find(key) }
+
+// activeID is the panel entry of the session in front, empty when none.
+func (st *State) activeID() string {
+	if s := st.Active(); s != nil {
+		return s.ID()
+	}
+	return ""
+}
+
+// instanceNo is which tab of its entry this session is, from 1.
+func (st *State) instanceNo(s *session.Session) int {
+	n := 0
+	for _, o := range st.All() {
+		if o.ID() == s.ID() {
+			n++
+			if o == s {
+				return n
+			}
+		}
+	}
+	return 1
+}
+
+// tabScrollOf is pane p's tab strip place, made on its first frame.
+func (st *State) tabScrollOf(p *session.Pane) *tabScroll {
+	if st.tabScrolls == nil {
+		st.tabScrolls = make(map[*session.Pane]*tabScroll)
+	}
+	ts := st.tabScrolls[p]
+	if ts == nil {
+		ts = &tabScroll{}
+		st.tabScrolls[p] = ts
+	}
+	return ts
+}
 
 // HostsIn returns the saved hosts filtered by the panel's query, in the
 // panel's order.

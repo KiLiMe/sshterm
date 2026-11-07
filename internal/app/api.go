@@ -172,7 +172,7 @@ var tools = []tool{
 						cols, rows = s.Term.Size()
 					}
 					out = append(out, map[string]any{
-						"id": s.ID(), "title": s.TabLabel(), "addr": s.Addr(),
+						"id": s.Key(), "profile": s.ID(), "title": s.TabLabel(), "addr": s.Addr(),
 						"state": s.State(), "pane": i, "tab": j,
 						"active": j == p.Current && i == a.Tabs.Focus,
 						"cols":   cols, "rows": rows,
@@ -183,27 +183,28 @@ var tools = []tool{
 		},
 	},
 	{
-		name:   "sessions.open",
-		desc:   "Opens a saved host, or the local shell, in the focused pane.",
-		schema: obj(map[string]any{"id": prop("string", "The host's id, \"local\" for the local shell, or \"shell:cmd\"/\"shell:powershell\" for a named one.")}, "id"),
+		name: "sessions.open",
+		desc: "Opens a saved host, or the local shell, in the focused pane.",
+		schema: obj(map[string]any{
+			"id":  prop("string", "The host's id, \"local\" for the local shell, or \"shell:cmd\"/\"shell:powershell\" for a named one."),
+			"new": prop("boolean", "Open another tab even when one is open."),
+		}, "id"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			id := argStr(args, "id")
-			if id == "" || id == localID {
-				a.OpenLocal()
-				return map[string]any{"opening": localID}, nil
+			if id == "" {
+				id = localID
 			}
-			if shell, ok := strings.CutPrefix(id, "shell:"); ok {
-				if strings.HasPrefix(shell, "admin:") {
-					return nil, fmt.Errorf("sessions: %q runs elevated, which is not built yet", id)
-				}
-				a.OpenShell(shell, false)
-				return map[string]any{"opening": id}, nil
+			if shell, ok := strings.CutPrefix(id, "shell:"); ok && strings.HasPrefix(shell, "admin:") {
+				return nil, fmt.Errorf("sessions: %q runs elevated, which is not built yet", id)
 			}
-			i := a.HostIndex(id)
-			if i < 0 {
+			if id != localID && !strings.HasPrefix(id, "shell:") && a.HostIndex(id) < 0 {
 				return nil, fmt.Errorf("sessions: no host %q", id)
 			}
-			a.Connect(a.Hosts[i], "")
+			if argBool(args, "new") {
+				a.OpenNew(id)
+			} else {
+				a.Open(id)
+			}
 			return map[string]any{"opening": id}, nil
 		},
 	},
@@ -213,10 +214,9 @@ var tools = []tool{
 		schema: obj(map[string]any{"id": prop("string", "The session's id, as sessions.list gives it.")}, "id"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			id := argStr(args, "id")
-			if !a.hasSession(id) {
+			if !a.closeKeyOrID(id) {
 				return nil, fmt.Errorf("sessions: no open session %q", id)
 			}
-			a.CloseID(id)
 			a.Invalidate()
 			return map[string]any{"closed": id}, nil
 		},
@@ -227,7 +227,7 @@ var tools = []tool{
 		schema: obj(map[string]any{"id": prop("string", "The session's id.")}, "id"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			id := argStr(args, "id")
-			if !a.Show(id) {
+			if !a.ShowKey(id) && !a.Show(id) {
 				return nil, fmt.Errorf("sessions: no open session %q", id)
 			}
 			a.Invalidate()
@@ -255,7 +255,7 @@ var tools = []tool{
 				text += "\r"
 			}
 			s.Term.Send([]byte(text))
-			return map[string]any{"sent": len(text), "id": s.ID()}, nil
+			return map[string]any{"sent": len(text), "id": s.Key()}, nil
 		},
 	},
 	{
@@ -270,7 +270,7 @@ var tools = []tool{
 			if s.Term == nil {
 				return nil, errors.New("sessions: the terminal is not open yet")
 			}
-			return map[string]any{"id": s.ID(), "text": s.Term.Text()}, nil
+			return map[string]any{"id": s.Key(), "text": s.Term.Text()}, nil
 		},
 	},
 	{
@@ -286,7 +286,7 @@ var tools = []tool{
 				return nil, errors.New("sessions: the terminal is not open yet")
 			}
 			s.Term.ClearScreen()
-			return map[string]any{"cleared": s.ID()}, nil
+			return map[string]any{"cleared": s.Key()}, nil
 		},
 	},
 	{
@@ -569,10 +569,15 @@ func (a *App) sessionByID(id string) (*session.Session, error) {
 		return nil, errors.New("sessions: no session in front")
 	}
 	pi, ti := a.findSession(id)
-	if pi < 0 {
-		return nil, fmt.Errorf("sessions: no open session %q", id)
+	if pi >= 0 {
+		return a.Tabs.Panes[pi].Tabs[ti], nil
 	}
-	return a.Tabs.Panes[pi].Tabs[ti], nil
+	// An entry's id names the first tab opened from it, so a call that
+	// knows only the entry still reaches a session.
+	if pi, ti := a.findProfile(id); pi >= 0 {
+		return a.Tabs.Panes[pi].Tabs[ti], nil
+	}
+	return nil, fmt.Errorf("sessions: no open session %q", id)
 }
 
 // uiState is what the window shows, for the tool that answers with it.
@@ -582,7 +587,7 @@ func (a *App) uiState() map[string]any {
 		tabs := make([]any, 0, len(p.Tabs))
 		for j, s := range p.Tabs {
 			tabs = append(tabs, map[string]any{
-				"id": s.ID(), "title": s.TabLabel(), "addr": s.Addr(),
+				"id": s.Key(), "profile": s.ID(), "title": s.TabLabel(), "addr": s.Addr(),
 				"state": s.State(), "active": j == p.Current,
 			})
 		}
@@ -598,7 +603,7 @@ func (a *App) uiState() map[string]any {
 		"title":       a.TitleText(),
 		"panes":       panes,
 		"split":       a.splitName(),
-		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy},
+		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected},
 		"dialog":      a.DialogName(),
 		"dialog_tab":  a.NewTab,
 		"dialog_page": a.NewSection,

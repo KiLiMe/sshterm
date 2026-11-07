@@ -5,6 +5,7 @@
 package session
 
 import (
+	"fmt"
 	"io"
 	"sync"
 
@@ -30,6 +31,10 @@ type Session struct {
 	Host store.Host
 	Term Terminal
 	Conn io.Closer
+
+	// key is what tells this tab from another of the same entry; Set
+	// assigns it when the tab is added.
+	key string
 
 	mu    sync.Mutex
 	title string
@@ -58,6 +63,16 @@ func (s *Session) ID() string {
 		return store.ShellID(s.Host.Shell, s.Host.Admin)
 	}
 	return s.Host.ID()
+}
+
+// Key is what tells this tab from another session of the same entry: ID
+// names the panel row, Key the tab. The first tab of an entry carries the
+// id itself; the next ones add #2, #3.
+func (s *Session) Key() string {
+	if s.key == "" {
+		return s.ID()
+	}
+	return s.key
 }
 
 // shellName is what a local shell session is called: "cmd", or
@@ -240,8 +255,21 @@ func (s *Set) All() []*Session {
 	return out
 }
 
-// Find is where the session with this id shows, or -1s.
-func (s *Set) Find(id string) (pi, ti int) {
+// Find is where the session with this key shows, or -1s.
+func (s *Set) Find(key string) (pi, ti int) {
+	for i, p := range s.Panes {
+		for j, sess := range p.Tabs {
+			if sess.Key() == key {
+				return i, j
+			}
+		}
+	}
+	return -1, -1
+}
+
+// FindProfile is where the first session opened from this panel entry
+// shows, or -1s.
+func (s *Set) FindProfile(id string) (pi, ti int) {
 	for i, p := range s.Panes {
 		for j, sess := range p.Tabs {
 			if sess.ID() == id {
@@ -252,15 +280,39 @@ func (s *Set) Find(id string) (pi, ti int) {
 	return -1, -1
 }
 
-// Has reports whether the session with this id is open.
+// Has reports whether any session of this panel entry is open.
 func (s *Set) Has(id string) bool {
-	pi, _ := s.Find(id)
+	pi, _ := s.FindProfile(id)
 	return pi >= 0
 }
 
-// Show puts the session with this id in front, when it is open.
+// Count is how many sessions of this panel entry are open.
+func (s *Set) Count(id string) int {
+	n := 0
+	for _, p := range s.Panes {
+		for _, sess := range p.Tabs {
+			if sess.ID() == id {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// Show puts the first session of this panel entry in front, when one is
+// open.
 func (s *Set) Show(id string) bool {
-	pi, ti := s.Find(id)
+	pi, ti := s.FindProfile(id)
+	if pi < 0 {
+		return false
+	}
+	s.Focus, s.Panes[pi].Current = pi, ti
+	return true
+}
+
+// ShowKey puts the session with this key in front, when it is open.
+func (s *Set) ShowKey(key string) bool {
+	pi, ti := s.Find(key)
 	if pi < 0 {
 		return false
 	}
@@ -277,8 +329,26 @@ func (s *Set) Add(sess *Session) {
 		s.Focus = 0
 		p = s.Panes[0]
 	}
+	if sess.key == "" {
+		sess.key = s.freeKey(sess.ID())
+	}
 	p.Tabs = append(p.Tabs, sess)
 	p.Current = len(p.Tabs) - 1
+}
+
+// freeKey is the first key of this panel entry not taken: the id itself,
+// then id#2, id#3.
+func (s *Set) freeKey(id string) string {
+	key := id
+	for n := 2; s.hasKey(key); n++ {
+		key = fmt.Sprintf("%s#%d", id, n)
+	}
+	return key
+}
+
+func (s *Set) hasKey(key string) bool {
+	pi, _ := s.Find(key)
+	return pi >= 0
 }
 
 // Split adds a second pane, empty until a host is opened in it; split
@@ -326,6 +396,10 @@ func (s *Set) CloseTab(pi, ti int) {
 	}
 	p.Tabs[ti].Close()
 	p.Tabs = append(p.Tabs[:ti], p.Tabs[ti+1:]...)
+	if ti < p.Current {
+		// The tab in front moved one place left with the one that went.
+		p.Current--
+	}
 	if p.Current >= len(p.Tabs) {
 		p.Current = len(p.Tabs) - 1
 	}
@@ -343,10 +417,37 @@ func (s *Set) CloseCurrent() {
 	s.CloseTab(s.Focus, p.Current)
 }
 
-// CloseID closes the tab of the session with this id, if it has one.
+// CloseKey closes the tab of the session with this key, reporting whether
+// it was open.
+func (s *Set) CloseKey(key string) bool {
+	pi, ti := s.Find(key)
+	if pi < 0 {
+		return false
+	}
+	s.CloseTab(pi, ti)
+	return true
+}
+
+// CloseFirst closes the first tab opened from this panel entry, reporting
+// whether one was open.
+func (s *Set) CloseFirst(id string) bool {
+	pi, ti := s.FindProfile(id)
+	if pi < 0 {
+		return false
+	}
+	s.CloseTab(pi, ti)
+	return true
+}
+
+// CloseID closes every tab opened from this panel entry: deleting a host
+// takes all its sessions with it.
 func (s *Set) CloseID(id string) {
-	if pi, ti := s.Find(id); pi >= 0 {
-		s.CloseTab(pi, ti)
+	for pi := len(s.Panes) - 1; pi >= 0; pi-- {
+		for ti := len(s.Panes[pi].Tabs) - 1; ti >= 0; ti-- {
+			if s.Panes[pi].Tabs[ti].ID() == id {
+				s.CloseTab(pi, ti)
+			}
+		}
 	}
 }
 

@@ -34,11 +34,12 @@ internal/store, internal/i18n -> 无内部依赖
 
 ## 核心不变量
 
-- `ui.State`（`internal/ui/ui.go:123`）是整窗状态，单实例；`ui.View(c, st)`（ui.go:281）只负责画它。
-- **每帧重置**的字段：`HasTermFocus`（`internal/ui/view.go:16`）、`HasSearchField`。只在 view() 里赋值，其它地方只读。
-- 焦点归还顺序不能改：先算 `SearchFocused`，再把键盘还给终端（`internal/ui/view.go:44-47`）。
-- 一个 `*terminal.Terminal` 只能挂到**一个** `terminal.View` 上（`internal/ui/view.go:85`）；切 pane/tab 时别复用同一个 Terminal 实例。
-- `internal/session` 是纯模型（`Set`/`Pane`，session.go:196/210），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
+- `ui.State`（`internal/ui/ui.go:127`）是整窗状态，单实例；`ui.View(c, st)`（ui.go:343）只负责画它。
+- **每帧重置**的字段：`HasTermFocus`（`internal/ui/view.go:18`）、`HasSearchField`。只在 view() 里赋值，其它地方只读。
+- 焦点归还顺序不能改：先算 `SearchFocused`，再把键盘还给终端（`internal/ui/view.go:46-47`）。
+- 一个 `*terminal.Terminal` 只能挂到**一个** `terminal.View` 上（`internal/ui/view.go:87`）；切 pane/tab 时别复用同一个 Terminal 实例。
+- `internal/session` 是纯模型（`Set`/`Pane`，session.go:225/211），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
+- 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（view.go 的 `tabStrip`）。
 - 模态对话框是**独立窗口**（`internal/app/app.go:79-117`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 
 ## 控制接口（自检主力）
@@ -49,6 +50,7 @@ internal/store, internal/i18n -> 无内部依赖
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
 - 其余经 `a.onUI`（api.go:541）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
 - 24 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear` `layout.split/unsplit` `panel.show/query/sort` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。
+- `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
 - 无鉴权，只听 loopback；flag 一开，本机任何程序都能驱动窗口。
 
 改 UI 后的标准验证流程（无桌面也能跑）：
@@ -72,6 +74,7 @@ internal/store, internal/i18n -> 无内部依赖
 7. `App.Do` 顺手 invalidate 了 `a.dialog`（app.go:33-45），对话框里的点击不需要额外刷新。
 8. `ui.Icon(c, s *myui.SVG)` 只吃 `.svg`；图标在 `internal/ui/icons.go`。`myui.RGBA(r, g, b uint8, alpha float32)`。
 9. 第一次 `NewWindow` 在返回**之前**就构了第一帧——`SyncTitle` 里 `a.Win == nil` 的分支就是为这个（app.go:47-58）。
+10. **`Clicked` 和 `DoubleClicked` 不在同一帧**。双击计数在按下时加（`target.doubleClicks++`，input.go:393），`Clicked` 在松开时加（`s.clicks++`，input.go:483），所以双击的第二下按下先触发 `DoubleClicked`（开新 tab），随后松开又触发一次 `Clicked`。面板的单击只选中、不做事，所以不再需要 noteDouble/tookDouble 去“吃掉”松开；但别把打开动作写回 `Clicked`，否则双击会多开一个 tab。
 
 ## 代码地图
 
@@ -81,18 +84,18 @@ internal/store, internal/i18n -> 无内部依赖
 | `internal/app/run.go` | 104 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 125 | App：UI 线程调度、标题同步、模态对话框窗口 |
 | `internal/app/actions.go` | 213 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
-| `internal/app/api.go` | 707 | 24 个控制工具的 schema 与实现 |
+| `internal/app/api.go` | 712 | 24 个控制工具的 schema 与实现 |
 | `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 400 | `~/.ssh/config`、拨号、host key、ProxyJump |
-| `internal/app/conn.go` | 208 | 把 session 接到真实终端与连接上 |
-| `internal/app/panes.go` | 113 | 本地 shell / 面板数据的桥 |
-| `internal/app/startup.go` | 75 | 启动方式与「上次的 tab」 |
+| `internal/app/conn.go` | 235 | 把 session 接到真实终端与连接上 |
+| `internal/app/panes.go` | 130 | 本地 shell / 面板数据的桥 |
+| `internal/app/startup.go` | 96 | 启动方式与「上次的 tab」 |
 | `internal/app/store.go` | 40 | hosts/settings 的读写包装 |
-| `internal/ui/ui.go` | 284 | State/Actions/Form/Ask 与面板的过滤排序 |
-| `internal/ui/view.go` | 176 | 一帧的全部布局 |
+| `internal/ui/ui.go` | 385 | State/Actions/Form/Ask 与面板的过滤排序 |
+| `internal/ui/view.go` | 206 | 一帧的全部布局 |
 | `internal/ui/dialogs.go` | 509 | 连接/管理/设置/关于/密码/主机密钥对话框 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 342/91/261/52 | 右面板、左右轨、菜单栏、标题栏 |
-| `internal/session/session.go` | 362 | Pane/Tab 模型与 Terminal 接口 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 390/91/261/52 | 右面板、左右轨、菜单栏、标题栏 |
+| `internal/session/session.go` | 463 | Pane/Tab 模型与 Terminal 接口 |
 | `internal/store/config.go` `settings.go` `secret_windows.go` | 152/84/66 | hosts.json、settings.json、DPAPI |
 | `internal/i18n/i18n.go` + `lang_*.go` | 162/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
@@ -101,7 +104,7 @@ internal/store, internal/i18n -> 无内部依赖
 `go test ./...` 绿。四个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:169），测试替身回答它，不需要真文件。
-- `internal/session/session_test.go`（13 个）：Pane/Set 模型——加/切/关/拆/合、标题、尺寸变化。
+- `internal/session/session_test.go`（16 个）：Pane/Set 模型——加/切/关/拆/合、标题、尺寸变化、同一入口的多个 tab。
 - `internal/store/store_test.go`（9 个）：路径、hosts 读写、settings、启动模式、密码。
 - `internal/ui/ui_test.go`（6 个）：面板的过滤/排序/分组（纯函数）。
 

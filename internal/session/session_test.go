@@ -154,6 +154,22 @@ func TestCloseTabKeepsThePane(t *testing.T) {
 	}
 }
 
+func TestCloseTabKeepsTheCurrentOne(t *testing.T) {
+	set := New()
+	a, b, c := newSession("a"), newSession("b"), newSession("c")
+	set.Add(a)
+	set.Add(b)
+	set.Add(c) // c is in front
+	set.CloseTab(0, 0)
+	if set.Active() != c {
+		t.Fatalf("closing a tab before the one in front left %v in front", set.Active())
+	}
+	set.CloseTab(0, 1)
+	if set.Active() != b {
+		t.Fatalf("closing the last tab left %v in front", set.Active())
+	}
+}
+
 func TestCloseCurrentAndAll(t *testing.T) {
 	set := New()
 	a, b := newSession("a"), newSession("b")
@@ -178,6 +194,57 @@ func TestCloseID(t *testing.T) {
 		t.Fatal("CloseID did not close the tab")
 	}
 	set.CloseID("nobody") // no panic on an id that is not open
+}
+
+func shellSession(shell string) *Session {
+	return &Session{Host: store.Host{Name: shell, Shell: shell}, Term: &term{}}
+}
+
+func TestAnotherTabOfTheSameEntry(t *testing.T) {
+	set := New()
+	a, b := shellSession("cmd"), shellSession("cmd")
+	set.Add(a)
+	set.Add(b)
+	id := store.ShellID("cmd", false)
+	if a.Key() != id {
+		t.Fatalf("first key is %q, want %q", a.Key(), id)
+	}
+	if b.Key() != id+"#2" {
+		t.Fatalf("second key is %q, want %q", b.Key(), id+"#2")
+	}
+	if got := set.Count(id); got != 2 {
+		t.Fatalf("count is %d, want 2", got)
+	}
+	if pi, ti := set.Find(b.Key()); pi != 0 || ti != 1 {
+		t.Fatalf("Find(%q) = %d,%d", b.Key(), pi, ti)
+	}
+	if !set.ShowKey(b.Key()) || set.Active() != b {
+		t.Fatal("ShowKey did not put the second tab in front")
+	}
+	if !set.Show(id) || set.Active() != a {
+		t.Fatal("Show should put the entry's first tab in front")
+	}
+	if !set.CloseKey(b.Key()) || set.Count(id) != 1 {
+		t.Fatal("CloseKey did not close the second tab")
+	}
+	if set.CloseKey(b.Key()) {
+		t.Fatal("CloseKey closed a tab that was gone")
+	}
+}
+
+func TestCloseIDClosesEveryInstance(t *testing.T) {
+	set := New()
+	id := store.ShellID("cmd", false)
+	a, b := shellSession("cmd"), shellSession("cmd")
+	set.Add(a)
+	set.Add(b)
+	if !set.CloseFirst(id) || len(set.All()) != 1 || !a.IsClosed() {
+		t.Fatal("CloseFirst did not close the entry's first tab")
+	}
+	set.CloseID(id)
+	if len(set.All()) != 0 || !b.IsClosed() {
+		t.Fatal("CloseID left an instance of the entry open")
+	}
 }
 
 func TestLocalShell(t *testing.T) {

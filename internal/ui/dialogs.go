@@ -60,7 +60,7 @@ func (st *State) trustKey() {
 		return
 	}
 	st.Ask = nil
-	st.Act.Connect(k.Host, k.Password)
+	st.Act.ConnectNew(k.Host, k.Password)
 }
 
 // submitPassword dials again with the password the prompt holds.
@@ -83,7 +83,7 @@ func (st *State) submitPassword() {
 		}
 	}
 	st.Ask = nil
-	st.Act.Connect(k.Host, k.Value)
+	st.Act.ConnectNew(k.Host, k.Value)
 }
 
 // manageDialog lists the saved hosts, to edit or forget them.

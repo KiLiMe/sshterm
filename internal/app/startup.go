@@ -40,11 +40,12 @@ func (a *App) startup() {
 	}
 }
 
-// Reopen opens the tabs of a remembered session, skipping the ones already
-// open. A host that is no longer saved is skipped too.
+// Reopen opens the tabs of a remembered session, one tab per remembered
+// entry, so a window closed with two shells opens with two. A host that
+// is no longer saved is skipped too.
 func (a *App) Reopen(ids []string) {
 	for _, id := range ids {
-		a.Open(id)
+		a.OpenNew(id)
 	}
 }
 
@@ -61,6 +62,26 @@ func (a *App) Open(id string) {
 	default:
 		if i := a.HostIndex(id); i >= 0 {
 			a.Connect(a.Hosts[i], "")
+		}
+	}
+}
+
+// OpenNew opens another tab of an id, even when one is open: the panel's
+// double click and the remembered tabs use it. The elevated shells are
+// not built yet, so one of those does nothing.
+func (a *App) OpenNew(id string) {
+	switch {
+	case id == store.LocalID:
+		a.OpenLocalNew()
+	case strings.HasPrefix(id, "shell:"):
+		rest, _ := strings.CutPrefix(id, "shell:")
+		if strings.HasPrefix(rest, "admin:") {
+			return
+		}
+		a.OpenShellNew(rest)
+	default:
+		if i := a.HostIndex(id); i >= 0 {
+			a.ConnectNew(a.Hosts[i], "")
 		}
 	}
 }
