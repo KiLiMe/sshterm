@@ -33,6 +33,7 @@ func (a *App) OpenPath(path string) {
 		f.Path = ""
 	}
 	f.Key = key
+	f.Remote = remoteOf(s)
 	// An empty path is the session's own directory, which the listing
 	// answers with once it knows: until then the view says nothing.
 	f.Path = path
@@ -77,6 +78,13 @@ func listDir(s *session.Session, path string) ([]ui.FileEntry, string, error) {
 		return remoteDir(c, path)
 	}
 	return localDir(path)
+}
+
+// remoteOf says the session is a connection, so its files are a server's:
+// an empty tab, or one whose dial failed, has none.
+func remoteOf(s *session.Session) bool {
+	c, ok := s.Conn.(*sshConn)
+	return ok && c != nil
 }
 
 // remoteDir lists a directory over SFTP, at the login directory when path

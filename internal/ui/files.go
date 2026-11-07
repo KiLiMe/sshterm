@@ -29,6 +29,9 @@ type Files struct {
 	Err      string
 	Loading  bool
 	Selected int
+	// Remote says the listing is a server's, which is what makes a
+	// download or an upload possible.
+	Remote bool
 }
 
 // parent is the directory above path, as far as the view can tell: one
@@ -63,7 +66,13 @@ func (st *State) filesView(c *myui.Context) {
 		if b := iconButton(c, iconRefresh, T("Refresh"), false); b.Clicked() {
 			st.Act.Do(func() { st.Act.OpenPath(f.Path) })
 		}
+		if f.Remote {
+			if b := iconButton(c, iconDownload, T("Upload here…"), false); b.Clicked() {
+				st.Act.Do(st.Act.Upload)
+			}
+		}
 	})
+	st.transferBar(c)
 	switch {
 	case f.Err != "":
 		myui.Text(c, f.Err).FontSize(12).TextColor(t.Danger).Padding(12, 8)
@@ -107,6 +116,14 @@ func (st *State) fileRows(c *myui.Context) {
 		if row.DoubleClicked() && e.Dir {
 			path := join(f.Path, e.Name)
 			st.Act.Do(func() { st.Act.OpenPath(path) })
+		}
+		if f.Remote && !e.Dir {
+			path := join(f.Path, e.Name)
+			row.Menu(func(m *myui.Menu) {
+				if m.Item(T("Download…")).Chosen() {
+					st.Act.Do(func() { st.Act.Download(path) })
+				}
+			})
 		}
 		if row.Clicked() {
 			st.Act.Do(func() { f.Selected = i })

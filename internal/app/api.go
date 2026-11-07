@@ -395,6 +395,44 @@ var tools = []tool{
 		},
 	},
 	{
+		name:      "files.download",
+		desc:      "Copies a file of the session in front to this machine, without asking where.",
+		offThread: true,
+		schema: obj(map[string]any{
+			"path": prop("string", "The file on the server."),
+			"to":   prop("string", "The path on this machine to write it to."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			s, err := a.sessionOnUI(argStr(args, "id"))
+			if err != nil {
+				return nil, err
+			}
+			if err := a.copyFile(s, argStr(args, "path"), argStr(args, "to"), true); err != nil {
+				return nil, err
+			}
+			return map[string]any{"ok": true, "path": argStr(args, "to")}, nil
+		},
+	},
+	{
+		name:      "files.upload",
+		desc:      "Copies a file of this machine to the server of the session in front, without asking which.",
+		offThread: true,
+		schema: obj(map[string]any{
+			"path": prop("string", "The file on this machine."),
+			"to":   prop("string", "The path on the server to write it to."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			s, err := a.sessionOnUI(argStr(args, "id"))
+			if err != nil {
+				return nil, err
+			}
+			if err := a.copyFile(s, argStr(args, "path"), argStr(args, "to"), false); err != nil {
+				return nil, err
+			}
+			return map[string]any{"ok": true, "path": argStr(args, "to")}, nil
+		},
+	},
+	{
 		name:   "panel.query",
 		desc:   "Filters the panel's hosts.",
 		schema: obj(map[string]any{"text": prop("string", "What to match; empty lists every host.")}),
@@ -627,6 +665,20 @@ func (a *App) onUI(fn func() (any, error)) (any, error) {
 	}
 }
 
+// sessionOnUI is sessionByID, asked on the window thread so that a tool
+// running outside it does not read the set as the frames change it.
+func (a *App) sessionOnUI(id string) (*session.Session, error) {
+	v, err := a.onUI(func() (any, error) { return a.sessionByID(id) })
+	if err != nil {
+		return nil, err
+	}
+	s, ok := v.(*session.Session)
+	if !ok {
+		return nil, errors.New("no session")
+	}
+	return s, nil
+}
+
 // sessionByID is the session with this id, or the one in front when the
 // id is empty.
 func (a *App) sessionByID(id string) (*session.Session, error) {
@@ -658,7 +710,18 @@ func filesState(f ui.Files) map[string]any {
 		}
 		names = append(names, kind+e.Name)
 	}
-	return map[string]any{"key": f.Key, "path": f.Path, "err": f.Err, "loading": f.Loading, "entries": names}
+	return map[string]any{"key": f.Key, "path": f.Path, "remote": f.Remote, "err": f.Err, "loading": f.Loading, "entries": names}
+}
+
+// transferState is the copy in or out of this machine, as a tool sees it.
+func transferState(t *ui.Transfer) any {
+	if t == nil {
+		return nil
+	}
+	return map[string]any{
+		"name": t.Name, "local": t.Local, "done": t.Done, "total": t.Total,
+		"percent": t.Percent(), "err": t.Err, "ended": t.Ended,
+	}
 }
 
 // uiState is what the window shows, for the tool that answers with it.
@@ -691,6 +754,7 @@ func (a *App) uiState() map[string]any {
 		"split":       a.splitName(),
 		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected},
 		"files":       files,
+		"transfer":    transferState(a.Transfer),
 		"dialog":      a.DialogName(),
 		"dialog_tab":  a.NewTab,
 		"dialog_page": a.NewSection,

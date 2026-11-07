@@ -62,6 +62,10 @@ type Actions interface {
 	// OpenPath lists a directory in the panel's file view: the session's
 	// own filesystem, or its SFTP server. An empty path asks for its home.
 	OpenPath(path string)
+	// Download takes a file of the session in front to this machine, asking
+	// where; Upload sends the files it asks for to the directory it lists.
+	Download(path string)
+	Upload()
 	HostIndex(id string) int
 	Invalidate()
 	SyncTitle(s *session.Session)
@@ -150,6 +154,8 @@ type State struct {
 	SortBy    string
 	// Files is what the panel's file view lists, of the session in front.
 	Files Files
+	// Transfer is the file on its way now, or how the last one ended.
+	Transfer *Transfer
 
 	// MenuOpen is the menu of the band that shows, -1 for none, and MenuHi
 	// the item of it the pointer or the keys highlighted. MenuButtons are
