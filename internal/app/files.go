@@ -36,7 +36,7 @@ func (a *App) OpenPath(path string) {
 	f.Remote = remoteOf(s)
 	// A telnet server and a serial device have no files to list: saying so
 	// is better than showing the disk of this machine as if it were theirs.
-	if s.Host.Protocol == "telnet" || s.Host.Protocol == "serial" {
+	if s.Host.Protocol != "" && s.Host.Protocol != "ssh" {
 		f.Err, f.Entries, f.Selected, f.Loading = "This session has no files.", nil, -1, false
 		f.Path = ""
 		return

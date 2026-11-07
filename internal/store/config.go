@@ -51,8 +51,8 @@ type Host struct {
 	// on this machine that reaches an address through the server.
 	Forwards []Forward `json:"forwards,omitempty"`
 	// Protocol is how the host is reached: "telnet" for a plain telnet
-	// server, "serial" for a device on this machine, empty or "ssh" for
-	// SSH.
+	// server, "serial" for a device on this machine, "tcp" for a socket
+	// with nothing above it, empty or "ssh" for SSH.
 	Protocol string `json:"protocol,omitempty"`
 	// Serial is the device a serial session opens, as "COM3" or
 	// "/dev/ttyUSB0", and Baud is its speed; the port field is not used.
@@ -112,8 +112,13 @@ func (h Host) BaudRate() int {
 // ID is what tells two hosts apart: the same address is one tab. It is
 // the address as ssh writes it, without the user when there is none.
 func (h Host) ID() string {
-	if h.Protocol == "serial" {
+	switch h.Protocol {
+	case "serial":
 		return "serial:" + h.Serial
+	case "tcp":
+		// A plain socket is its address, which is not SSH's address
+		// even at port 22.
+		return "tcp:" + h.Host + ":" + strconv.Itoa(h.DialPort())
 	}
 	if h.User == "" {
 		return h.Host + ":" + strconv.Itoa(h.DialPort())

@@ -140,6 +140,9 @@ func (a *App) connect(h host, password string, fresh bool, pane string) {
 	case "serial":
 		a.connectSerial(h, pane)
 		return
+	case "tcp":
+		a.connectTCP(h, pane)
+		return
 	}
 	cfg := sshConfig(sshConfigOf(h, password, a.Insecure))
 	where := cfg.addr()

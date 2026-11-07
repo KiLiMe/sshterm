@@ -306,7 +306,8 @@ func (st *State) dialogTree(c *myui.Context) {
 // dialogPage is the right side: the page the tree picked, or what the
 // session still has not got.
 func (st *State) dialogPage(c *myui.Context) {
-	if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial {
+	if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial &&
+		st.NewTab != TabTCP {
 		st.pageNote(c, tabLabel(st.NewTab), T("Not built yet."))
 		return
 	}
@@ -316,6 +317,10 @@ func (st *State) dialogPage(c *myui.Context) {
 	}
 	if st.NewTab == TabSerial {
 		st.serialPage(c)
+		return
+	}
+	if st.NewTab == TabTCP {
+		st.tcpPage(c)
 		return
 	}
 	passwordHelp := "Only when no key works. Never saved."
@@ -433,6 +438,36 @@ func (st *State) serialPage(c *myui.Context) {
 	})
 }
 
+// tcpPage is the form of a socket with nothing above it: where it is, and
+// nothing of the account SSH would need.
+func (st *State) tcpPage(c *myui.Context) {
+	myui.Form(c, func() {
+		myui.Field(c, T("Name"), func() {
+			myui.TextInput(c.Key("form-name"), &st.Form.Name).Placeholder(T("Optional"))
+		})
+		myui.Field(c, T("Host"), func() {
+			myui.TextInput(c.Key("form-host"), &st.Form.Host).Placeholder(T("host"))
+		}).Error(st.fieldErr("host"))
+		myui.Field(c, T("Port"), func() {
+			myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder("4444").Width(90)
+		}).Error(st.fieldErr("port"))
+		myui.Field(c, T("Label"), func() {
+			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
+				st.colorSwatch(c)
+				myui.Select(c, &st.Form.Color, tabColors).Width(150)
+			})
+		})
+		myui.Field(c, T("Group"), func() {
+			myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
+		})
+		myui.Field(c, T("Description"), func() {
+			myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
+		})
+		myui.Text(c, T("A plain socket: no protocol, no files, nothing in the clear but what runs there.")).
+			FontSize(11).TextColor(c.Theme().TextMuted)
+	})
+}
+
 // colorSwatch shows the colour the label field has chosen.
 func (st *State) colorSwatch(c *myui.Context) {
 	t := c.Theme()
@@ -452,7 +487,8 @@ func (st *State) dialogFooter(c *myui.Context) {
 		myui.Spacer(c)
 		myui.Button(c, T("Cancel")).OnClick(func() { st.Act.Do(st.Act.CloseForm) })
 		save := myui.PrimaryButton(c, T("Save"))
-		if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial {
+		if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial &&
+			st.NewTab != TabTCP {
 			save.Disabled(true)
 		}
 		save.OnClick(func() { st.Act.Do(st.Act.Submit) })

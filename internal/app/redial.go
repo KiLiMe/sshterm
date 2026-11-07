@@ -84,7 +84,7 @@ func (a *App) dropped(s *session.Session) {
 	// A telnet server or a serial device is not dialed again on its own:
 	// there is no host key and no password to retry, so a closed one stays
 	// closed.
-	if s.Host.Protocol == "telnet" || s.Host.Protocol == "serial" {
+	if s.Host.Protocol != "" && s.Host.Protocol != "ssh" {
 		return
 	}
 	if !a.Settings.ReconnectOn() {

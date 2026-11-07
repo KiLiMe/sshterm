@@ -105,7 +105,7 @@ var tools = []tool{
 			"charset":     prop("string", "The charset; UTF-8 when empty."),
 			"description": prop("string", "A note about the host."),
 			"sftp":        prop("boolean", "Whether the host wants a file browser."),
-			"protocol":    prop("string", "\"ssh\" (the default), \"telnet\" or \"serial\"."),
+			"protocol":    prop("string", "\"ssh\" (the default), \"telnet\", \"tcp\" or \"serial\"."),
 			"serial":      prop("string", "The device of a serial host, as COM3."),
 			"baud":        prop("number", "The speed of a serial host; 115200 when empty."),
 		}, "host"),
@@ -882,7 +882,7 @@ var tools = []tool{
 		desc: "Opens a dialog, as its menu item does.",
 		schema: obj(map[string]any{
 			"name": prop("string", "\"connection\", \"manage\", \"settings\" or \"about\"."),
-			"tab":  prop("string", "Of the connection dialog, the kind of session to show: \"shell\", \"ssh\", \"telnet\", \"serial\"."),
+			"tab":  prop("string", "Of the connection dialog, the kind of session to show: \"shell\", \"ssh\", \"telnet\", \"tcp\", \"serial\"."),
 		}, "name"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			switch name := argStr(args, "name"); name {
@@ -897,6 +897,8 @@ var tools = []tool{
 					a.NewTab = ui.TabTelnet
 				case "serial":
 					a.NewTab = ui.TabSerial
+				case "tcp":
+					a.NewTab = ui.TabTCP
 				}
 			case "manage":
 				a.OpenManage()

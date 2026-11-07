@@ -50,6 +50,9 @@ func (a *App) EditHost(i int) {
 	if h.Protocol == "telnet" {
 		a.NewTab = ui.TabTelnet
 	}
+	if h.Protocol == "tcp" {
+		a.NewTab = ui.TabTCP
+	}
 	if h.Protocol == "serial" {
 		a.NewTab = ui.TabSerial
 	}
@@ -130,6 +133,13 @@ func (a *App) Submit() {
 	if a.NewTab == ui.TabTelnet {
 		h.Protocol = "telnet"
 		h.User, h.Key, h.Terminal, h.System, h.Charset = "", "", "", "", ""
+		h.Forwards, h.SFTP, h.Secret = nil, false, ""
+	}
+	if a.NewTab == ui.TabTCP {
+		h.Protocol = "tcp"
+		h.User, h.Key = "", ""
+		h.Serial, h.Baud = "", 0
+		h.Terminal, h.System, h.Charset = "", "", ""
 		h.Forwards, h.SFTP, h.Secret = nil, false, ""
 	}
 	// A serial host is the device itself: no address, no account, no
