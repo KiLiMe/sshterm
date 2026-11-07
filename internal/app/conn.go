@@ -133,8 +133,12 @@ func (a *App) connect(h host, password string, fresh bool, pane string) {
 	if !fresh && a.Show(h.ID()) {
 		return
 	}
-	if h.Protocol == "telnet" {
+	switch h.Protocol {
+	case "telnet":
 		a.connectTelnet(h, pane)
+		return
+	case "serial":
+		a.connectSerial(h, pane)
 		return
 	}
 	cfg := sshConfig(sshConfigOf(h, password, a.Insecure))

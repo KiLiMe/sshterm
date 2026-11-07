@@ -105,7 +105,9 @@ var tools = []tool{
 			"charset":     prop("string", "The charset; UTF-8 when empty."),
 			"description": prop("string", "A note about the host."),
 			"sftp":        prop("boolean", "Whether the host wants a file browser."),
-			"protocol":    prop("string", "\"ssh\" (the default) or \"telnet\"."),
+			"protocol":    prop("string", "\"ssh\" (the default), \"telnet\" or \"serial\"."),
+			"serial":      prop("string", "The device of a serial host, as COM3."),
+			"baud":        prop("number", "The speed of a serial host; 115200 when empty."),
 		}, "host"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			h := host{
@@ -121,8 +123,14 @@ var tools = []tool{
 				Description: strings.TrimSpace(argStr(args, "description")),
 				SFTP:        argBoolDefault(args, "sftp", false),
 				Protocol:    strings.TrimSpace(argStr(args, "protocol")),
+				Serial:      strings.TrimSpace(argStr(args, "serial")),
+				Baud:        argInt(args, "baud"),
 			}
-			if h.Host == "" {
+			if h.Protocol == "serial" {
+				if h.Serial == "" {
+					return nil, errors.New("host: a serial host needs a device")
+				}
+			} else if h.Host == "" {
 				return nil, errors.New("host: the address is empty")
 			}
 			h.Port = argInt(args, "port")
@@ -874,7 +882,7 @@ var tools = []tool{
 		desc: "Opens a dialog, as its menu item does.",
 		schema: obj(map[string]any{
 			"name": prop("string", "\"connection\", \"manage\", \"settings\" or \"about\"."),
-			"tab":  prop("string", "Of the connection dialog, the kind of session to show: \"shell\", \"ssh\", \"telnet\"."),
+			"tab":  prop("string", "Of the connection dialog, the kind of session to show: \"shell\", \"ssh\", \"telnet\", \"serial\"."),
 		}, "name"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			switch name := argStr(args, "name"); name {
@@ -887,6 +895,8 @@ var tools = []tool{
 					a.NewTab = ui.TabSSH
 				case "telnet":
 					a.NewTab = ui.TabTelnet
+				case "serial":
+					a.NewTab = ui.TabSerial
 				}
 			case "manage":
 				a.OpenManage()

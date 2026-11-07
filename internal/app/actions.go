@@ -13,7 +13,7 @@ import (
 
 // openForm starts a new host in the form.
 func (a *App) OpenForm() {
-	a.Form = ui.Form{Port: "22"}
+	a.Form = ui.Form{Port: "22", Baud: "115200"}
 	a.clearFormErr()
 	a.Edit = -1
 	a.FromManage = false
@@ -29,6 +29,8 @@ func (a *App) EditHost(i int) {
 	a.Form = ui.Form{
 		Name:        h.Name,
 		Host:        h.Host,
+		Serial:      h.Serial,
+		Baud:        strconv.Itoa(h.BaudRate()),
 		Port:        strconv.Itoa(h.DialPort()),
 		User:        h.User,
 		Key:         h.Key,
@@ -45,6 +47,12 @@ func (a *App) EditHost(i int) {
 	a.Edit = i
 	a.FromManage = true
 	a.NewTab = ui.TabSSH
+	if h.Protocol == "telnet" {
+		a.NewTab = ui.TabTelnet
+	}
+	if h.Protocol == "serial" {
+		a.NewTab = ui.TabSerial
+	}
 	a.NewSection = "session"
 	a.Managing = false
 	a.Adding = true
@@ -124,6 +132,22 @@ func (a *App) Submit() {
 		h.User, h.Key, h.Terminal, h.System, h.Charset = "", "", "", "", ""
 		h.Forwards, h.SFTP, h.Secret = nil, false, ""
 	}
+	// A serial host is the device itself: no address, no account, no
+	// port, just the wire and its speed.
+	if a.NewTab == ui.TabSerial {
+		h.Protocol = "serial"
+		h.Serial = strings.TrimSpace(a.Form.Serial)
+		h.Host, h.Port, h.User, h.Key = "", 0, "", ""
+		h.Terminal, h.System, h.Charset = "", "", ""
+		h.Forwards, h.SFTP, h.Secret = nil, false, ""
+		if baud, err := strconv.Atoi(strings.TrimSpace(a.Form.Baud)); err == nil && baud > 0 {
+			h.Baud = baud
+		}
+		if h.Serial == "" {
+			a.failForm("serial", T("A device name is required, as COM3."))
+			return
+		}
+	}
 	if port := strings.TrimSpace(a.Form.Port); port != "" {
 		n, err := strconv.Atoi(port)
 		if err != nil || n < 1 || n > 65535 {
@@ -132,7 +156,7 @@ func (a *App) Submit() {
 		}
 		h.Port = n
 	}
-	if h.Host == "" {
+	if h.Host == "" && h.Protocol != "serial" {
 		a.failForm("host", T("Host is required."))
 		return
 	}

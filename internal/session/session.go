@@ -56,7 +56,9 @@ type Session struct {
 // IsLocal reports whether the session is the local shell rather than a
 // host: it is started again as one, not dialed.
 func (s *Session) IsLocal() bool {
-	return s.Host.Host == ""
+	// A serial device has no address either, but it is not a shell on
+	// this machine: the device is what names it.
+	return s.Host.Host == "" && s.Host.Protocol != "serial"
 }
 
 // ID is the panel entry that opens this session: the local shell, or the
@@ -137,7 +139,7 @@ func (s *Session) TabLabel() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	name := s.Host.Label()
-	if s.Host.Host == "" {
+	if s.IsLocal() {
 		// The local shell has a name of its own, translated like the rest
 		// of the interface; a saved host keeps the name it was given.
 		if s.Host.Shell != "" {

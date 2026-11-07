@@ -116,6 +116,9 @@ type Form struct {
 	// session asks for, Description is a note, SFTP a toggle.
 	Color, Terminal, System, Charset, Description string
 	SFTP                                          bool
+	// Serial is the device a serial session opens and Baud its speed,
+	// as they were typed.
+	Serial, Baud string
 	// Forwards are the tunnels the host opens while it is connected.
 	Forwards []store.Forward
 }
