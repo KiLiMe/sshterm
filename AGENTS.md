@@ -14,7 +14,10 @@ go run ./cmd/sshterm -host h -user u -key ~/.ssh/id_ed25519
 go run ./cmd/sshterm -capture shot.png -mcp 127.0.0.1:7337
 go test ./...
 go tool mygo build                    # 产出 build/；mygo.json 里有 name/identifier/version/out/main
+go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 本地发行：GUI 子系统，不弹控制台
 ```
+
+`go build` 默认是 console 子系统，双击会多一个黑窗；`mygo build` 已自带 `-H=windowsgui`（mygo `cmd/mygo/build.go:232`）。`go run` 必然带 console，它是开发时看日志用的。
 
 flag 全表在 `cmd/sshterm/main.go:16-27`：`-host -port -user -key -password -insecure-hostkey -capture -mcp -mcp-stdio`。
 
@@ -75,20 +78,20 @@ internal/store, internal/i18n -> 无内部依赖
 | 路径 | 行数 | 干什么 |
 | --- | --- | --- |
 | `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
-| `internal/app/run.go` | 103 | 组装 State/App，开主窗口，`-capture` 截图 |
+| `internal/app/run.go` | 104 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 125 | App：UI 线程调度、标题同步、模态对话框窗口 |
 | `internal/app/actions.go` | 213 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
 | `internal/app/api.go` | 707 | 24 个控制工具的 schema 与实现 |
 | `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 400 | `~/.ssh/config`、拨号、host key、ProxyJump |
-| `internal/app/conn.go` | 178 | 把 session 接到真实终端与连接上 |
+| `internal/app/conn.go` | 208 | 把 session 接到真实终端与连接上 |
 | `internal/app/panes.go` | 113 | 本地 shell / 面板数据的桥 |
 | `internal/app/startup.go` | 75 | 启动方式与「上次的 tab」 |
 | `internal/app/store.go` | 40 | hosts/settings 的读写包装 |
-| `internal/ui/ui.go` | 281 | State/Actions/Form/Ask 与面板的过滤排序 |
+| `internal/ui/ui.go` | 284 | State/Actions/Form/Ask 与面板的过滤排序 |
 | `internal/ui/view.go` | 176 | 一帧的全部布局 |
 | `internal/ui/dialogs.go` | 509 | 连接/管理/设置/关于/密码/主机密钥对话框 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 344/91/261/52 | 右面板、左右轨、菜单栏、标题栏 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 342/91/261/52 | 右面板、左右轨、菜单栏、标题栏 |
 | `internal/session/session.go` | 362 | Pane/Tab 模型与 Terminal 接口 |
 | `internal/store/config.go` `settings.go` `secret_windows.go` | 152/84/66 | hosts.json、settings.json、DPAPI |
 | `internal/i18n/i18n.go` + `lang_*.go` | 162/16/19 | 英文字面量 → 中文 map，系统语言探测 |

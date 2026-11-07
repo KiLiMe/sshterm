@@ -140,21 +140,15 @@ func (st *State) shellsMatch() bool {
 	if q == "" {
 		return true
 	}
-	return strings.Contains("shell", q) || strings.Contains("cmd", q) ||
-		strings.Contains("powershell", q) || strings.Contains(strings.ToLower(T("Shell sessions")), q)
+	return strings.Contains("shell", q) || strings.Contains("local", q) ||
+		strings.Contains("cmd", q) || strings.Contains("powershell", q) ||
+		strings.Contains(strings.ToLower(T("Shell sessions")), q) ||
+		strings.Contains(strings.ToLower(T("Local shell")), q)
 }
 
-// shells are the local shells the panel always offers: the elevated ones
-// first, as a menu of them reads. Nothing runs the elevated ones yet.
-var shells = []struct {
-	shell string
-	admin bool
-}{
-	{"cmd", true},
-	{"powershell", true},
-	{"cmd", false},
-	{"powershell", false},
-}
+// shells are the local shells the panel offers beside the local terminal:
+// the shell the local terminal runs is not listed twice.
+var shells = []string{"cmd", "powershell"}
 
 // shellGroup is the local shells, above the saved hosts.
 func (st *State) shellGroup(c *myui.Context) {
@@ -176,60 +170,64 @@ func (st *State) shellGroup(c *myui.Context) {
 	if !open {
 		return
 	}
+	st.localRow(c)
 	for _, s := range shells {
-		st.shellRow(c, s.shell, s.admin)
+		if s == st.LocalShell {
+			// The local terminal already runs this one.
+			continue
+		}
+		st.shellRow(c, s)
 	}
 }
 
-// shellRow is one local shell: a click opens it, unless it asks for
-// rights the app cannot take yet.
-func (st *State) shellRow(c *myui.Context, shell string, admin bool) {
+// localRow is the local terminal: the shell the window runs when no shell
+// is named, with the program it runs beside it.
+func (st *State) localRow(c *myui.Context) {
 	t := c.Theme()
-	id := store.ShellID(shell, admin)
-	label := shell
-	if admin {
-		label = "admin:" + shell
-	}
-	row := myui.Row(c).Key("shell:"+id).Height(28).Shrink(0).Padding(0, 8).Gap(6).
-		Radius(6).AlignItems(myui.Center).PaddingStart(26)
-	if !admin {
-		row.Cursor(myui.CursorPointer)
-	}
+	row := myui.Row(c).Key(store.LocalID).Height(28).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(6).AlignItems(myui.Center).PaddingStart(26).Cursor(myui.CursorPointer)
 	switch {
-	case st.Has(id):
+	case st.Has(store.LocalID):
 		row.Background(t.Selection)
-	case row.Hovered() && !admin:
+	case row.Hovered():
 		row.Background(t.SurfaceHover)
 	}
 	row.Children(func() {
-		ink := t.TextMuted
-		if admin {
-			ink = ink.Alpha(0.35)
+		myui.Icon(c, iconTerminal.svg).Size(14, 14).TextColor(t.TextMuted)
+		myui.Text(c, T("Local shell")).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
+		if st.LocalShell != "" {
+			myui.Text(c, st.LocalShell).FontSize(10).TextColor(t.TextMuted)
 		}
+	})
+	if row.Clicked() {
+		st.Act.Do(st.Act.OpenLocal)
+	}
+}
+
+// shellRow is one local shell: a click opens it.
+func (st *State) shellRow(c *myui.Context, shell string) {
+	t := c.Theme()
+	id := store.ShellID(shell, false)
+	row := myui.Row(c).Key(id).Height(28).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(6).AlignItems(myui.Center).PaddingStart(26).Cursor(myui.CursorPointer)
+	switch {
+	case st.Has(id):
+		row.Background(t.Selection)
+	case row.Hovered():
+		row.Background(t.SurfaceHover)
+	}
+	row.Children(func() {
 		if shell == "powershell" {
 			// The blue mark the shell's own icon has.
-			badge := t.Accent
-			mark := t.AccentText
-			if admin {
-				badge, mark = badge.Alpha(0.35), mark.Alpha(0.35)
-			}
-			myui.Box(c).Size(14, 14).Shrink(0).Radius(2).Background(badge).
+			myui.Box(c).Size(14, 14).Shrink(0).Radius(2).Background(t.Accent).
 				AlignItems(myui.Center).Justify(myui.Center).Children(func() {
-				myui.Text(c, "PS").FontSize(7).Bold().TextColor(mark)
+				myui.Text(c, "PS").FontSize(7).Bold().TextColor(t.AccentText)
 			})
 		} else {
-			myui.Icon(c, iconTerminal.svg).Size(14, 14).TextColor(ink)
+			myui.Icon(c, iconTerminal.svg).Size(14, 14).TextColor(t.TextMuted)
 		}
-		name := t.Text
-		if admin {
-			name = t.TextMuted
-		}
-		myui.Text(c, label).FontSize(12).TextColor(name).Grow(1).SingleLine()
+		myui.Text(c, shell).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
 	})
-	if admin {
-		row.Tooltip(T("Runs elevated, which is not built yet."))
-		return
-	}
 	if row.Clicked() {
 		st.Act.Do(func() { st.Act.OpenShell(shell, false) })
 	}

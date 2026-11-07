@@ -55,6 +55,7 @@ func Run(o Options) {
 	a := &App{State: st, Insecure: o.Insecure}
 	st.Act = a
 	st.LangLabel = st.LabelOf(st.Settings.Lang)
+	st.LocalShell, _ = defaultShell()
 
 	mygo.App.WhenReady(func() {
 		a.Win = mygo.NewWindow(mygo.WindowOptions{

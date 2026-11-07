@@ -5,6 +5,11 @@ import (
 	"errors"
 	"io"
 	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"sync"
 
 	"github.com/egoist/mygo/plugins/terminal"
@@ -20,7 +25,8 @@ func (a *App) OpenLocal() {
 	if a.Show(localID) {
 		return
 	}
-	a.start(&session.Session{Host: store.Host{Name: "Local shell"}}, terminal.Options{})
+	_, command := defaultShell()
+	a.start(&session.Session{Host: store.Host{Name: "Local shell"}}, terminal.Options{Command: command})
 }
 
 // OpenShell opens a tab of a local shell: "cmd" or "powershell", or
@@ -35,6 +41,30 @@ func (a *App) OpenShell(shell string, admin bool) {
 	}
 	a.start(&session.Session{Host: store.Host{Name: shell, Shell: shell}},
 		terminal.Options{Command: shellCommand(shell)})
+}
+
+// defaultShell is the shell the local terminal runs when no shell is
+// named, in the order the terminal plugin looks for one, and the name the
+// panel shows it by. The command is explicit so that the name and what
+// runs cannot drift apart; on other systems it stays empty, since there
+// the plugin starts the user's shell as a login shell.
+func defaultShell() (name string, command []string) {
+	if runtime.GOOS != "windows" {
+		sh := os.Getenv("SHELL")
+		if sh == "" {
+			return "", nil
+		}
+		return filepath.Base(sh), nil
+	}
+	for _, candidate := range []string{"pwsh.exe", "powershell.exe", os.Getenv("COMSPEC"), "cmd.exe"} {
+		if candidate == "" {
+			continue
+		}
+		if _, err := exec.LookPath(candidate); err == nil {
+			return strings.TrimSuffix(strings.ToLower(filepath.Base(candidate)), ".exe"), []string{candidate}
+		}
+	}
+	return "", nil
 }
 
 // shellCommand is the program a named shell runs, empty for the user's

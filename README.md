@@ -22,9 +22,11 @@ saved connections on the right, and a rail of actions along the right edge.
 The panel lists the hosts in their groups, folded and unfolded, with a
 filter, a sort by name or address, and a `+` that saves a new host. Clicking
 a host opens it in a tab, or shows the tab it already has; right-clicking
-one edits or deletes it. Above the hosts, `Shell sessions` holds the local
-shells — `cmd` and `powershell`, and the elevated ones dimmed until they
-run — each opening in a tab of its own. Right-clicking the panel's empty
+one edits or deletes it. Above the hosts, `Shell sessions` holds the local terminal — the shell the
+window opens for `默认终端`, with the program it runs (`pwsh`) beside it —
+and `cmd` and `powershell`, each opening in a tab of its own; the shell the
+local terminal already runs is not listed twice, and a shell that is open
+keeps its row highlighted. Right-clicking the panel's empty
 space offers `New session (N)` and `Import (I)`, the imports dimmed for now.
 The left rail switches the panel between hosts and
 open sessions, and splits the window; unsplitting keeps every tab, moving
@@ -204,8 +206,21 @@ on the same machine that can reach the port can drive the window.
 
 ## Build
 
-`go run` downloads the native terminal library into the user cache. A package
-for distribution needs the CLI, which puts the library in the app:
+`go run` downloads the native terminal library into the user cache. It runs
+the app as a console program, which is what a development run wants: the
+log stays in the terminal it was started from.
+
+A built app is a window and has no console of its own, so the build sets the
+Windows GUI subsystem. A plain `go build` would leave the default console
+one, and the black window of it sits behind the app when it is started from
+Explorer:
+
+```pwsh
+go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm
+```
+
+A package for distribution needs the CLI, which puts the library in the app;
+`go tool mygo build` passes the same flag by itself:
 
 ```pwsh
 go tool mygo build      # or: go run github.com/egoist/mygo/cmd/mygo@latest build
