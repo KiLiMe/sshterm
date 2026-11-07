@@ -41,6 +41,13 @@ type Actions interface {
 	OpenNew(id string)
 	// OpenShell opens a local shell by name: "cmd" or "powershell".
 	OpenShell(shell string, admin bool)
+	// NewHostInGroup starts a host in the connection dialog, already in
+	// this group.
+	NewHostInGroup(group string)
+	// Ungroup moves every host of this group, and of the levels below it,
+	// up one level, so the group is gone and its hosts are not.
+	Ungroup(key string)
+
 	// PickPath asks for a file ("command") or a directory ("dir") and puts
 	// it in that field of the form, since only the app can open a dialog.
 	PickPath(field string)
@@ -409,6 +416,40 @@ func GroupPath(g string) []string {
 		}
 	}
 	return out
+}
+
+// UngroupHosts lifts the hosts of a group, and of everything below it,
+// one level up: "prod>web" and "prod>web>old" both become "prod", and a top
+// level group's hosts become ungrouped. It says whether anything moved.
+func UngroupHosts(list []store.Host, key string) ([]store.Host, bool) {
+	path := GroupPath(key)
+	if len(path) == 0 {
+		return list, false
+	}
+	// The hosts of a group go to its parent, and the levels below it come
+	// along: "prod>web>old" becomes "prod>old" when web is dissolved.
+	parent := path[: len(path)-1 : len(path)-1]
+	out := append([]store.Host(nil), list...)
+	moved := false
+	for i, h := range out {
+		p := GroupPath(h.Group)
+		if len(p) < len(path) {
+			continue
+		}
+		same := true
+		for j := range path {
+			if !strings.EqualFold(p[j], path[j]) {
+				same = false
+				break
+			}
+		}
+		if !same {
+			continue
+		}
+		out[i].Group = strings.Join(append(append([]string(nil), parent...), p[len(path):]...), ">")
+		moved = true
+	}
+	return out, moved
 }
 
 // groupNode is one level of the session tree: the hosts saved in it and the

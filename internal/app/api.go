@@ -184,6 +184,27 @@ var tools = []tool{
 		},
 	},
 	{
+		name: "hosts.move",
+		desc: "Puts a saved host in another group, which nests with a >, or nowhere when it is empty.",
+		schema: obj(map[string]any{
+			"id":    prop("string", "The host's id, as hosts.list gives it."),
+			"group": prop("string", "The group, prod>web for a level inside prod; empty to ungroup."),
+		}, "id"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			id := argStr(args, "id")
+			i := a.HostIndex(id)
+			if i < 0 {
+				return nil, fmt.Errorf("hosts: no host %q", id)
+			}
+			a.Hosts[i].Group = strings.TrimSpace(argStr(args, "group"))
+			if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+				return nil, fmt.Errorf("hosts: %v", err)
+			}
+			a.Invalidate()
+			return map[string]any{"id": id, "group": a.Hosts[i].Group}, nil
+		},
+	},
+	{
 		name:   "sessions.list",
 		desc:   "The tabs open, pane by pane, with what each is doing.",
 		schema: obj(nil),

@@ -24,6 +24,27 @@ func (a *App) OpenForm() {
 	a.openDialog()
 }
 
+// NewHostInGroup opens the connection form with the group already filled
+// in, so the new host lands where the click was.
+func (a *App) NewHostInGroup(group string) {
+	a.OpenForm()
+	a.Form.Group = group
+}
+
+// Ungroup lifts the hosts of a group, and of everything below it, one level
+// up: "prod>web" and "prod>web>old" both become "prod".
+func (a *App) Ungroup(key string) {
+	hosts, moved := ui.UngroupHosts(a.Hosts, key)
+	if !moved {
+		return
+	}
+	a.Hosts = hosts
+	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+		log.Printf("save hosts: %v", err)
+	}
+	a.Invalidate()
+}
+
 // PickPath fills one field of the form with what the user picks: a program
 // for "command", a directory for "dir". The dialog belongs to the window,
 // so the form waits behind it, which is why it runs off the UI thread.

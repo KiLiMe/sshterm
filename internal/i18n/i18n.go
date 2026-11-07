@@ -149,6 +149,8 @@ var zh = map[string]string{
 	"Description":                                                 "描述",
 	"SFTP":                                                        "SFTP",
 	"[nested] a>b>c":                                              "[嵌套组] a>b>c",
+	"New connection here":                                         "在此组新建连接",
+	"Ungroup":                                                     "解散分组",
 	"Show a file browser for this host":                           "给这个主机显示文件浏览器",
 	"Remembered; the browser is not written yet.": "会记住，浏览器还没做。",
 	"Ungrouped": "未分组",

@@ -171,6 +171,44 @@ func TestGroupTree(t *testing.T) {
 	}
 }
 
+// Ungrouping "prod>web" leaves its hosts in "prod" and the ones below it
+// there too, case aside on the way.
+func TestUngroupHosts(t *testing.T) {
+	list := []store.Host{
+		{Name: "a", Group: "prod>web"},
+		{Name: "b", Group: "Prod>Web>old"},
+		{Name: "c", Group: "prod>db"},
+		{Name: "d", Group: "prodwebbing"},
+		{Name: "e"},
+	}
+	got, moved := UngroupHosts(list, "prod>web")
+	if !moved {
+		t.Fatal("nothing moved")
+	}
+	want := []string{"prod", "prod>old", "prod>db", "prodwebbing", ""}
+	for i := range want {
+		if got[i].Group != want[i] {
+			t.Errorf("%s is in %q, want %q", got[i].Name, got[i].Group, want[i])
+		}
+	}
+	if list[0].Group != "prod>web" {
+		t.Fatal("the list itself was changed")
+	}
+	// A top level group has no parent to go back to: its hosts are loose.
+	got, _ = UngroupHosts(list, "prod")
+	// b is in "Prod>Web>old", so under prod it is "Web>old"; the case is
+	// the user's and is left alone.
+	if got[0].Group != "web" || got[1].Group != "Web>old" || got[2].Group != "db" {
+		t.Errorf("ungrouping prod gave %q, %q and %q", got[0].Group, got[1].Group, got[2].Group)
+	}
+	if got[4].Group != "" {
+		t.Errorf("the loose host moved to %q", got[4].Group)
+	}
+	if _, moved := UngroupHosts(list, ""); moved {
+		t.Error("the root moved something")
+	}
+}
+
 func TestGroupTreeSkipsEmpty(t *testing.T) {
 	root := groupTree([]host{{Host: "a"}, {Host: "b"}})
 	if len(root.Kids) != 0 || len(root.Hosts) != 2 {
