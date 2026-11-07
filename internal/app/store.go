@@ -36,5 +36,11 @@ func protect(plain string) (string, error) { return store.Protect(plain) }
 
 func unprotect(secret string) (string, error) { return store.Unprotect(secret) }
 
+func sealVault(password, plain string) (string, error) { return store.SealVault(password, plain) }
+
+func openVault(password, secret string) (string, error) { return store.OpenVault(password, secret) }
+
+func isVaultSecret(secret string) bool { return store.IsVaultSecret(secret) }
+
 // configPath is where the hosts are saved.
 func configPath() (string, error) { return store.ConfigPath() }

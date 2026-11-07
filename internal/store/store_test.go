@@ -301,3 +301,51 @@ func TestForwardsSurviveTheFile(t *testing.T) {
 	}
 	_ = dir
 }
+
+func TestVaultSealsAndOpens(t *testing.T) {
+	sealed, err := SealVault("hunter2", "s3cret")
+	if err != nil {
+		t.Fatalf("SealVault: %v", err)
+	}
+	if !IsVaultSecret(sealed) {
+		t.Fatalf("IsVaultSecret(%q) = false", sealed)
+	}
+	if strings.Contains(sealed, "s3cret") {
+		t.Fatalf("the secret is in the clear: %q", sealed)
+	}
+	plain, err := OpenVault("hunter2", sealed)
+	if err != nil {
+		t.Fatalf("OpenVault: %v", err)
+	}
+	if plain != "s3cret" {
+		t.Fatalf("OpenVault = %q, want s3cret", plain)
+	}
+	// The same password sealed twice must not give the same bytes: the salt
+	// is per secret.
+	again, err := SealVault("hunter2", "s3cret")
+	if err != nil {
+		t.Fatalf("SealVault: %v", err)
+	}
+	if again == sealed {
+		t.Fatal("two seals of the same password are equal")
+	}
+}
+
+func TestVaultRefusesTheWrongPassword(t *testing.T) {
+	sealed, err := SealVault("hunter2", "s3cret")
+	if err != nil {
+		t.Fatalf("SealVault: %v", err)
+	}
+	if _, err := OpenVault("hunter3", sealed); err == nil {
+		t.Fatal("OpenVault with the wrong password did not fail")
+	}
+	if _, err := OpenVault("", sealed); err == nil {
+		t.Fatal("OpenVault with no password did not fail")
+	}
+	if _, err := OpenVault("hunter2", "not-a-vault-secret"); err == nil {
+		t.Fatal("OpenVault of a secret of this account did not fail")
+	}
+	if _, err := SealVault("", "s3cret"); err == nil {
+		t.Fatal("SealVault with no password did not fail")
+	}
+}

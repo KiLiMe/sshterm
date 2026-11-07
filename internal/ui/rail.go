@@ -100,7 +100,7 @@ func (st *State) rail(c *myui.Context) {
 			st.Act.Do(func() { st.Act.Split(true) })
 		})
 		railButton(c, pick(st.SettingsOpen, iconGearOn, iconSettings), T("Settings…"), st.SettingsOpen, func() {
-			st.Act.Do(func() { st.SettingsOpen = true })
+			st.Act.Do(st.Act.OpenSettings)
 		})
 	})
 }

@@ -104,10 +104,10 @@ func (st *State) panelMenus(c *myui.Context) {
 	more := iconButton(c, iconMore, T("More"), false)
 	more.Menu(func(m *myui.Menu) {
 		if m.Item(T("Edit hosts…")).Chosen() {
-			st.Act.Do(func() { st.Managing = true })
+			st.Act.Do(st.Act.OpenManage)
 		}
 		if m.Item(T("Settings…")).Chosen() {
-			st.Act.Do(func() { st.SettingsOpen = true })
+			st.Act.Do(st.Act.OpenSettings)
 		}
 		m.Separator()
 		if m.Item(T("Close all tabs")).Chosen() {

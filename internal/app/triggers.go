@@ -147,7 +147,7 @@ func (a *App) saveTriggers() {
 
 // AddTrigger keeps a trigger, replacing one of the same name.
 func (a *App) AddTrigger(t store.Trigger) int {
-	t.Name, t.Pattern, t.Send = strings.TrimSpace(t.Name), strings.TrimSpace(t.Pattern), t.Send
+	t.Name, t.Pattern = strings.TrimSpace(t.Name), strings.TrimSpace(t.Pattern)
 	if t.Name == "" || t.Pattern == "" || t.Send == "" {
 		return -1
 	}

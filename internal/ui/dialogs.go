@@ -80,9 +80,7 @@ func (st *State) submitPassword() {
 	st.Settings.SavePasswords = st.Remember
 	st.Act.SaveSettings()
 	if st.Remember {
-		if secret, err := store.Protect(k.Value); err == nil {
-			st.Act.KeepSecret(k.Host.ID(), secret)
-		}
+		st.Act.KeepPassword(k.Host.ID(), k.Value)
 	}
 	st.Ask = nil
 	st.Act.ConnectNew(k.Host, k.Value)
@@ -458,6 +456,15 @@ func pageLabel(key string) string {
 	return key
 }
 
+// passwordNote says what seals the saved passwords: the master password
+// when the vault is on, this Windows account when it is not.
+func (st *State) passwordNote() string {
+	if st.Vault {
+		return T("Saved passwords are sealed with the master password, which is never written to the disk.")
+	}
+	return T("Saved passwords are encrypted with your Windows account, and only for it.")
+}
+
 // settingsDialog holds the two things the app remembers about itself.
 func (st *State) settingsDialog(c *myui.Context) {
 	open := st.SettingsOpen
@@ -465,6 +472,7 @@ func (st *State) settingsDialog(c *myui.Context) {
 		// The setting is a pointer so that an unset one means yes; the
 		// checkbox works on the value.
 		st.Reconnect = st.Settings.ReconnectOn()
+		st.Vault = st.Settings.Vault
 	}
 	myui.Modal(c, &open, func() {
 		myui.Column(c).Gap(12).Padding(20).Width(460).Children(func() {
@@ -484,7 +492,19 @@ func (st *State) settingsDialog(c *myui.Context) {
 				})
 				myui.Field(c, T("Passwords"), func() {
 					myui.Checkbox(c, &st.Settings.SavePasswords, T("Remember passwords"))
-				}).Description(T("Saved passwords are encrypted with your Windows account, and only for it."))
+				}).Description(st.passwordNote())
+				myui.Field(c, T("Vault"), func() {
+					myui.Checkbox(c, &st.Vault, T("Protect passwords with a master password"))
+					myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
+						myui.TextInput(c.Key("settings-vault"), &st.VaultPassword).Password().
+							Placeholder(T("The master password")).Width(240)
+						if st.Act.VaultLocked() {
+							myui.Button(c, T("Unlock")).OnClick(func() {
+								st.Act.Do(func() { st.Act.UnlockVault(st.VaultPassword) })
+							})
+						}
+					})
+				}).Description(T("A password of its own seals the saved ones, so that another account cannot read them; it is asked for once a run, and never saved."))
 				myui.Field(c, T("Reconnect"), func() {
 					myui.Checkbox(c, &st.Reconnect, T("Reconnect automatically"))
 				}).Description(T("A session whose connection drops dials again, three times, before it stays dead."))

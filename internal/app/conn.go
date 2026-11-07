@@ -128,7 +128,7 @@ func (a *App) connect(h host, password string, fresh bool, pane string) {
 	if password == "" {
 		// A password the host kept, when it kept one; asking again is what
 		// happens when it did not, or the file came from another account.
-		password = h.SavedPassword()
+		password = a.secretOf(h)
 	}
 	if !fresh && a.Show(h.ID()) {
 		return

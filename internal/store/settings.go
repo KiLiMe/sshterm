@@ -17,6 +17,9 @@ type Settings struct {
 	// Reconnect is whether a session dials again after its connection
 	// drops; unset means yes, as a terminal usually does.
 	Reconnect *bool `json:"reconnect,omitempty"`
+	// Vault is whether passwords are sealed with a master password instead
+	// of with this account: on, they are, and the password is asked for.
+	Vault bool `json:"vault,omitempty"`
 }
 
 // ReconnectOn is the reconnect setting, with what an unset one means.

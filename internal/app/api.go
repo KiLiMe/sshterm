@@ -130,7 +130,7 @@ var tools = []tool{
 				return nil, fmt.Errorf("hosts: %s is saved already", h.ID())
 			}
 			if pw := argStr(args, "password"); pw != "" && a.Settings.SavePasswords {
-				secret, err := protect(pw)
+				secret, err := a.sealSecret(pw)
 				if err != nil {
 					return nil, fmt.Errorf("password: %v", err)
 				}
@@ -651,6 +651,48 @@ var tools = []tool{
 		},
 	},
 	{
+		name:   "vault.status",
+		desc:   "Answers whether a master password seals the saved passwords, whether this run has it, and how many passwords it protects.",
+		schema: obj(map[string]any{}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			return map[string]any{"vault": a.vaultState()}, nil
+		},
+	},
+	{
+		name: "vault.set",
+		desc: "Turns the master password on or off: on seals every saved password with it, off seals them with this Windows account again.",
+		schema: obj(map[string]any{
+			"password": prop("string", "The master password; needed when turning it on."),
+			"on":       prop("boolean", "Whether passwords are sealed with a master password."),
+		}, "on"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			if err := a.SetVault(argStr(args, "password"), argBool(args, "on")); err != nil {
+				return nil, err
+			}
+			return map[string]any{"vault": a.vaultState()}, nil
+		},
+	},
+	{
+		name:   "vault.unlock",
+		desc:   "Gives this run the master password, checked against a password it sealed.",
+		schema: obj(map[string]any{"password": prop("string", "The master password.")}, "password"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			if err := a.UnlockVault(argStr(args, "password")); err != nil {
+				return nil, err
+			}
+			return map[string]any{"vault": a.vaultState()}, nil
+		},
+	},
+	{
+		name:   "vault.lock",
+		desc:   "Forgets the master password until it is given again.",
+		schema: obj(map[string]any{}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.LockVault()
+			return map[string]any{"vault": a.vaultState()}, nil
+		},
+	},
+	{
 		name:   "history.list",
 		desc:   "Answers the lines typed into the session in front, newest first, narrowed by a query.",
 		schema: obj(map[string]any{"query": prop("string", "What the lines must hold; everything when empty.")}),
@@ -847,11 +889,11 @@ var tools = []tool{
 					a.NewTab = ui.TabTelnet
 				}
 			case "manage":
-				a.Managing = true
+				a.OpenManage()
 			case "settings":
-				a.SettingsOpen = true
+				a.OpenSettings()
 			case "about":
-				a.About = true
+				a.OpenAbout()
 			default:
 				return nil, fmt.Errorf("dialog: no dialog %q", name)
 			}
@@ -1100,6 +1142,7 @@ func (a *App) uiState() map[string]any {
 		"snippets":    a.snippetState(),
 		"triggers":    a.triggerState(),
 		"history":     historyState(a.State.History),
+		"vault":       a.vaultState(),
 	}
 }
 
@@ -1110,7 +1153,7 @@ func (a *App) hostView(h host) map[string]any {
 		"user": h.User, "group": h.Group,
 		"color": h.Color, "terminal": h.Terminal, "system": h.System,
 		"charset": h.Charset, "description": h.Description, "sftp": h.SFTP,
-		"key": h.Key != "", "password": h.SavedPassword() != "",
+		"key": h.Key != "", "password": a.secretOf(h) != "",
 		"open": a.hasSession(h.ID()),
 	}
 }

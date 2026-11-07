@@ -13,7 +13,7 @@ import (
 // away, keeping the tab where it was, and gives up after a few tries so a
 // server that stays down does not keep the app busy.
 func (a *App) redial(s *session.Session, h host, tries int) {
-	cfg := sshConfig(sshConfigOf(h, h.SavedPassword(), a.Insecure))
+	cfg := sshConfig(sshConfigOf(h, a.secretOf(h), a.Insecure))
 	go func() {
 		for _, wait := range []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second} {
 			time.Sleep(wait)

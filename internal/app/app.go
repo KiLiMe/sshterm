@@ -64,6 +64,11 @@ type App struct {
 	histMu  sync.Mutex
 	history map[string][]string
 	typing  map[string][]byte
+
+	// vault is the master password of this run, empty while the window is
+	// locked; password reads happen off the UI thread, hence vaultMu.
+	vaultMu sync.Mutex
+	vault   string
 	// fired is the once-only triggers that ran in a session already, and
 	// lastFire when each pattern last fired, for the cool-down that keeps a
 	// command's echo and its output from firing twice.
@@ -157,7 +162,9 @@ func (a *App) openDialog() {
 	// as cancelling the dialog.
 	a.dialog.OnClosed(func() {
 		a.dialog = nil
-		a.Adding = false
+		// Every card that fills the window is dropped with it, or the
+		// window would be gone while the state still says it is open.
+		a.Adding, a.Managing, a.SettingsOpen, a.About, a.Ask = false, false, false, false, nil
 		a.Invalidate()
 	})
 }

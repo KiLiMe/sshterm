@@ -108,8 +108,8 @@ func (st *State) menuItems(i int) []menuItem {
 			{label: T("Close tab"), off: st.Active() == nil, run: st.Act.CloseCurrent},
 			{label: T("Close all tabs"), off: len(st.All()) == 0, run: st.Act.CloseAll},
 			{sep: true},
-			{label: T("Edit hosts…"), run: func() { st.Managing = true }},
-			{label: T("Settings…"), run: func() { st.SettingsOpen = true }},
+			{label: T("Edit hosts…"), run: func() { st.Act.Do(st.Act.OpenManage) }},
+			{label: T("Settings…"), run: func() { st.Act.Do(st.Act.OpenSettings) }},
 			{sep: true},
 			{label: T("Quit"), run: func() { st.Act.Quit() }},
 		}
@@ -141,7 +141,7 @@ func (st *State) menuItems(i int) []menuItem {
 		}
 	default:
 		return []menuItem{
-			{label: T("About sshterm"), run: func() { st.About = true }},
+			{label: T("About sshterm"), run: func() { st.Act.Do(st.Act.OpenAbout) }},
 		}
 	}
 }

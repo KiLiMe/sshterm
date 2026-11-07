@@ -64,6 +64,15 @@ func (a *App) DeleteHost(i int) {
 	a.CloseID(id)
 }
 
+// OpenSettings, OpenManage and OpenAbout raise their card. These three are
+// cards of the main window, unlike the connection dialog, which has a window
+// of its own: nothing here opens one.
+func (a *App) OpenSettings() { a.SettingsOpen = true }
+
+func (a *App) OpenManage() { a.Managing = true }
+
+func (a *App) OpenAbout() { a.About = true }
+
 // askClose drops the current tab.
 func (a *App) askClose() {
 	a.Do(a.CloseCurrent)
@@ -133,7 +142,7 @@ func (a *App) Submit() {
 	switch {
 	case password != "":
 		if a.Settings.SavePasswords {
-			secret, err := protect(password)
+			secret, err := a.sealSecret(password)
 			if err != nil {
 				log.Printf("save password: %v", err)
 			}
@@ -183,6 +192,16 @@ func (a *App) HostIndex(id string) int {
 
 // keepSecret stores the encrypted password of the host with this id, when
 // that host is saved.
+// KeepPassword seals a password the way the settings say and keeps it.
+func (a *App) KeepPassword(id, password string) {
+	secret, err := a.sealSecret(password)
+	if err != nil {
+		log.Printf("save password: %v", err)
+		return
+	}
+	a.KeepSecret(id, secret)
+}
+
 func (a *App) KeepSecret(id, secret string) {
 	for i := range a.Hosts {
 		if a.Hosts[i].ID() != id {
@@ -203,6 +222,31 @@ func (a *App) SaveSettings() {
 	// value, under a name the Reconnect method does not take.
 	r := a.State.Reconnect
 	a.Settings.Reconnect = &r
+	// The master password is the settings dialog's to change: turning the
+	// vault on or off re-seals every password, and typing it while it is
+	// still locked opens it for this run.
+	switch {
+	case a.State.Vault != a.Settings.Vault:
+		if err := a.SetVault(a.State.VaultPassword, a.State.Vault); err != nil {
+			log.Printf("vault: %v", err)
+			a.State.Vault = a.Settings.Vault
+		}
+		a.State.VaultPassword = ""
+	case a.State.Vault && a.State.VaultPassword != "":
+		var err error
+		if a.VaultLocked() {
+			err = a.UnlockVault(a.State.VaultPassword)
+		} else {
+			// The vault is open, so a password typed here is a new one:
+			// every saved password is sealed with it.
+			err = a.SetVault(a.State.VaultPassword, true)
+		}
+		if err != nil {
+			log.Printf("vault: %v", err)
+		} else {
+			a.State.VaultPassword = ""
+		}
+	}
 	if err := saveSettings(a.Settings); err != nil {
 		log.Printf("save settings: %v", err)
 	}

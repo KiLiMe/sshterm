@@ -56,6 +56,21 @@ type Actions interface {
 	Submit()
 	CloseForm()
 	KeepSecret(id, secret string)
+	// KeepPassword seals the password with whichever scheme the settings
+	// say and keeps it for the host: the prompted one, the vault or this
+	// account.
+	KeepPassword(id, password string)
+	// UnlockVault takes the master password for this run, and LockVault
+	// forgets it; VaultLocked is whether it is still needed.
+	UnlockVault(password string) error
+	LockVault()
+	VaultLocked() bool
+
+	// OpenSettings, OpenManage and OpenAbout open their dialog in the
+	// window of the dialogs, which the cards cannot do themselves.
+	OpenSettings()
+	OpenManage()
+	OpenAbout()
 	SetLang(l string)
 	SaveSettings()
 	Show(id string) bool
@@ -242,6 +257,12 @@ type State struct {
 	// Triggers are the output patterns the window answers: a line that holds
 	// one gets what the trigger sends typed back.
 	Triggers []store.Trigger
+
+	// Vault is whether the saved passwords are sealed with a master
+	// password, and VaultPassword is the one the settings dialog holds: the
+	// password itself is never written anywhere.
+	Vault         bool
+	VaultPassword string
 
 	// History are the lines typed into the session in front, newest first,
 	// as the history view lists them, and HistoryQuery is the text that
