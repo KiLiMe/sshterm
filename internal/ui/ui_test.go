@@ -115,6 +115,48 @@ func TestHostsInSkipsNothing(t *testing.T) {
 	}
 }
 
+func TestPanelMenuShowsTheDock(t *testing.T) {
+	st := &State{PanelOpen: true, PanelDock: "left-top"}
+	items := st.panelMenu()
+	var shown, hidden, at string
+	for _, it := range items {
+		switch {
+		case it.label == "Show":
+			shown = mark(it)
+		case it.label == "Hide":
+			hidden = mark(it)
+		case it.label == "Left top":
+			at = mark(it)
+		}
+	}
+	if shown != "on" {
+		t.Errorf("Show is %q with the panel open", shown)
+	}
+	if hidden != "off" {
+		t.Errorf("Hide is %q with the panel open", hidden)
+	}
+	if at != "on" {
+		t.Errorf("Left top is %q with the panel there", at)
+	}
+	st.PanelOpen = false
+	for _, it := range st.panelMenu() {
+		if it.label == "Left top" && mark(it) != "off" {
+			t.Error("a dock is checked while the panel is hidden")
+		}
+	}
+}
+
+// mark is how a radio item reads: on while it shows what is the case.
+func mark(it menuItem) string {
+	switch {
+	case it.radio && it.checked:
+		return "on"
+	case it.radio:
+		return "off"
+	}
+	return ""
+}
+
 func TestGroupPath(t *testing.T) {
 	cases := []struct {
 		group string

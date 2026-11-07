@@ -20,6 +20,10 @@ type Workspace struct {
 	// Dock is where the panel sat: one of the places the move-to menu
 	// offers, empty for the whole right side.
 	Dock string `json:"dock,omitempty"`
+	// Panel is whether the panel showed at all. It is a pointer so that a
+	// file from before the panel could be hidden reads as a panel that
+	// shows, which is what those windows did.
+	Panel *bool `json:"panel,omitempty"`
 }
 
 // WorkspacePath is where the workspace is saved.

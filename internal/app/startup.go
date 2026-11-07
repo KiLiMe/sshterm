@@ -51,7 +51,8 @@ func (a *App) startup() {
 // were opened from, so the next run can put every tab back in its pane.
 func (a *App) SaveWorkspace() error {
 	snap := a.Tabs.Snapshot()
-	ws := store.Workspace{Layout: snap.Layout, Tabs: snap.Tabs, Dock: a.PanelDock}
+	open := a.PanelOpen
+	ws := store.Workspace{Layout: snap.Layout, Tabs: snap.Tabs, Dock: a.PanelDock, Panel: &open}
 	if p := a.Tabs.Focused(); p != nil {
 		ws.Focus = p.ID
 	}
@@ -68,6 +69,9 @@ func (a *App) RestoreWorkspace() bool {
 		return false
 	}
 	a.PanelDock = ui.DockName(ws.Dock)
+	if ws.Panel != nil {
+		a.PanelOpen = *ws.Panel
+	}
 	restored := a.takeWorkspace(ws)
 	for _, id := range restored {
 		for _, entry := range ws.Tabs[id] {

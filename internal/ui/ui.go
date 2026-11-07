@@ -223,8 +223,13 @@ type State struct {
 	// MenuOpen is the menu of the band that shows, -1 for none, and MenuHi
 	// the item of it the pointer or the keys highlighted. MenuButtons are
 	// the labels of the band, which the open menu attaches its panel to.
-	MenuOpen       int
-	MenuHi         int
+	MenuOpen int
+	MenuHi   int
+	// MenuSub is the item whose submenu shows, and MenuSubHover whether the
+	// pointer was in that submenu as it was drawn, which keeps it open
+	// while the pointer crosses onto it.
+	MenuSub        int
+	MenuSubHover   bool
 	MenuButtons    [3]myui.Element
 	MenuTakeFocus  bool
 	MenuJustOpened bool
