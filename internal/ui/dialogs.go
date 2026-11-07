@@ -308,7 +308,7 @@ func (st *State) dialogTree(c *myui.Context) {
 // dialogPage is the right side: the page the tree picked, or what the
 // session still has not got.
 func (st *State) dialogPage(c *myui.Context) {
-	if st.NewTab != TabSSH {
+	if st.NewTab != TabSSH && st.NewTab != TabTelnet {
 		st.pageNote(c, tabLabel(st.NewTab), T("Not built yet."))
 		return
 	}
@@ -328,7 +328,11 @@ func (st *State) dialogPage(c *myui.Context) {
 			myui.TextInput(c.Key("form-host"), &st.Form.Host).Placeholder(T("[user@]host"))
 		}).Error(st.fieldErr("host"))
 		myui.Field(c, T("Port"), func() {
-			myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder("22").Width(90)
+			port := "22"
+			if st.NewTab == TabTelnet {
+				port = "23"
+			}
+			myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder(port).Width(90)
 		}).Error(st.fieldErr("port"))
 		myui.Field(c, T("Label"), func() {
 			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
@@ -339,6 +343,14 @@ func (st *State) dialogPage(c *myui.Context) {
 		myui.Field(c, T("Group"), func() {
 			myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
 		})
+		if st.NewTab == TabTelnet {
+			myui.Field(c, T("Description"), func() {
+				myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
+			})
+			myui.Text(c, T("Telnet sends what you type in the clear.")).FontSize(11).
+				TextColor(c.Theme().TextMuted)
+			return
+		}
 		myui.Field(c, T("Terminal"), func() {
 			myui.TextInput(c.Key("form-terminal"), &st.Form.Terminal).Placeholder("xterm-256color")
 		})
@@ -405,7 +417,7 @@ func (st *State) dialogFooter(c *myui.Context) {
 		myui.Spacer(c)
 		myui.Button(c, T("Cancel")).OnClick(func() { st.Act.Do(st.Act.CloseForm) })
 		save := myui.PrimaryButton(c, T("Save"))
-		if st.NewTab != TabSSH {
+		if st.NewTab != TabSSH && st.NewTab != TabTelnet {
 			save.Disabled(true)
 		}
 		save.OnClick(func() { st.Act.Do(st.Act.Submit) })

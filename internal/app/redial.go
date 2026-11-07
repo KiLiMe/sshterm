@@ -81,6 +81,11 @@ func (a *App) dropped(s *session.Session) {
 	if s.Host.Host == "" || s.IsClosed() {
 		return
 	}
+	// A telnet server is not dialed again on its own: the protocol has no
+	// host key and no password to retry, so a closed one stays closed.
+	if s.Host.Protocol == "telnet" {
+		return
+	}
 	if !a.Settings.ReconnectOn() {
 		return
 	}
@@ -92,6 +97,9 @@ func (a *App) dropped(s *session.Session) {
 	// One dial at a time: the wait that follows a redial reports a drop of
 	// its own, and two loops would double every try.
 	a.redialMu.Lock()
+	if a.redialing == nil {
+		a.redialing = map[*session.Session]bool{}
+	}
 	if a.redialing[s] {
 		a.redialMu.Unlock()
 		return

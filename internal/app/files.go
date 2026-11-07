@@ -34,6 +34,13 @@ func (a *App) OpenPath(path string) {
 	}
 	f.Key = key
 	f.Remote = remoteOf(s)
+	// A telnet server has no files to list: saying so is better than
+	// showing the disk of this machine as if it were the server's.
+	if s.Host.Protocol == "telnet" {
+		f.Err, f.Entries, f.Selected, f.Loading = "A telnet session has no files.", nil, -1, false
+		f.Path = ""
+		return
+	}
 	// Opening a directory is how a search ends: the rows are the
 	// directory's again.
 	f.Results, f.Query, f.Searching = nil, "", false

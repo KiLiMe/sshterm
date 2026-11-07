@@ -105,6 +105,7 @@ var tools = []tool{
 			"charset":     prop("string", "The charset; UTF-8 when empty."),
 			"description": prop("string", "A note about the host."),
 			"sftp":        prop("boolean", "Whether the host wants a file browser."),
+			"protocol":    prop("string", "\"ssh\" (the default) or \"telnet\"."),
 		}, "host"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			h := host{
@@ -119,6 +120,7 @@ var tools = []tool{
 				Charset:     strings.TrimSpace(argStr(args, "charset")),
 				Description: strings.TrimSpace(argStr(args, "description")),
 				SFTP:        argBoolDefault(args, "sftp", false),
+				Protocol:    strings.TrimSpace(argStr(args, "protocol")),
 			}
 			if h.Host == "" {
 				return nil, errors.New("host: the address is empty")
@@ -793,13 +795,24 @@ var tools = []tool{
 		},
 	},
 	{
-		name:   "dialog.open",
-		desc:   "Opens a dialog, as its menu item does.",
-		schema: obj(map[string]any{"name": prop("string", "\"connection\", \"manage\", \"settings\" or \"about\".")}, "name"),
+		name: "dialog.open",
+		desc: "Opens a dialog, as its menu item does.",
+		schema: obj(map[string]any{
+			"name": prop("string", "\"connection\", \"manage\", \"settings\" or \"about\"."),
+			"tab":  prop("string", "Of the connection dialog, the kind of session to show: \"shell\", \"ssh\", \"telnet\"."),
+		}, "name"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			switch name := argStr(args, "name"); name {
 			case "connection":
 				a.OpenForm()
+				switch argStr(args, "tab") {
+				case "shell":
+					a.NewTab = ui.TabShell
+				case "ssh":
+					a.NewTab = ui.TabSSH
+				case "telnet":
+					a.NewTab = ui.TabTelnet
+				}
 			case "manage":
 				a.Managing = true
 			case "settings":

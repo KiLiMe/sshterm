@@ -108,6 +108,13 @@ func (a *App) Submit() {
 		SFTP:        a.Form.SFTP,
 		Forwards:    a.hostForwards(),
 	}
+	// The kind of session the dialog was on is the protocol the host is
+	// reached with; a telnet host keeps nothing of SSH's fields.
+	if a.NewTab == ui.TabTelnet {
+		h.Protocol = "telnet"
+		h.User, h.Key, h.Terminal, h.System, h.Charset = "", "", "", "", ""
+		h.Forwards, h.SFTP, h.Secret = nil, false, ""
+	}
 	if port := strings.TrimSpace(a.Form.Port); port != "" {
 		n, err := strconv.Atoi(port)
 		if err != nil || n < 1 || n > 65535 {

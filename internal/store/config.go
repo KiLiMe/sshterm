@@ -50,6 +50,9 @@ type Host struct {
 	// Forwards are the tunnels that open while the session lives: a port
 	// on this machine that reaches an address through the server.
 	Forwards []Forward `json:"forwards,omitempty"`
+	// Protocol is how the host is reached: "telnet" for a plain telnet
+	// server, empty or "ssh" for SSH.
+	Protocol string `json:"protocol,omitempty"`
 }
 
 // Forward is one tunnel: what listens here, and what it reaches over there.
@@ -82,9 +85,12 @@ func (h Host) SavedPassword() string {
 	return password
 }
 
-// DialPort is the port to dial: the saved one, or SSH's.
+// DialPort is the port to dial: the saved one, or the protocol's own.
 func (h Host) DialPort() int {
 	if h.Port == 0 {
+		if h.Protocol == "telnet" {
+			return 23
+		}
 		return 22
 	}
 	return h.Port
