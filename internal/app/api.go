@@ -925,8 +925,9 @@ var tools = []tool{
 		name: "dialog.open",
 		desc: "Opens a dialog, as its menu item does.",
 		schema: obj(map[string]any{
-			"name": prop("string", "\"connection\", \"manage\", \"settings\" or \"about\"."),
-			"tab":  prop("string", "Of the connection dialog, the kind of session to show: \"shell\", \"ssh\", \"telnet\", \"tcp\", \"serial\"."),
+			"name":    prop("string", "\"connection\", \"manage\", \"settings\" or \"about\"."),
+			"tab":     prop("string", "Of the connection dialog, the kind of session to show: \"shell\", \"ssh\", \"telnet\", \"tcp\", \"serial\"."),
+			"section": prop("string", "Of the settings, the section to show: \"general\", \"panel\", \"security\" or \"about\"."),
 		}, "name"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			switch name := argStr(args, "name"); name {
@@ -948,6 +949,16 @@ var tools = []tool{
 				a.OpenManage()
 			case "settings":
 				a.OpenSettings()
+				switch argStr(args, "section") {
+				case "general":
+					a.SettingsSection = 0
+				case "panel":
+					a.SettingsSection = 1
+				case "security":
+					a.SettingsSection = 2
+				case "about":
+					a.SettingsSection = 3
+				}
 			case "about":
 				a.OpenAbout()
 			default:
@@ -964,7 +975,10 @@ var tools = []tool{
 		fn: func(a *App, _ map[string]any) (any, error) {
 			was := a.DialogName()
 			a.CloseForm()
-			a.Managing, a.SettingsOpen, a.About, a.Ask = false, false, false, nil
+			a.Managing, a.About, a.Ask = false, false, nil
+			if a.SettingsOpen {
+				a.CloseSettings(false)
+			}
 			a.Invalidate()
 			return map[string]any{"closed": was}, nil
 		},

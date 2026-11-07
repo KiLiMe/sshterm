@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	myui "github.com/egoist/mygo/ui"
@@ -689,64 +690,194 @@ func (st *State) passwordNote() string {
 	return T("Saved passwords are encrypted with your Windows account, and only for it.")
 }
 
-// settingsDialog holds the two things the app remembers about itself.
-func (st *State) settingsDialog(c *myui.Context) {
-	open := st.SettingsOpen
-	if open {
-		// The setting is a pointer so that an unset one means yes; the
-		// checkbox works on the value.
-		st.Reconnect = st.Settings.ReconnectOn()
-		st.Vault = st.Settings.Vault
+// settingsSections are the sections of the settings page, in the order the
+// list on its left shows them.
+var settingsSections = []string{"General", "Panel", "Security", "About"}
+
+// settingsIcons is the picture beside each section of that list.
+var settingsIcons = []*icon{iconSettings, iconSplitSide, iconLock, iconBooklet}
+
+// settingsPage is the settings as a page of the window rather than a card in
+// the middle of one: the sections down the left, the one picked as cards on
+// the right, and the three buttons that keep them or drop them under that.
+func (st *State) settingsPage(c *myui.Context) {
+	t := c.Theme()
+	if st.SettingsSection < 0 || st.SettingsSection >= len(settingsSections) {
+		st.SettingsSection = 0
 	}
-	myui.Modal(c, &open, func() {
-		myui.Column(c).Gap(12).Padding(20).Width(460).Children(func() {
-			myui.Text(c, T("Settings")).FontSize(16).Bold()
-			myui.Form(c, func() {
-				myui.Field(c, T("Startup"), func() {
-					myui.RadioGroup(c, func() {
-						myui.Radio(c, &st.Settings.Startup, store.StartupNone, T("No session"))
-						myui.Radio(c, &st.Settings.Startup, store.StartupLast, T("Last session"))
-						myui.Radio(c, &st.Settings.Startup, store.StartupShell, T("Default terminal"))
-					})
-				}).Description(T("What the window opens with: nothing, the tabs it had when it last closed, or a local shell."))
-				myui.Field(c, T("Language"), func() {
-					if myui.Select(c, &st.LangLabel, []string{"English", "中文"}).Changed() {
-						st.Act.Do(func() { st.Act.SetLang(st.LangOf(st.LangLabel)) })
+	myui.Row(c).Fill().FillHeight().AlignItems(myui.Stretch).Children(func() {
+		myui.Column(c).Width(210).Shrink(0).FillHeight().Gap(2).Padding(10).
+			Background(t.Surface).BorderWidth(0, 0, 0, 1).Children(func() {
+			myui.Text(c, T("Settings")).FontSize(15).Bold().Padding(8, 8)
+			for i, name := range settingsSections {
+				i, name := i, name
+				row := myui.Row(c).Key("settings:"+strconv.Itoa(i)).Height(36).Shrink(0).
+					Padding(0, 10).Radius(8).Gap(8).AlignItems(myui.Center).Cursor(myui.CursorPointer)
+				if i == st.SettingsSection {
+					row = row.Background(t.Selection)
+				}
+				row.Children(func() {
+					myui.Icon(c, settingsIcons[i].svg).Size(16, 16).TextColor(t.TextMuted)
+					myui.Text(c, T(name)).FontSize(13)
+				})
+				if row.Clicked() {
+					st.SettingsSection = i
+				}
+			}
+		})
+		myui.Column(c).Fill().FillHeight().Children(func() {
+			myui.Row(c).FillWidth().Shrink(0).Gap(10).Padding(14, 24).AlignItems(myui.Center).
+				Children(func() {
+					myui.Text(c, T(settingsSections[st.SettingsSection])).FontSize(20).Bold()
+					myui.Spacer(c)
+					myui.Button(c, T("Close")).OnClick(func() { st.CloseSettings(false) })
+				})
+			myui.Scroll(c).Grow(1).FillHeight().Children(func() {
+				myui.Column(c).FillWidth().Gap(12).Padding(0, 24).Children(func() {
+					switch st.SettingsSection {
+					case 0:
+						st.settingsGeneral(c)
+					case 1:
+						st.settingsPanelSection(c)
+					case 2:
+						st.settingsSecurity(c)
+					default:
+						st.settingsAbout(c)
 					}
+					myui.Spacer(c).Height(12)
 				})
-				myui.Field(c, T("Passwords"), func() {
-					myui.Checkbox(c, &st.Settings.SavePasswords, T("Remember passwords"))
-				}).Description(st.passwordNote())
-				myui.Field(c, T("Vault"), func() {
-					myui.Checkbox(c, &st.Vault, T("Protect passwords with a master password"))
-					myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
-						myui.TextInput(c.Key("settings-vault"), &st.VaultPassword).Password().
-							Placeholder(T("The master password")).Width(240)
-						if st.Act.VaultLocked() {
-							myui.Button(c, T("Unlock")).OnClick(func() {
-								st.Act.Do(func() { st.Act.UnlockVault(st.VaultPassword) })
-							})
-						}
-					})
-				}).Description(T("A password of its own seals the saved ones, so that another account cannot read them; it is asked for once a run, and never saved."))
-				myui.Field(c, T("Reconnect"), func() {
-					myui.Checkbox(c, &st.Reconnect, T("Reconnect automatically"))
-				}).Description(T("A session whose connection drops dials again, three times, before it stays dead."))
 			})
-			myui.Row(c).Gap(8).Justify(myui.End).Children(func() {
-				myui.PrimaryButton(c, T("Done")).OnClick(func() {
-					st.Act.Do(func() {
-						st.SettingsOpen = false
+			myui.Row(c).FillWidth().Shrink(0).Gap(8).Padding(14, 24).Justify(myui.End).
+				Children(func() {
+					myui.Button(c, T("Cancel")).OnClick(func() { st.CloseSettings(false) })
+					myui.Button(c, T("Apply")).OnClick(func() {
 						st.Act.SaveSettings()
+						st.SettingsBefore = st.Settings
 					})
+					myui.PrimaryButton(c, T("OK")).OnClick(func() { st.CloseSettings(true) })
 				})
-			})
 		})
 	})
-	if !open {
-		st.SettingsOpen = false
+}
+
+// CloseSettings leaves the page, keeping what was changed or putting the copy
+// of the settings back. The page writes into the settings as it is used, so
+// dropping is a restore, not a save.
+func (st *State) CloseSettings(keep bool) {
+	st.SettingsOpen = false
+	if keep {
 		st.Act.SaveSettings()
+		return
 	}
+	was := st.SettingsBefore
+	st.Settings = was
+	st.Vault = was.Vault
+	st.VaultPassword = ""
+	st.Reconnect = was.ReconnectOn()
+	if st.LangOf(st.LangLabel) != was.Lang {
+		st.LangLabel = st.LabelOf(was.Lang)
+		st.Act.SetLang(was.Lang)
+	}
+	st.Act.Invalidate()
+}
+
+// settingsCard is one boxed group of settings, the title above its fields.
+func (st *State) settingsCard(c *myui.Context, title string, body func()) {
+	t := c.Theme()
+	myui.Column(c).FillWidth().Shrink(0).Gap(10).Padding(18).Radius(10).
+		Background(t.Surface).Border(1, t.Border).Children(func() {
+		if title != "" {
+			myui.Column(c).FillWidth().Gap(10).Shrink(0).Children(func() {
+				myui.Text(c, T(title)).FontSize(13).Bold()
+				myui.Spacer(c).FillWidth().Height(1).Background(t.Border)
+			})
+		}
+		body()
+	})
+}
+
+// settingsNote is the line under a card that says what it is for.
+func (st *State) settingsNote(c *myui.Context, text string) {
+	myui.Text(c, T(text)).FontSize(12).TextColor(c.Theme().TextMuted)
+}
+
+func (st *State) settingsGeneral(c *myui.Context) {
+	st.settingsCard(c, "Startup", func() {
+		myui.RadioGroup(c, func() {
+			myui.Radio(c, &st.Settings.Startup, store.StartupNone, T("No session"))
+			myui.Radio(c, &st.Settings.Startup, store.StartupLast, T("Last session"))
+			myui.Radio(c, &st.Settings.Startup, store.StartupShell, T("Default terminal"))
+		})
+		st.settingsNote(c, "What the window opens with: nothing, the tabs it had when it last closed, or a local shell.")
+	})
+	st.settingsCard(c, "Language", func() {
+		label := myui.Select(c, &st.LangLabel, []string{"English", "中文"})
+		if label.Changed() {
+			st.Act.Do(func() { st.Act.SetLang(st.LangOf(st.LangLabel)) })
+		}
+	})
+	st.settingsCard(c, "Reconnect", func() {
+		myui.Checkbox(c, &st.Reconnect, T("Reconnect automatically"))
+		st.settingsNote(c, "A session whose connection drops dials again, three times, before it stays dead.")
+	})
+}
+
+// settingsPanelSection is where the panel sits and what it lists.
+func (st *State) settingsPanelSection(c *myui.Context) {
+	labels := make([]string, len(panelDocks))
+	now := 0
+	for i, d := range panelDocks {
+		labels[i] = T(d.label)
+		if d.key == st.PanelDock || (d.key == "right" && st.PanelDock == "") {
+			now = i
+		}
+	}
+	st.settingsCard(c, "Place", func() {
+		pick := labels[now]
+		if myui.Select(c, &pick, labels).Changed() {
+			for i, l := range labels {
+				if l == pick {
+					st.PanelDock = panelDocks[i].key
+				}
+			}
+		}
+		st.settingsNote(c, "Which side the panel takes: the whole height of one, or half of one.")
+	})
+	st.settingsCard(c, "Views", func() {
+		st.settingsNote(c, "The panel keeps its place and the view it was left on; the tabs of every view are on the rail.")
+	})
+}
+
+// settingsSecurity is what protects the saved passwords.
+func (st *State) settingsSecurity(c *myui.Context) {
+	st.settingsCard(c, "Passwords", func() {
+		myui.Checkbox(c, &st.Settings.SavePasswords, T("Remember passwords"))
+		st.settingsNote(c, st.passwordNote())
+	})
+	st.settingsCard(c, "Master password", func() {
+		myui.Checkbox(c, &st.Vault, T("Protect passwords with a master password"))
+		st.settingsNote(c, "A password of its own seals the saved ones, so that another account cannot read them; it is asked for once a run, and never saved.")
+		myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
+			myui.TextInput(c.Key("settings-vault"), &st.VaultPassword).Password().
+				Placeholder(T("The master password")).Width(260)
+			if st.Act.VaultLocked() {
+				myui.Button(c, T("Unlock")).OnClick(func() {
+					st.Act.Do(func() { st.Act.UnlockVault(st.VaultPassword) })
+				})
+			}
+		})
+	})
+}
+
+func (st *State) settingsAbout(c *myui.Context) {
+	st.settingsCard(c, "", func() {
+		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+			myui.Icon(c, iconTerminal.svg).Size(28, 28).TextColor(c.Theme().Accent)
+			myui.Text(c, "sshterm").FontSize(18).Bold()
+		})
+		st.settingsNote(c, "A terminal and an SSH client, on mygo.")
+		myui.Text(c, "github.com/KiLiMe/sshterm").FontSize(12).TextColor(c.Theme().TextMuted)
+	})
 }
 
 // aboutDialog names the app, its version, and what it is built on.

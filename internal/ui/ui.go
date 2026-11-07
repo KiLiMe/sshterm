@@ -256,9 +256,13 @@ type State struct {
 	Ask      *Ask
 
 	// Settings is what the app remembers about itself: the language, and
-	// whether to keep passwords. SettingsOpen shows its dialog.
-	Settings     store.Settings
-	SettingsOpen bool
+	// whether to keep passwords. SettingsOpen shows its page, SettingsSection
+	// is the section of it in front, and SettingsBefore is the copy Cancel
+	// puts back — the page writes into Settings as it is used.
+	Settings        store.Settings
+	SettingsOpen    bool
+	SettingsSection int
+	SettingsBefore  store.Settings
 
 	// Dark is the window's theme, so terminals answer programs' color
 	// questions with the colors the window draws. LangLabel is the language

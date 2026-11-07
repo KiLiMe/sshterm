@@ -40,9 +40,6 @@ func (st *State) view(c *myui.Context) {
 	if st.Managing {
 		st.manageDialog(c)
 	}
-	if st.SettingsOpen {
-		st.settingsDialog(c)
-	}
 	if st.Ask != nil {
 		st.askDialog(c)
 	}
@@ -64,16 +61,27 @@ func (st *State) view(c *myui.Context) {
 // or in a corner of the window, as the dock says.
 func (st *State) body(c *myui.Context) {
 	dock := st.PanelDock
-	if !st.PanelOpen {
+	// The settings need the whole height of the window, and the panel keeps
+	// its own side while they are open.
+	if !st.PanelOpen || st.SettingsOpen {
 		dock = ""
 	}
 	left := strings.HasPrefix(dock, "left")
+	// The settings stand where the terminals stand, so that the panel and the
+	// rail still work while they are open.
+	middle := func() {
+		if st.SettingsOpen {
+			st.settingsPage(c)
+			return
+		}
+		st.panesView(c)
+	}
 	if strings.HasSuffix(dock, "top") || strings.HasSuffix(dock, "bottom") {
 		myui.Column(c).Fill().Children(func() {
 			if strings.HasSuffix(dock, "top") {
 				st.dockRow(c, left)
 			}
-			st.panesView(c)
+			middle()
 			if strings.HasSuffix(dock, "bottom") {
 				st.dockRow(c, left)
 			}
@@ -84,7 +92,7 @@ func (st *State) body(c *myui.Context) {
 		if left {
 			st.panel(c)
 		}
-		st.panesView(c)
+		middle()
 		if !left {
 			st.panel(c)
 		}

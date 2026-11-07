@@ -149,7 +149,20 @@ func (a *App) DeleteHost(i int) {
 // OpenSettings, OpenManage and OpenAbout raise their card. These three are
 // cards of the main window, unlike the connection dialog, which has a window
 // of its own: nothing here opens one.
-func (a *App) OpenSettings() { a.SettingsOpen = true }
+//
+// The settings are a page rather than a card: it takes the place of the
+// terminals until it is closed, and it writes into Settings as it is used, so
+// the copy is what Cancel needs.
+func (a *App) OpenSettings() {
+	a.SettingsOpen = true
+	a.SettingsBefore = a.Settings
+	// The setting is a pointer so that an unset one means yes; the checkbox
+	// works on the value.
+	// The field is reached through State: Reconnect is also the name of the
+	// method that answers whether a session dials again.
+	a.State.Reconnect = a.Settings.ReconnectOn()
+	a.Vault = a.Settings.Vault
+}
 
 func (a *App) OpenManage() { a.Managing = true }
 
