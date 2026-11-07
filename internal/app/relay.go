@@ -16,6 +16,16 @@ type relayConn struct {
 	s   *session.Session
 }
 
+// Read passes the server's output to the terminal and looks at it first,
+// since that is where a trigger's pattern is.
+func (c *relayConn) Read(p []byte) (int, error) {
+	n, err := c.ReadWriteCloser.Read(p)
+	if n > 0 {
+		c.a.feedTriggers(c.s, p[:n])
+	}
+	return n, err
+}
+
 // Write sends the bytes to the server this terminal is on, and copies them
 // to the other servers when the window broadcasts.
 func (c *relayConn) Write(p []byte) (int, error) {
@@ -52,7 +62,10 @@ func (a *App) relay(from *session.Session, b []byte) {
 			if s == from || s.IsLocal() || s.Conn == nil {
 				continue
 			}
-			if w, ok := a.raw[s]; ok {
+			a.rawMu.RLock()
+			w, ok := a.raw[s]
+			a.rawMu.RUnlock()
+			if ok && w != nil {
 				// A server that went away is the redial's business.
 				_, _ = w.Write(text)
 			}

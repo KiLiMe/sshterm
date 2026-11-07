@@ -206,10 +206,12 @@ func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 	// is kept apart, so a broadcast writes once and does not come back.
 	if opts.Conn != nil && s.Conn != nil {
 		if w, ok := s.Conn.(io.Writer); ok {
+			a.rawMu.Lock()
 			if a.raw == nil {
 				a.raw = make(map[*session.Session]io.Writer)
 			}
 			a.raw[s] = w
+			a.rawMu.Unlock()
 			opts.Conn = &relayConn{ReadWriteCloser: opts.Conn, raw: w, a: a, s: s}
 		}
 	}

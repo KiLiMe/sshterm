@@ -3,11 +3,13 @@ package app
 import (
 	"io"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 	myui "github.com/egoist/mygo/ui"
 
 	"sshterm/internal/session"
+	"sshterm/internal/store"
 	"sshterm/internal/ui"
 )
 
@@ -41,11 +43,25 @@ type App struct {
 
 	// raw is the connection under each terminal's, so that a broadcast
 	// writes once and does not loop back through the relay. UI thread only.
-	raw map[*session.Session]io.Writer
+	raw   map[*session.Session]io.Writer
+	rawMu sync.RWMutex
 
 	// forwards are the tunnels each session opened, closed with it. UI
 	// thread only.
 	forwards map[*session.Session][]*forwarder
+
+	// Triggers are what the output of a session is matched against, and
+	// lineBuf is what of that output has not made a line yet. Both are
+	// touched off the UI thread, hence lineMu for the buffers.
+	Triggers []store.Trigger
+	trigMu   sync.RWMutex
+	lineMu   sync.Mutex
+	lineBuf  map[string][]byte
+	// fired is the once-only triggers that ran in a session already, and
+	// lastFire when each pattern last fired, for the cool-down that keeps a
+	// command's echo and its output from firing twice.
+	fired    map[string]bool
+	lastFire map[string]time.Time
 }
 
 // Quit closes the window, which ends the program.

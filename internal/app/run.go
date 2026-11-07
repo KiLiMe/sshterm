@@ -53,6 +53,7 @@ func Run(o Options) {
 	}
 	a := &App{State: st, Insecure: o.Insecure}
 	a.loadSnippets()
+	a.loadTriggers()
 	st.Act = a
 	st.LangLabel = st.LabelOf(st.Settings.Lang)
 	st.LocalShell, _ = defaultShell()
