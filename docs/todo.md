@@ -70,7 +70,7 @@
 - `internal/app/api.go` 现在 1280 行、48 个工具挤在一个 `var tools []tool`：
   按域拆成 `api_hosts.go` / `api_files.go` / `api_layout.go` 很值得，
   但要在 `tool` 结构稳定之后。
-- `internal/ui/dialogs.go` 900+ 行，五个对话框一个文件；拆分标准同上。
+- `internal/ui/dialogs.go` 686 行，五个对话框一个文件；拆分标准同上。
 - **UI 布局没有单测**：只能 `-mcp` + `ui.capture` 截图核。每次改布局都要
   重跑一次截图，这是当前的验收手段，别偷懒。
 - `i18n` 是手工 map，漏一条不报警（规则：新增文案必须同时进 map）。

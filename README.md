@@ -1,8 +1,9 @@
 # sshterm
 
-An SSH client in a native window: Go + [mygo](https://github.com/egoist/mygo),
-with the terminal plugin's VT emulator (Ghostty's libghostty-vt). No webview,
-no cgo.
+A terminal client in a native window: Go + [mygo](https://github.com/egoist/mygo),
+with the terminal plugin's VT emulator (Ghostty's libghostty-vt). SSH,
+telnet, serial devices and plain TCP sockets, each in a tab, in panes up to
+four, with a file view over SFTP beside them. No webview, no cgo.
 
 ## Use
 
@@ -34,19 +35,25 @@ When the tabs outgrow the strip it scrolls sideways, with the wheel or a
 touchpad, and a tab opened in front scrolls into view.
 Right-clicking the panel's empty
 space offers `New session (N)` and `Import (I)`, the imports dimmed for now.
-The left rail switches the panel between hosts and
-open sessions, and splits the window; unsplitting keeps every tab, moving
-the ones of the pane that goes into the one that stays. The right rail acts
-on the terminal in front: reconnect, clear the screen, close the tab, and
-unsplit. Its buttons are drawn dim while there is no session to act on.
+The left rail picks what the panel shows — saved connections,
+open sessions, the files of the session in front, its snippets, its
+triggers, the lines typed into it — and splits the window, side by side or
+one above the other; unsplitting keeps every tab, moving the ones of the
+pane that goes into the one that stays. A window laid out over several
+panes comes back that way, with each tab in the pane it was in, and the
+dividers where they were left. The right rail acts on the terminal in
+front: reconnect, clear the screen, close the tab, and unsplit. Its buttons
+are drawn dim while there is no session to act on.
 
-`New session` is the frame the kinds of session will grow in: the tabs
-`Shell`, `SSH`, `Telnet`, `Tcp` and `Serial` along the top, the pages of the
-chosen one down the left — the session, the terminal, the window, SSH — and
-the page itself on the right. Only `SSH` is built, and of its pages only
-`Session`: name, host, port, label (a colour for the tab), group, terminal,
-system, charset, description, an SFTP toggle, user, key and password. The
-rest say `Not built yet.` The dialog opens in a window of its own, modal to
+`New session` asks which kind: the tabs `Shell`, `SSH`, `Telnet`,
+`Tcp` and `Serial` along the top, the pages of the chosen one down the left
+— the session, the terminal, the window, SSH — and the page itself on the
+right. `Shell` picks the program a local terminal runs; `SSH` takes name,
+host, port, label (a colour for the tab), group, terminal, system, charset,
+description, an SFTP toggle, the tunnels, user, key and password; `Telnet`
+and `Tcp` ask only for the address, and say what they do in the clear;
+`Serial` asks for the device (`COM3`) and the speed. The pages that are not
+built yet say `Not built yet.` The dialog opens in a window of its own, modal to
 the main one, so it can be moved anywhere, past the edge of the screen too,
 and it reopens where it was left; the page scrolls when the window is short.
 
@@ -112,7 +119,46 @@ When the server wants a password and the key does not satisfy it, the dialog
 asks for one; a rejected password comes back with the reason instead of
 retrying silently.
 
-## Files
+`Settings… → Vault` puts a master password over the saved ones: they are
+sealed with it instead (`scrypt`, then AES-GCM, so `hosts.json` says
+`vault1:…` where it said the account's blob), and the password is asked for
+when the window opens. It is kept in memory only: closing the window forgets
+it, and the next start asks again. Turning the vault off, or changing the
+password, re-seals every secret — to the account, or to the new password.
+
+## Kinds of session
+
+| kind | id | files | dials again | tunnels |
+| --- | --- | --- | --- | --- |
+| Shell | `local`, `shell:cmd` | the local disk | — | — |
+| SSH | `user@host:port` | over SFTP | yes, three times | yes |
+| Telnet | `user@host:port` | no | no | no |
+| TCP | `tcp:host:port` | no | no | no |
+| Serial | `serial:COM3` | no | no | no |
+
+Only SSH is dialed again after a drop: the others have no key to try twice,
+and a socket that was refused will be refused. Telnet answers every option
+with a refusal and doubles the `0xFF` that means itself, which is enough to
+talk to the servers and the appliances that still speak it. A serial port is
+8 data bits, no parity, one stop bit, at the speed the form says.
+
+## Files, local and remote
+
+The panel's file view lists the directory of the session in front: the local
+disk for a shell, the server's own directory over SFTP for an SSH session.
+The bar on top goes up a directory and refreshes, and on a server it also
+uploads into the directory it shows. Double-clicking a directory lists it;
+right-clicking a server's file offers `Download…`. Dropping files from
+explorer onto the view uploads them, each named as it was. A line under the
+bar says how far a copy has come — `name 42% 1.2 KB / 3.4 MB` — and turns
+red with the reason when it fails.
+
+The search box above the list filters what a directory walk finds under the
+one shown, four levels down and up to three hundred results: a home
+directory has too much in it to wait for, so the walk gives up on what is
+unreadable and stops when it is full.
+
+## The code
 
 | file | what |
 | --- | --- |
@@ -131,6 +177,15 @@ retrying silently.
 | `internal/ui/dialogs.go` | the modals: the new-session dialog, the host list, password/host-key question, settings, about |
 | `internal/app/actions.go` | what a click does: open/edit/delete a host, submit the form, keep a password |
 | `internal/app/conn.go` | sessions: dial, start, close, and `failConn` |
+| `internal/app/telnet.go` `serial.go` | the other two protocols: a socket that refuses options, a device at 8N1 |
+| `internal/app/redial.go` | the three dials after a drop, and when not to |
+| `internal/app/relay.go` | the connection wrapper every typed byte and every read line goes through: broadcast, triggers, history |
+| `internal/app/forward.go` | the tunnels of a session, and their listeners |
+| `internal/app/files.go` `transfer.go` | a directory listed, and a file copied either way |
+| `internal/app/triggers.go` `history.go` `snippets.go` | the three lists the panel shows |
+| `internal/app/vault.go` | the master password, and what it seals |
+| `internal/layout/` | the tree of panes: split, remove, normalize, and its JSON |
+| `internal/ui/files.go` `history.go` `triggers.go` `snippets.go` `transfer.go` | those views in the panel |
 | `internal/app/ssh.go` | `*ssh.Session` as the terminal's `Conn`, keys, `~/.ssh/config`, ProxyJump, known_hosts, TOFU |
 | `internal/app/store.go` | the names the app uses for the packages below |
 | `internal/store/` | what is remembered between runs: `Host` (with its `group`), `hosts.json`, `settings.json`, `Protect`/`Unprotect` (DPAPI) |
@@ -153,10 +208,46 @@ func (c *sshConn) Resize(cols, rows int) error { return c.sess.WindowChange(rows
 A failed connection is shown inside the terminal (`failConn`), so the message
 stays visible instead of a window that closes at once.
 
+Every byte typed and every line read passes through a wrapper the app puts
+in front of that `Conn` (`relay.go`), which is where the features that watch
+the traffic live: a line typed is copied to the other panes when broadcasting
+and kept in the history, a line read is matched against the triggers. Keeping
+that in one place is why a trigger sees what a server wrote even though the
+screen is the plugin's.
+
 The terminal answers a program's color questions (OSC 4, 10, 11, 12), so
 `start` hands it the theme up front — `terminal.LightTheme()` or
 `DarkTheme()`, following the window — instead of letting the first frame set
 it, which left early questions answered with the plugin's own defaults.
+
+## Tunnels
+
+A host's form keeps a list of them, `127.0.0.1:8080 → localhost:80` each:
+a port on this machine, and the address it reaches from the server's side.
+They open with the session and close with it, and they open again when the
+session dials again — a listener left behind a dead session would keep a
+port taken, and the port would then refuse the reconnect. `forwards.list`
+shows the running ones beside the saved ones.
+
+## Snippets, triggers, history
+
+Three things a terminal app keeps that the shell does not, all of them per
+window and in `%APPDATA%\sshterm\`:
+
+- a **snippet** is a line of text with a name, typed into the session in
+  front when it is double-clicked — `df -h | head -5` under `Disk usage`;
+- a **trigger** watches what a server writes, line by line, and types a line
+  back when a pattern shows: ``sudo`` twice at a password prompt is the
+  usual one. `Once` fires it once per session, and a match within 800 ms of
+  the last one is ignored, so that the line echoed by the shell does not fire
+  it a second time;
+- the **history** is what was typed into each session, newest first,
+  searchable, and double-clicking a line types it again.
+
+`Broadcast` on the left rail types what you type into the server of every
+pane at once, which is what a batch of hosts wants: the line goes to each
+pane's current tab only, never to the tabs behind them, and never to a local
+shell.
 
 ## Control interface
 
