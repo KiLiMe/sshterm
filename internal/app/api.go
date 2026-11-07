@@ -529,6 +529,18 @@ var tools = []tool{
 		},
 	},
 	{
+		name: "sessions.colour",
+		desc: "Paints the tab of a host with a colour of the palette, empty for the colour of the theme.",
+		schema: obj(map[string]any{
+			"id":    prop("string", "The host."),
+			"color": prop("string", "\"blue\", \"green\", \"orange\", \"red\", \"purple\", \"gray\" or empty."),
+		}, "id"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.TabColor(argStr(args, "id"), argStr(args, "color"))
+			return map[string]any{"id": argStr(args, "id"), "color": argStr(args, "color")}, nil
+		},
+	},
+	{
 		name:   "forwards.list",
 		desc:   "Answers the tunnels that run now, and the ones the hosts ask for.",
 		schema: obj(map[string]any{}),

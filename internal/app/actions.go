@@ -49,6 +49,23 @@ func (a *App) MoveHost(id, group string) bool {
 	return true
 }
 
+// TabColor paints the tab of a host, and remembers the colour with it: the
+// empty name takes the colour of the theme back.
+func (a *App) TabColor(id, color string) {
+	i := a.HostIndex(id)
+	if i < 0 {
+		return
+	}
+	if a.Hosts[i].Color == color {
+		return
+	}
+	a.Hosts[i].Color = color
+	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+		log.Printf("save hosts: %v", err)
+	}
+	a.Invalidate()
+}
+
 // Ungroup lifts the hosts of a group, and of everything below it, one level
 // up: "prod>web" and "prod>web>old" both become "prod".
 func (a *App) Ungroup(key string) {

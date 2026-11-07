@@ -105,6 +105,9 @@ type Actions interface {
 	SearchFiles(q string)
 	// DeleteTrigger forgets the trigger at i.
 	DeleteTrigger(i int)
+	// TabColor paints the tab of a host with a name of tabColors, empty for
+	// the colour of the theme.
+	TabColor(id, color string)
 	// RefreshHistory fills the history view for the session in front, with
 	// the query the panel is showing; SendHistory types a line into that
 	// session and ClearHistory forgets the lines it has.

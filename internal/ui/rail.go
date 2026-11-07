@@ -105,24 +105,6 @@ func (st *State) rail(c *myui.Context) {
 	})
 }
 
-// actions is the right side: what acts on the terminal in front.
-func (st *State) actions(c *myui.Context) {
-	t := c.Theme()
-	myui.Column(c).Key("actions").Width(46).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
-		Gap(4).AlignItems(myui.Center).Background(t.Background).
-		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
-		railButton(c, iconReconnect, T("Reconnect"), false, func() {
-			st.Act.Do(st.Act.Reconnect)
-		})
-		railButton(c, iconBolt, T("Clear screen"), false, func() {
-			st.Act.Do(st.Act.ClearScreen)
-		})
-		railButton(c, iconClose, T("Close tab"), false, func() {
-			st.Act.Do(st.Act.CloseCurrent)
-		})
-		myui.Spacer(c)
-		railButton(c, iconSplitSide, T("Unsplit"), len(st.Tabs.Panes) > 1, func() {
-			st.Act.Do(st.Act.Unsplit)
-		})
-	})
-}
+// The right rail is gone: reconnect, clear the screen, close, split and
+// unsplit are in the tab's own menu now, which knows the tab it was opened
+// on instead of taking the one in front.

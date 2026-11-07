@@ -31,7 +31,6 @@ func (st *State) view(c *myui.Context) {
 		myui.Row(c).Fill().Grow(1).AlignItems(myui.Stretch).Children(func() {
 			st.rail(c)
 			st.body(c)
-			st.actions(c)
 		})
 	})
 	if st.MenuOpen >= 0 {
@@ -299,11 +298,59 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 			st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
 		}
 	})
-	if tab.Clicked() {
-		st.Act.Do(func() {
-			st.Tabs.Focus = pi
-			st.PaneAt(pi).Current = ti
+	// The menu acts on this tab, not on the one in front: pick it first, so
+	// that the actions that only know a session know the right one.
+	focusTab := func() {
+		st.Tabs.Focus = pi
+		if p := st.PaneAt(pi); p != nil {
+			p.Current = ti
+		}
+	}
+	tab.Menu(func(m *myui.Menu) {
+		if m.Item(T("Reconnect")).Chosen() {
+			st.Act.Do(func() { focusTab(); st.Act.Reconnect() })
+		}
+		if m.Item(T("Clear screen")).Chosen() {
+			st.Act.Do(func() { focusTab(); st.Act.ClearScreen() })
+		}
+		if m.Item(T("Copy address")).Chosen() {
+			c.WriteClipboard(s.Addr())
+		}
+		m.Separator()
+		m.Submenu(T("Tab colour"), func(sm *myui.Menu) {
+			for _, name := range tabColors {
+				name := name
+				label := T("Theme colour")
+				if name != "" {
+					label = T(name)
+				}
+				if sm.Item(label).Radio(strings.EqualFold(s.Host.Color, name)).Chosen() {
+					st.Act.Do(func() { st.Act.TabColor(s.Host.ID(), name) })
+				}
+			}
 		})
+		m.Separator()
+		m.Submenu(T("Split"), func(sm *myui.Menu) {
+			if sm.Item(T("Side by side")).Chosen() {
+				st.Act.Do(func() { focusTab(); st.Act.Split(true) })
+			}
+			if sm.Item(T("One above the other")).Chosen() {
+				st.Act.Do(func() { focusTab(); st.Act.Split(false) })
+			}
+		})
+		if m.Item(T("Unsplit")).Disabled(len(st.Tabs.Panes) < 2).Chosen() {
+			st.Act.Do(st.Act.Unsplit)
+		}
+		m.Separator()
+		if m.Item(T("Close tab")).Chosen() {
+			st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
+		}
+		if m.Item(T("Close all tabs")).Chosen() {
+			st.Act.Do(st.Act.CloseAll)
+		}
+	})
+	if tab.Clicked() {
+		st.Act.Do(focusTab)
 	}
 	return tab
 }
