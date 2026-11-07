@@ -62,7 +62,7 @@ internal/store, internal/i18n -> 无内部依赖
 - 工具表：`internal/app/api.go:33` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:22）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
 - 其余经 `a.onUI`（api.go:541）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
-- 48 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear/broadcast` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort` `files.open/search/download/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` 可带 `tab`（`shell|ssh|telnet`）；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
+- 48 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear/broadcast` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort` `files.open/search/download/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` 可带 `tab`（`shell|ssh|telnet|serial`）；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
 - `ui.state` 顶层还有 `layout`、`files`、`transfer`、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
 - `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
@@ -104,6 +104,7 @@ internal/store, internal/i18n -> 无内部依赖
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 294 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet 分支 |
 | `internal/app/telnet.go` | 142 | 纯 telnet：`telnetConn` 拒绝选项、转义 0xFF、`connectTelnet` |
+| `internal/app/serial.go` | 40 | 串口：`dialSerial`（`go.bug.st/serial`，8N1）、`connectSerial` |
 | `internal/app/redial.go` | 110 | 断线重连：`redial`/`revive`/`dropped`，三次退避 2s/5s/10s |
 | `internal/app/relay.go` | 77 | 广播与触发器与历史的接缝：`relayConn` 的 `Read`/`Write`、`relay` |
 | `internal/app/triggers.go` | 210 | 输出模式 → 自动输入：切行、去色、800ms 冷却、`trigMu`/`lineMu` |
@@ -151,13 +152,24 @@ internal/store, internal/i18n -> 无内部依赖
 - 落盘：`%AppData%\sshterm\hosts.json`（config.go:110）、`settings.json`（settings.go:44）、`workspace.json`（workspace.go）、`snippets.json`、`triggers.json`、`history.json`；密码走 DPAPI（secret_windows.go），文件 0600。
 - **保管库**（`internal/app/vault.go` + `internal/store/vault.go`）：`settings.Vault` 开着时密码用 scrypt(1<<15,8,1) + AES-GCM 封装成 `vault1:<base64 salt|nonce|ct>`，主密码只在内存（`App.vault`，`vaultMu` 保护）且从不落盘；读密码一律走 `a.secretOf(h)`（锁定时返回空 → 连接会问密码），写密码走 `a.sealSecret`/`KeepPassword`。**换主密码必须先把所有密码用旧密码读进内存再换**（`SetVault` 里的 `plain []string`），否则新密码解不开旧封装、静默保留旧 seal。
 
+## 第三种协议：串口
+
+`Host.Protocol == "serial"` 的会话没有地址：`Host.Serial` 是设备（`COM3`、`/dev/ttyUSB0`），`Host.Baud` 是速率（缺省 115200，见 `store.Host.BaudRate()`），`Host.Host`/`Port`/`User` 都空。因此：
+
+- `store.Host.ID()` 对串口返回 `"serial:" + Serial`，`Label()` 返回 `Serial`；
+- **`session.Session.IsLocal()` 必须是 `Host.Host == "" && Host.Protocol != "serial"`** —— 否则串口 tab 的 key、标题、面板行都会退化成"本地终端"（踩过）；
+- `internal/ui/chrome.go` 的 `TitleText` 同样要看 `Protocol`；
+- 串口不重连（`redial.go` 的 `dropped`）、没有文件（`files.go` 的 `OpenPath` 报 "This session has no files."）、没有隧道（`startForwards` 断言 `*sshConn` 自然失败）；
+- 表单的 Serial 页在 `internal/ui/dialogs.go` 的 `serialPage`：名称/设备/速率（`myui.Select`，115200 起）/标签/分组/描述，`Form.Serial`/`Form.Baud` 是字符串，`Submit` 里 `strconv.Atoi`；`openForm` 默认 `Baud: "115200"`。
+- `internal/app/serial.go` 只有两件事：`dialSerial(device, baud)`（`go.bug.st/serial`，8N1）和 `connectSerial`（失败时 `errorConn(err)`，屏幕上就是 "Serial port not found"）。
+
 ## 已知问题 / TODO
 
 README 的 "Not done yet"：
 
 - passphrase 保护的密钥、ssh-agent（因此 `ProxyJump` 需要无口令密钥，或跳板机密码）
 - 保管库还差"启动即问主密码"的对话框：现在要用设置页的输入框解锁（或在控制接口里 `vault.unlock`）
-- 串口与原始 TCP：`TabTCP`/`TabSerial` 仍是空壳，串口要 `go.bug.st/serial`
+- 原始 TCP：`TabTCP` 仍是空壳（串口已做）
 - Zmodem；终端输出内的搜索（mygo 的 Terminal 没有搜索 API，只有 `Text()` 快照）
 - 命令补全：历史视图能搜到并重放，终端里没有内联补全
 - 记住窗口大小（split 比例已经随工作区保存）
