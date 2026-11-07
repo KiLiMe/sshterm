@@ -350,19 +350,48 @@ var tools = []tool{
 	},
 	{
 		name: "panel.show",
-		desc: "Shows the panel, on the hosts or on the sessions, or hides it.",
+		desc: "Shows the panel, on the hosts, the sessions or the files, or hides it.",
 		schema: obj(map[string]any{
-			"view": prop("string", "\"hosts\" (the default) or \"sessions\"."),
+			"view": prop("string", "\"hosts\" (the default), \"sessions\" or \"files\"."),
 			"open": prop("boolean", "Whether the panel shows; true when empty."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
-			a.PanelView = ui.ViewHosts
-			if argStr(args, "view") == "sessions" {
+			switch argStr(args, "view") {
+			case "sessions":
 				a.PanelView = ui.ViewSessions
+			case "files":
+				a.PanelView = ui.ViewFiles
+			default:
+				a.PanelView = ui.ViewHosts
 			}
 			a.PanelOpen = argBoolDefault(args, "open", true)
 			a.Invalidate()
 			return a.uiState()["panel"], nil
+		},
+	},
+	{
+		name: "files.open",
+		desc: "Lists a directory of the session in front in the panel's file view: local disk for a local shell, SFTP for an SSH session.",
+		// The listing comes off the window thread, so the answer comes here,
+		// not in the frame.
+		offThread: true,
+		schema: obj(map[string]any{
+			"path": prop("string", "The directory; empty lists the session's home."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			path := argStr(args, "path")
+			done := make(chan ui.Files, 1)
+			a.Do(func() {
+				a.PanelOpen, a.PanelView = true, ui.ViewFiles
+				a.filesChan = done
+				a.OpenPath(path)
+			})
+			select {
+			case f := <-done:
+				return filesState(f), nil
+			case <-time.After(10 * time.Second):
+				return nil, errors.New("files: no listing in ten seconds")
+			}
 		},
 	},
 	{
@@ -619,6 +648,19 @@ func (a *App) sessionByID(id string) (*session.Session, error) {
 	return nil, fmt.Errorf("sessions: no open session %q", id)
 }
 
+// filesState is a listing as the control interface reports it.
+func filesState(f ui.Files) map[string]any {
+	names := make([]string, 0, len(f.Entries))
+	for _, e := range f.Entries {
+		kind := "file:"
+		if e.Dir {
+			kind = "dir:"
+		}
+		names = append(names, kind+e.Name)
+	}
+	return map[string]any{"key": f.Key, "path": f.Path, "err": f.Err, "loading": f.Loading, "entries": names}
+}
+
 // uiState is what the window shows, for the tool that answers with it.
 func (a *App) uiState() map[string]any {
 	panes := make([]any, 0, len(a.Tabs.Panes))
@@ -635,15 +677,20 @@ func (a *App) uiState() map[string]any {
 		})
 	}
 	view := "hosts"
-	if a.PanelView == ui.ViewSessions {
+	switch a.PanelView {
+	case ui.ViewSessions:
 		view = "sessions"
+	case ui.ViewFiles:
+		view = "files"
 	}
+	files := filesState(a.Files)
 	return map[string]any{
 		"title":       a.TitleText(),
 		"panes":       panes,
 		"layout":      a.Tabs.Layout,
 		"split":       a.splitName(),
 		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected},
+		"files":       files,
 		"dialog":      a.DialogName(),
 		"dialog_tab":  a.NewTab,
 		"dialog_page": a.NewSection,

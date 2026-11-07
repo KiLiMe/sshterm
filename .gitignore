@@ -3,3 +3,6 @@
 build/
 *.exe~
 *.exe.old
+
+# Scratch runs: logs and screenshots of a manual test.
+tmp_*/

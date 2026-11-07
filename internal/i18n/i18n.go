@@ -77,6 +77,11 @@ var zh = map[string]string{
 
 	"Saved connections":                 "已保存的连接",
 	"Sessions":                          "会话",
+	"Files":                             "文件",
+	"Up":                                "上一级",
+	"Refresh":                           "刷新",
+	"Loading…":                          "正在读取…",
+	"This directory is empty.":          "这个目录是空的。",
 	"Filter…":                           "筛选…",
 	"Sort":                              "排序",
 	"By name":                           "按名称",

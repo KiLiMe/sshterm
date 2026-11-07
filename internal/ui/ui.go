@@ -59,6 +59,9 @@ type Actions interface {
 	SetLang(l string)
 	SaveSettings()
 	Show(id string) bool
+	// OpenPath lists a directory in the panel's file view: the session's
+	// own filesystem, or its SFTP server. An empty path asks for its home.
+	OpenPath(path string)
 	HostIndex(id string) int
 	Invalidate()
 	SyncTitle(s *session.Session)
@@ -145,6 +148,8 @@ type State struct {
 	Query     string
 	Collapsed map[string]bool
 	SortBy    string
+	// Files is what the panel's file view lists, of the session in front.
+	Files Files
 
 	// MenuOpen is the menu of the band that shows, -1 for none, and MenuHi
 	// the item of it the pointer or the keys highlighted. MenuButtons are

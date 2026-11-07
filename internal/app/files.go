@@ -1,0 +1,160 @@
+// files.go is the panel's file view: it lists the directory of the session
+// in front, from the local disk when the session is a local shell and over
+// SFTP when it is an SSH connection.
+package app
+
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/pkg/sftp"
+
+	"sshterm/internal/session"
+	"sshterm/internal/ui"
+)
+
+// OpenPath lists path in the panel's file view, of the session in front. An
+// empty path is the session's own directory: the home of a local shell, or
+// the login directory the SSH server starts in.
+func (a *App) OpenPath(path string) {
+	s := a.Tabs.Active()
+	if s == nil {
+		a.State.Files = ui.Files{}
+		return
+	}
+	key := s.Key()
+	f := &a.State.Files
+	// A listing belongs to one session: another session starts at home, not
+	// in the directory of the one before it.
+	if f.Key != key {
+		f.Err, f.Entries, f.Selected = "", nil, -1
+		f.Path = ""
+	}
+	f.Key = key
+	// An empty path is the session's own directory, which the listing
+	// answers with once it knows: until then the view says nothing.
+	f.Path = path
+	f.Loading = true
+	go a.loadDir(s, key, path)
+}
+
+// loadDir reads a directory off the window thread, since both a local disk
+// and an SFTP server can be slow, and fills the view when it has it.
+func (a *App) loadDir(s *session.Session, key, path string) {
+	entries, dir, err := listDir(s, path)
+	a.Do(func() {
+		f := &a.State.Files
+		if f.Key != key {
+			return
+		}
+		f.Loading = false
+		switch {
+		case err != nil:
+			f.Err = err.Error()
+		default:
+			f.Err = ""
+			f.Path = dir
+			f.Entries = entries
+			if f.Selected >= len(f.Entries) {
+				f.Selected = -1
+			}
+		}
+		// The control interface has no frame to wait for: hand it the
+		// listing it asked for, if it asked.
+		if a.filesChan != nil {
+			a.filesChan <- *f
+			a.filesChan = nil
+		}
+	})
+}
+
+// listDir is a directory of the session's filesystem: its home when path is
+// empty, directories first.
+func listDir(s *session.Session, path string) ([]ui.FileEntry, string, error) {
+	if c, ok := s.Conn.(*sshConn); ok && c != nil {
+		return remoteDir(c, path)
+	}
+	return localDir(path)
+}
+
+// remoteDir lists a directory over SFTP, at the login directory when path
+// is empty.
+func remoteDir(c *sshConn, path string) ([]ui.FileEntry, string, error) {
+	cl, err := c.sftpClient()
+	if err != nil {
+		return nil, path, err
+	}
+	if path == "" {
+		if path, err = cl.Getwd(); err != nil {
+			return nil, path, err
+		}
+	}
+	infos, err := cl.ReadDir(path)
+	if err != nil {
+		return nil, path, err
+	}
+	return entriesOf(infos), path, nil
+}
+
+// localDir lists a directory of this machine, the user's home when path is
+// empty.
+func localDir(path string) ([]ui.FileEntry, string, error) {
+	if path == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, path, err
+		}
+		path = home
+	}
+	path = filepath.Clean(path)
+	items, err := os.ReadDir(path)
+	if err != nil {
+		return nil, path, err
+	}
+	infos := make([]os.FileInfo, 0, len(items))
+	for _, it := range items {
+		if info, err := it.Info(); err == nil {
+			infos = append(infos, info)
+		}
+	}
+	return entriesOf(infos), path, nil
+}
+
+// entriesOf is file infos as the view lists them: directories first, then
+// by name, the way a file manager sorts.
+func entriesOf(infos []os.FileInfo) []ui.FileEntry {
+	entries := make([]ui.FileEntry, 0, len(infos))
+	for _, info := range infos {
+		entries = append(entries, ui.FileEntry{
+			Name: info.Name(),
+			Dir:  info.IsDir(),
+			Size: info.Size(),
+			When: info.ModTime().Format("2006-01-02 15:04"),
+		})
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		if entries[i].Dir != entries[j].Dir {
+			return entries[i].Dir
+		}
+		return strings.ToLower(entries[i].Name) < strings.ToLower(entries[j].Name)
+	})
+	return entries
+}
+
+// sftpClient is the session's SFTP client, made on first use and kept, so
+// that browsing a directory does not open a channel for every step.
+func (c *sshConn) sftpClient() (*sftp.Client, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sf != nil {
+		return c.sf, nil
+	}
+	cl, err := sftp.NewClient(c.client)
+	if err != nil {
+		return nil, err
+	}
+	c.sf = cl
+	return cl, nil
+}

@@ -32,6 +32,10 @@ func loadIcon(name string) *icon {
 var (
 	iconFolder    = loadIcon("folder-3-line")
 	iconFolderOn  = loadIcon("folder-3-fill")
+	iconFolderUp  = loadIcon("folder-open-line")
+	iconUp        = loadIcon("arrow-up-s-line")
+	iconRefresh   = loadIcon("refresh-line")
+	iconCopy      = loadIcon("file-copy-line")
 	iconHost      = loadIcon("server-line")
 	iconKey       = loadIcon("key-2-line")
 	iconGlobe     = loadIcon("global-line")

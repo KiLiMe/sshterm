@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/kevinburke/ssh_config"
+	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 )
@@ -38,6 +40,11 @@ type sshConn struct {
 	out    io.WriteCloser
 	client *ssh.Client
 	jump   *ssh.Client
+
+	// mu guards sf, the SFTP client the file view opens over client, made
+	// once and shared, since a session costs a channel.
+	mu sync.Mutex
+	sf *sftp.Client
 }
 
 func (c *sshConn) Read(p []byte) (int, error)  { return c.in.Read(p) }

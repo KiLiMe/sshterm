@@ -22,6 +22,10 @@ type App struct {
 	// even past the edge of the screen, as the dialogs of other terminal
 	// apps can.
 	dialog *mygo.Window
+
+	// filesChan is where the next listing goes, for the control interface,
+	// which has no frame to wait for. It is touched on the UI thread only.
+	filesChan chan ui.Files
 }
 
 // Quit closes the window, which ends the program.

@@ -30,6 +30,7 @@ func (st *State) rail(c *myui.Context) {
 	t := c.Theme()
 	hosts := st.PanelOpen && st.PanelView == ViewHosts
 	sessions := st.PanelOpen && st.PanelView == ViewSessions
+	files := st.PanelOpen && st.PanelView == ViewFiles
 	myui.Column(c).Key("rail").Width(46).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
 		Gap(4).AlignItems(myui.Center).Background(t.Background).
 		BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Children(func() {
@@ -49,6 +50,16 @@ func (st *State) rail(c *myui.Context) {
 					return
 				}
 				st.PanelOpen, st.PanelView = true, ViewSessions
+			})
+		})
+		railButton(c, iconCopy, T("Files"), files, func() {
+			st.Act.Do(func() {
+				if files {
+					st.PanelOpen = false
+					return
+				}
+				st.PanelOpen, st.PanelView = true, ViewFiles
+				st.Act.OpenPath(st.Files.Path)
 			})
 		})
 		railButton(c, iconAdd, T("New connection…"), false, func() {

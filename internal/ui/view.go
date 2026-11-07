@@ -18,6 +18,13 @@ func (st *State) view(c *myui.Context) {
 	st.WindowW, st.WindowH = c.Size()
 	st.HasTermFocus = false
 	st.Act.SyncTitle(st.Active())
+	// The file view follows the session in front, listing its home the
+	// first time the panel shows it.
+	if st.PanelOpen && st.PanelView == ViewFiles {
+		if s := st.Active(); s != nil && st.Files.Key != s.Key() {
+			st.Act.OpenPath("")
+		}
+	}
 	myui.Column(c).Fill().Children(func() {
 		st.titleBar(c)
 		myui.Row(c).Fill().Grow(1).AlignItems(myui.Stretch).Children(func() {

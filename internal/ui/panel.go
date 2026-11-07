@@ -14,6 +14,7 @@ import (
 const (
 	ViewHosts = iota
 	ViewSessions
+	ViewFiles
 )
 
 // panel is the saved connections or the sessions, and the field that
@@ -24,8 +25,11 @@ func (st *State) panel(c *myui.Context) {
 	}
 	t := c.Theme()
 	title, n := T("Saved connections"), len(st.Hosts)
-	if st.PanelView == ViewSessions {
+	switch st.PanelView {
+	case ViewSessions:
 		title, n = T("Sessions"), len(st.All())
+	case ViewFiles:
+		title, n = T("Files"), len(st.Files.Entries)
 	}
 	myui.Column(c).Key("panel").Width(272).FillHeight().Shrink(0).Background(t.Surface).
 		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
@@ -34,6 +38,10 @@ func (st *State) panel(c *myui.Context) {
 				Grow(1).SingleLine()
 			myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
 		})
+		if st.PanelView == ViewFiles {
+			st.filesView(c)
+			return
+		}
 		myui.Row(c).Padding(0, 10, 8, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {
 			myui.SearchField(c, &st.Query).Placeholder(T("Filter…")).Grow(1).MinWidth(0)
 			st.panelMenus(c)
