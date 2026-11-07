@@ -398,20 +398,83 @@ func hasTag(tags []string, q string) bool {
 	return false
 }
 
-// groups is the names of the groups these hosts are in, sorted.
-func groups(list []host) []string {
-	seen := map[string]bool{}
-	var names []string
-	for _, h := range list {
-		if h.Group != "" && !seen[h.Group] {
-			seen[h.Group] = true
-			names = append(names, h.Group)
+// GroupPath cuts a group name into its levels, so that "dev>web" is a
+// group "web" inside "dev". Spaces around a level are not part of it, and
+// empty levels are dropped: "dev>>web" is the same group.
+func GroupPath(g string) []string {
+	var out []string
+	for _, part := range strings.Split(g, ">") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
 		}
 	}
-	sort.Slice(names, func(i, j int) bool {
-		return strings.ToLower(names[i]) < strings.ToLower(names[j])
+	return out
+}
+
+// groupNode is one level of the session tree: the hosts saved in it and the
+// groups below it.
+type groupNode struct {
+	Key   string // "dev>web", the path it is found by
+	Label string // "web", what the row says
+	Hosts []host
+	Kids  []*groupNode
+}
+
+// Count is how many hosts the group holds, its own and its levels' below.
+func (n *groupNode) Count() int {
+	total := len(n.Hosts)
+	for _, k := range n.Kids {
+		total += k.Count()
+	}
+	return total
+}
+
+// groupTree arranges hosts into the tree their group names describe. The
+// hosts keep the order they came in, and every level is sorted by label.
+func groupTree(list []host) *groupNode {
+	root := &groupNode{}
+	for _, h := range list {
+		node := root
+		for _, level := range GroupPath(h.Group) {
+			key := level
+			if node.Key != "" {
+				key = node.Key + ">" + level
+			}
+			next := node.kid(key)
+			if next == nil {
+				next = &groupNode{Key: key, Label: level}
+				node.Kids = append(node.Kids, next)
+			}
+			node = next
+		}
+		if node == root {
+			root.Hosts = append(root.Hosts, h)
+		} else {
+			node.Hosts = append(node.Hosts, h)
+		}
+	}
+	root.sortKids()
+	return root
+}
+
+// kid is the child group with this key, or nil.
+func (n *groupNode) kid(key string) *groupNode {
+	for _, k := range n.Kids {
+		if k.Key == key {
+			return k
+		}
+	}
+	return nil
+}
+
+// sortKids sorts the levels below this one, by label, case aside.
+func (n *groupNode) sortKids() {
+	sort.SliceStable(n.Kids, func(i, j int) bool {
+		return strings.ToLower(n.Kids[i].Label) < strings.ToLower(n.Kids[j].Label)
 	})
-	return names
+	for _, k := range n.Kids {
+		k.sortKids()
+	}
 }
 
 // DialogName is the dialog the window shows, if any.

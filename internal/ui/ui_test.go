@@ -115,25 +115,68 @@ func TestHostsInSkipsNothing(t *testing.T) {
 	}
 }
 
-func TestGroups(t *testing.T) {
+func TestGroupPath(t *testing.T) {
+	cases := []struct {
+		group string
+		want  []string
+	}{
+		{"", nil},
+		{"dev", []string{"dev"}},
+		{"dev>web", []string{"dev", "web"}},
+		{" dev > web > prod ", []string{"dev", "web", "prod"}},
+		{"dev>>web", []string{"dev", "web"}},
+	}
+	for _, c := range cases {
+		got := GroupPath(c.group)
+		if !equal(got, c.want) {
+			t.Errorf("group %q became %v, want %v", c.group, got, c.want)
+		}
+	}
+}
+
+// "dev>web" is a level inside dev, not a group of its own, so the tree has
+// one top level and one below it.
+func TestGroupTree(t *testing.T) {
 	list := []host{
 		{Host: "a", Group: "test"},
 		{Host: "b", Group: "dev"},
 		{Host: "c"},
 		{Host: "d", Group: "test"},
+		{Host: "e", Group: "dev>web"},
+		{Host: "f", Group: "dev>web>inner"},
 	}
-	got := groups(list)
-	if len(got) != 2 || got[0] != "dev" || got[1] != "test" {
-		t.Fatalf("groups are %v, want dev then test", got)
+	root := groupTree(list)
+	if len(root.Kids) != 2 || root.Kids[0].Label != "dev" || root.Kids[1].Label != "test" {
+		t.Fatalf("top level is %v", root.Kids)
 	}
-	if got := groups(nil); len(got) != 0 {
-		t.Fatalf("no hosts gave %v", got)
+	if len(root.Hosts) != 1 || root.Hosts[0].Host != "c" {
+		t.Fatalf("the ungrouped hosts are %v", root.Hosts)
+	}
+	dev := root.Kids[0]
+	if dev.Key != "dev" || dev.Count() != 3 {
+		t.Fatalf("dev is %q with %d hosts", dev.Key, dev.Count())
+	}
+	if len(dev.Hosts) != 1 || dev.Hosts[0].Host != "b" {
+		t.Fatalf("dev holds %v", dev.Hosts)
+	}
+	web := dev.Kids[0]
+	if web.Key != "dev>web" || web.Label != "web" || web.Count() != 2 {
+		t.Fatalf("web is %+v", web)
+	}
+	if inner := web.Kids[0]; inner.Key != "dev>web>inner" || len(inner.Hosts) != 1 {
+		t.Fatalf("inner is %+v", inner)
+	}
+	if test := root.Kids[1]; test.Count() != 2 {
+		t.Fatalf("test holds %d hosts", test.Count())
 	}
 }
 
-func TestGroupsSkipEmpty(t *testing.T) {
-	got := groups([]host{{Host: "a"}, {Host: "b"}})
-	if len(got) != 0 {
-		t.Fatalf("ungrouped hosts gave %v", got)
+func TestGroupTreeSkipsEmpty(t *testing.T) {
+	root := groupTree([]host{{Host: "a"}, {Host: "b"}})
+	if len(root.Kids) != 0 || len(root.Hosts) != 2 {
+		t.Fatalf("ungrouped hosts gave %v", root.Kids)
+	}
+	if got := groupTree(nil); len(got.Kids) != 0 {
+		t.Fatalf("no hosts gave %v", got.Kids)
 	}
 }

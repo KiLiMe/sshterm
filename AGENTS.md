@@ -53,6 +53,7 @@ internal/store, internal/i18n -> 无内部依赖
 - **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。
 - 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23。
 - **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
+- **会话树是嵌套的**：`Host.Group` 用 `>` 分层（`prod>web`）。`ui.GroupPath` 切开、`ui.groupTree` 建树、`internal/ui/panel.go` 的 `groupRows` 递归画；组行的 key 是完整路径（`group:prod>web`），`State.Collapsed` 也按这个 key 记，组右侧的数字是子树里的 host 总数（`groupNode.Count`）。深度只影响缩进（组行 `PaddingStart(8+14*depth)`、host 行再 +4）。
 - 模态对话框是**独立窗口**（`internal/app/app.go:79-117`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 
 ## 控制接口（自检主力）
@@ -118,13 +119,13 @@ internal/store, internal/i18n -> 无内部依赖
 | `internal/app/startup.go` | 179 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 40 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 441 | State/Actions/Form/Ask 与面板的过滤排序（筛选也匹配 `Host.Tags`） |
+| `internal/ui/ui.go` | 504 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
 | `internal/ui/view.go` | 231 | 一帧的全部布局（`nodeView` 递归画折分树） |
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
 | `internal/ui/transfer.go` | 63 | 传输进度条 |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
 | `internal/ui/dialogs.go` | 795 | 连接/管理/设置/关于/密码/主机密钥对话框、五个协议页、标签 chips |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 419/128/271/52 | 右面板、左右轨、菜单栏、标题栏 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 422/128/271/52 | 右面板（`groupRows` 递归画会话树）、左右轨、菜单栏、标题栏 |
 | `internal/session/session.go` | 739 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
 | `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 219/98/71/66 | hosts.json（含 shell host 与 tags）、settings.json、workspace.json、DPAPI |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 65/72/62 | snippets.json、triggers.json、history.json |
@@ -133,13 +134,13 @@ internal/store, internal/i18n -> 无内部依赖
 
 ## 测试现状
 
-`go test ./...` 绿，65 个测试。五个测试文件：
+`go test ./...` 绿，67 个测试。五个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:169），测试替身回答它，不需要真文件。
 - `internal/session/session_test.go`（22 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
 - `internal/store/store_test.go`（16 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
-- `internal/ui/ui_test.go`（7 个）：面板的过滤/排序/分组（纯函数），含按标签筛选。
+- `internal/ui/ui_test.go`（9 个）：面板的过滤/排序/分组（纯函数），含按标签筛选、`GroupPath` 与嵌套的 `groupTree`。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍。
 

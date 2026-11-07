@@ -127,40 +127,40 @@ func (st *State) hostTree(c *myui.Context) {
 		st.panelNote(c, T("No hosts yet. Add one with +."))
 		return
 	}
-	names := groups(list)
-	for _, g := range names {
-		st.groupRow(c, g, g, len(hostsIn(list, g)))
-		if st.Collapsed[g] {
-			continue
-		}
-		for _, h := range hostsIn(list, g) {
-			st.hostRow(c, h, true)
-		}
-	}
-	loose := hostsIn(list, "")
+	tree := groupTree(list)
+	st.groupRows(c, tree, 0)
+	loose := tree.Hosts
 	if len(loose) == 0 {
 		return
 	}
-	if len(names) > 0 {
-		st.groupRow(c, "", T("Ungrouped"), len(loose))
+	if len(tree.Kids) > 0 {
+		st.groupRow(c, "", T("Ungrouped"), len(loose), 0)
 		if st.Collapsed[""] {
 			return
 		}
 	}
 	for _, h := range loose {
-		st.hostRow(c, h, len(names) > 0)
+		depth := 0
+		if len(tree.Kids) > 0 {
+			depth = 1
+		}
+		st.hostRow(c, h, depth)
 	}
 }
 
-// hostsIn is the hosts of this list in group g.
-func hostsIn(list []host, g string) []host {
-	var out []host
-	for _, h := range list {
-		if h.Group == g {
-			out = append(out, h)
+// groupRows draws a level of the session tree: the groups below it, each
+// folded away when it is collapsed, then the hosts saved in it.
+func (st *State) groupRows(c *myui.Context, n *groupNode, depth int) {
+	for _, k := range n.Kids {
+		st.groupRow(c, k.Key, k.Label, k.Count(), depth)
+		if st.Collapsed[k.Key] {
+			continue
 		}
+		st.groupRows(c, k, depth+1)
 	}
-	return out
+	for _, h := range n.Hosts {
+		st.hostRow(c, h, depth+1)
+	}
 }
 
 // shellsMatch is whether the filter lets the local shells through.
@@ -299,11 +299,14 @@ func (st *State) shellRow(c *myui.Context, shell string) {
 }
 
 // groupRow is a group's line, which folds its hosts.
-func (st *State) groupRow(c *myui.Context, key, label string, n int) {
+func (st *State) groupRow(c *myui.Context, key, label string, n, depth int) {
 	t := c.Theme()
 	open := !st.Collapsed[key]
 	row := myui.Row(c).Key("group:"+key).Height(28).Shrink(0).Padding(0, 8).Gap(6).
 		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
+	if depth > 0 {
+		row.PaddingStart(float32(8 + 14*depth))
+	}
 	if row.Hovered() {
 		row.Background(t.SurfaceHover)
 	}
@@ -320,13 +323,13 @@ func (st *State) groupRow(c *myui.Context, key, label string, n int) {
 
 // hostRow is one saved host: a click chooses it, a double click opens
 // another login, the right button edits it.
-func (st *State) hostRow(c *myui.Context, h host, indent bool) {
+func (st *State) hostRow(c *myui.Context, h host, depth int) {
 	t := c.Theme()
 	n := st.Count(h.ID())
 	row := myui.Row(c).Key("host:"+h.ID()).Height(28).Shrink(0).Padding(0, 8).Gap(6).
 		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(h.ID())
-	if indent {
-		row.PaddingStart(26)
+	if depth > 0 {
+		row.PaddingStart(float32(8 + 14*depth + 4))
 	}
 	st.clearSelected(h.ID(), row)
 	switch {
