@@ -52,8 +52,22 @@ func parent(path string) string {
 }
 
 // filesView is the file view of the panel: where it is, then what is there,
-// directories first.
+// directories first. Files dragged onto it go to the server the listing is
+// of, since that is the only way they could travel.
 func (st *State) filesView(c *myui.Context) {
+	box := myui.Column(c).Key("files").Grow(1).Children(func() {
+		st.filesBody(c)
+	})
+	if st.Files.Remote {
+		if paths := box.DroppedFiles(); len(paths) > 0 {
+			st.Act.Do(func() { st.Act.UploadFiles(paths) })
+		}
+	}
+}
+
+// filesBody is what filesView shows: the same rows, which the drop needs a
+// box of its own around.
+func (st *State) filesBody(c *myui.Context) {
 	t := c.Theme()
 	f := &st.Files
 	myui.Row(c).Padding(0, 10, 6, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {

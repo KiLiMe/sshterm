@@ -66,6 +66,9 @@ type Actions interface {
 	// where; Upload sends the files it asks for to the directory it lists.
 	Download(path string)
 	Upload()
+	// UploadFiles sends the files a drag dropped on the panel to the
+	// directory it lists, without asking.
+	UploadFiles(paths []string)
 	HostIndex(id string) int
 	Invalidate()
 	SyncTitle(s *session.Session)

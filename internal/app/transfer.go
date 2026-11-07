@@ -62,6 +62,21 @@ func (a *App) Upload() {
 	}()
 }
 
+// UploadFiles sends the files a drag dropped on the panel to the directory it
+// lists, with no dialog: the pointer said where they go.
+func (a *App) UploadFiles(local []string) {
+	s := a.Tabs.Active()
+	if s == nil || len(local) == 0 {
+		return
+	}
+	dir := a.Files.Path
+	go func() {
+		for _, from := range local {
+			a.copyFile(s, from, path.Join(dir, filepath.Base(from)), false)
+		}
+	}()
+}
+
 // copyFile copies one file either way: down to this machine, or up to the
 // server. It reports the copy in the panel and answers with why it failed.
 func (a *App) copyFile(s *session.Session, remote, local string, toLocal bool) error {
