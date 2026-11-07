@@ -41,6 +41,9 @@ type Actions interface {
 	OpenNew(id string)
 	// OpenShell opens a local shell by name: "cmd" or "powershell".
 	OpenShell(shell string, admin bool)
+	// PickPath asks for a file ("command") or a directory ("dir") and puts
+	// it in that field of the form, since only the app can open a dialog.
+	PickPath(field string)
 	Connect(h store.Host, password string)
 	// ConnectNew dials h in another tab, even when one is open.
 	ConnectNew(h store.Host, password string)
@@ -121,6 +124,12 @@ type Form struct {
 	Serial, Baud string
 	// Forwards are the tunnels the host opens while it is connected.
 	Forwards []store.Forward
+	// Command, Args and Dir are what a local shell session runs and where
+	// it starts; Tags are the words the filter matches besides the name,
+	// and TagDraft is the one being typed.
+	Command, Args, Dir string
+	Tags               []string
+	TagDraft           string
 }
 
 // tabColors is the palette a tab's colour comes from, in the order the
@@ -358,7 +367,8 @@ func (st *State) HostsIn() []host {
 	for _, h := range st.Hosts {
 		if q == "" || strings.Contains(strings.ToLower(h.Label()), q) ||
 			strings.Contains(strings.ToLower(h.ID()), q) ||
-			strings.Contains(strings.ToLower(h.Group), q) {
+			strings.Contains(strings.ToLower(h.Group), q) ||
+			hasTag(h.Tags, q) {
 			out = append(out, h)
 		}
 	}
@@ -375,6 +385,17 @@ func (st *State) HostsIn() []host {
 		return out[i].DialPort() < out[j].DialPort()
 	})
 	return out
+}
+
+// hasTag is whether one of the host's tags holds q, which is already
+// lower case.
+func hasTag(tags []string, q string) bool {
+	for _, tag := range tags {
+		if strings.Contains(strings.ToLower(tag), q) {
+			return true
+		}
+	}
+	return false
 }
 
 // groups is the names of the groups these hosts are in, sorted.

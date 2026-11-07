@@ -57,8 +57,9 @@ type Session struct {
 // host: it is started again as one, not dialed.
 func (s *Session) IsLocal() bool {
 	// A serial device has no address either, but it is not a shell on
-	// this machine: the device is what names it.
-	return s.Host.Host == "" && s.Host.Protocol != "serial"
+	// this machine: the device is what names it. A saved shell host has
+	// no address either, and its program is what names it.
+	return s.Host.Host == "" && s.Host.Protocol != "serial" && s.Host.Protocol != "shell"
 }
 
 // ID is the panel entry that opens this session: the local shell, or the
@@ -100,6 +101,17 @@ func (s *Session) Addr() string {
 			return shellName(s.Host)
 		}
 		return i18n.T("Local shell")
+	}
+	if s.Host.Protocol == "shell" {
+		// A shell has no address; the directory it runs in says more than
+		// the id the tab is keyed by.
+		if s.Host.Dir != "" {
+			return s.Host.Dir
+		}
+		if s.Host.Command != "" {
+			return s.Host.Command
+		}
+		return s.Host.Label()
 	}
 	return s.Host.ID()
 }

@@ -60,11 +60,15 @@ func (a *App) Reconnect() {
 	}
 	if s.Host.Host == "" {
 		// A local shell is started again as one: dialing its host would
-		// ask SSH for an address that does not exist.
+		// ask SSH for an address that does not exist. A saved shell host
+		// is dialed again like the host it is, program and all.
 		a.CloseCurrent()
-		if s.ID() == store.LocalID {
+		switch {
+		case s.Host.Protocol == "shell":
+			a.ConnectNew(s.Host, "")
+		case s.ID() == store.LocalID:
 			a.OpenLocalNew()
-		} else {
+		default:
 			a.OpenShellNew(s.Host.Shell)
 		}
 		return

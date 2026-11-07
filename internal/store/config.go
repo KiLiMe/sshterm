@@ -33,6 +33,18 @@ type Host struct {
 	Shell string `json:"shell,omitempty"`
 	// Admin asks for the shell to run elevated. Nothing runs it yet.
 	Admin bool `json:"admin,omitempty"`
+	// Command is the program a local shell runs, as typed: a name on the
+	// path, or a full one. Shell names one of the usual three when this is
+	// empty, and the user's own shell when neither is.
+	Command string `json:"command,omitempty"`
+	// Args is what the program is started with, as one line, split where
+	// the quotes allow.
+	Args string `json:"args,omitempty"`
+	// Dir is the directory a local shell starts in, empty for the home one.
+	Dir string `json:"dir,omitempty"`
+	// Tags are words the panel's filter matches besides the name: the ones
+	// a host is hard to find by otherwise, such as "prod" or "db".
+	Tags []string `json:"tags,omitempty"`
 	// Color is the colour of the tab, as the palette names it, empty
 	// for the theme's own.
 	Color string `json:"color,omitempty"`
@@ -119,6 +131,10 @@ func (h Host) ID() string {
 		// A plain socket is its address, which is not SSH's address
 		// even at port 22.
 		return "tcp:" + h.Host + ":" + strconv.Itoa(h.DialPort())
+	case "shell":
+		// A shell has no address to be told apart by, so its name is what
+		// it is: the same name is the same tab, as a host is.
+		return "shell:" + h.Label()
 	}
 	if h.User == "" {
 		return h.Host + ":" + strconv.Itoa(h.DialPort())
@@ -133,6 +149,16 @@ func (h Host) Label() string {
 	}
 	if h.Protocol == "serial" {
 		return h.Serial
+	}
+	if h.Protocol == "shell" {
+		// The program's own name, since a shell host rarely has a name.
+		if h.Command != "" {
+			return filepath.Base(h.Command)
+		}
+		if h.Shell != "" {
+			return h.Shell
+		}
+		return "shell"
 	}
 	if h.User != "" {
 		return h.User + "@" + h.Host

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	myui "github.com/egoist/mygo/ui"
 
@@ -265,8 +266,17 @@ func (st *State) dialogTree(c *myui.Context) {
 		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
 		myui.Scroll(c).Grow(1).Children(func() {
 			myui.Column(c).Padding(8, 10).Gap(1).Children(func() {
+				// The SSH pages are no part of a shell on this machine, a
+				// device or a plain socket: they are left out.
+				inSSH := false
 				for _, p := range pages {
 					p := p
+					if p.key == "ssh" {
+						inSSH = true
+					}
+					if inSSH && st.NewTab != TabSSH {
+						continue
+					}
 					row := myui.Row(c).Key("page:"+p.key).Height(26).Shrink(0).Gap(6).Radius(5).
 						Padding(0, 8).AlignItems(myui.Center)
 					if p.depth > 0 {
@@ -306,6 +316,14 @@ func (st *State) dialogTree(c *myui.Context) {
 // dialogPage is the right side: the page the tree picked, or what the
 // session still has not got.
 func (st *State) dialogPage(c *myui.Context) {
+	if st.NewTab == TabShell {
+		if st.NewSection != "" && st.NewSection != "session" {
+			st.pageNote(c, pageLabel(st.NewSection), T("Not built yet."))
+			return
+		}
+		st.shellPage(c)
+		return
+	}
 	if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial &&
 		st.NewTab != TabTCP {
 		st.pageNote(c, tabLabel(st.NewTab), T("Not built yet."))
@@ -341,7 +359,7 @@ func (st *State) dialogPage(c *myui.Context) {
 			}
 			myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder(port).Width(90)
 		}).Error(st.fieldErr("port"))
-		myui.Field(c, T("Label"), func() {
+		myui.Field(c, T("Tab colour"), func() {
 			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
 				st.colorSwatch(c)
 				myui.Select(c, &st.Form.Color, tabColors).Width(150)
@@ -351,6 +369,7 @@ func (st *State) dialogPage(c *myui.Context) {
 			myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
 		})
 		if st.NewTab == TabTelnet {
+			st.tagsField(c)
 			myui.Field(c, T("Description"), func() {
 				myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
 			})
@@ -367,6 +386,7 @@ func (st *State) dialogPage(c *myui.Context) {
 		myui.Field(c, T("Charset"), func() {
 			myui.TextInput(c.Key("form-charset"), &st.Form.Charset).Placeholder("UTF-8")
 		})
+		st.tagsField(c)
 		myui.Field(c, T("Description"), func() {
 			myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
 		})
@@ -405,6 +425,93 @@ func (st *State) dialogPage(c *myui.Context) {
 	})
 }
 
+// shellPage is the form of a shell on this machine: the program, what it
+// is started with and where, and nothing of a host reached over a network.
+func (st *State) shellPage(c *myui.Context) {
+	myui.Form(c, func() {
+		myui.Field(c, T("Name"), func() {
+			myui.TextInput(c.Key("form-name"), &st.Form.Name).Placeholder(T("Optional"))
+		})
+		myui.Field(c, T("Program"), func() {
+			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
+				myui.TextInput(c.Key("form-command"), &st.Form.Command).
+					Placeholder(T("The usual shell when empty"))
+				myui.Button(c, T("Browse…")).OnClick(func() {
+					st.Act.Do(func() { st.Act.PickPath("command") })
+				})
+			})
+		}).Description(T("A name on the path, or a full one; it is what the tab runs."))
+		myui.Field(c, T("Arguments"), func() {
+			myui.TextInput(c.Key("form-args"), &st.Form.Args).Placeholder("-NoLogo")
+		})
+		myui.Field(c, T("Directory"), func() {
+			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
+				myui.TextInput(c.Key("form-dir"), &st.Form.Dir).Placeholder(T("Home"))
+				myui.Button(c, T("Browse…")).OnClick(func() {
+					st.Act.Do(func() { st.Act.PickPath("dir") })
+				})
+			})
+		})
+		myui.Field(c, T("Tab colour"), func() {
+			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
+				st.colorSwatch(c)
+				myui.Select(c, &st.Form.Color, tabColors).Width(150)
+			})
+		})
+		myui.Field(c, T("Group"), func() {
+			myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
+		})
+		st.tagsField(c)
+		myui.Field(c, T("Description"), func() {
+			myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
+		})
+	})
+}
+
+// tagsField is the row of words the panel's filter matches besides the
+// name, with the box that adds one.
+func (st *State) tagsField(c *myui.Context) {
+	t := c.Theme()
+	myui.Field(c, T("Tags"), func() {
+		myui.Column(c).Gap(6).Children(func() {
+			if len(st.Form.Tags) > 0 {
+				myui.Row(c).Gap(6).Children(func() {
+					for i := range st.Form.Tags {
+						i := i
+						chip := myui.Row(c).Key(fmt.Sprintf("form-tag-%d", i)).Gap(4).
+							Padding(2, 7).Radius(10).Background(t.SurfaceHover).
+							AlignItems(myui.Center).Cursor(myui.CursorPointer)
+						chip.Children(func() {
+							myui.Text(c, st.Form.Tags[i]).FontSize(11).TextColor(t.Text)
+							myui.Text(c, "×").FontSize(11).TextColor(t.TextMuted)
+						})
+						if chip.Clicked() {
+							st.Form.Tags = append(st.Form.Tags[:i:i], st.Form.Tags[i+1:]...)
+						}
+					}
+				})
+			}
+			myui.TextInput(c.Key("form-tag"), &st.Form.TagDraft).
+				Placeholder(T("Type a tag and press Enter")).OnSubmit(st.addTag)
+		})
+	}).Description(T("The filter above the hosts matches them too."))
+}
+
+// addTag keeps the tag being typed, unless it is empty or already there.
+func (st *State) addTag() {
+	tag := strings.TrimSpace(st.Form.TagDraft)
+	st.Form.TagDraft = ""
+	if tag == "" {
+		return
+	}
+	for _, have := range st.Form.Tags {
+		if strings.EqualFold(have, tag) {
+			return
+		}
+	}
+	st.Form.Tags = append(st.Form.Tags, tag)
+}
+
 // serialPage is the form of a device on this machine: a name, the device
 // and its speed, and nothing of a host that has an account.
 func (st *State) serialPage(c *myui.Context) {
@@ -423,7 +530,7 @@ func (st *State) serialPage(c *myui.Context) {
 		myui.Field(c, T("Speed"), func() {
 			myui.Select(c, &st.Form.Baud, []string{"115200", "57600", "38400", "19200", "9600"}).Width(150)
 		})
-		myui.Field(c, T("Label"), func() {
+		myui.Field(c, T("Tab colour"), func() {
 			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
 				st.colorSwatch(c)
 				myui.Select(c, &st.Form.Color, tabColors).Width(150)
@@ -432,6 +539,7 @@ func (st *State) serialPage(c *myui.Context) {
 		myui.Field(c, T("Group"), func() {
 			myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
 		})
+		st.tagsField(c)
 		myui.Field(c, T("Description"), func() {
 			myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
 		})
@@ -451,7 +559,7 @@ func (st *State) tcpPage(c *myui.Context) {
 		myui.Field(c, T("Port"), func() {
 			myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder("4444").Width(90)
 		}).Error(st.fieldErr("port"))
-		myui.Field(c, T("Label"), func() {
+		myui.Field(c, T("Tab colour"), func() {
 			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
 				st.colorSwatch(c)
 				myui.Select(c, &st.Form.Color, tabColors).Width(150)
@@ -460,6 +568,7 @@ func (st *State) tcpPage(c *myui.Context) {
 		myui.Field(c, T("Group"), func() {
 			myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
 		})
+		st.tagsField(c)
 		myui.Field(c, T("Description"), func() {
 			myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
 		})
@@ -488,7 +597,7 @@ func (st *State) dialogFooter(c *myui.Context) {
 		myui.Button(c, T("Cancel")).OnClick(func() { st.Act.Do(st.Act.CloseForm) })
 		save := myui.PrimaryButton(c, T("Save"))
 		if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial &&
-			st.NewTab != TabTCP {
+			st.NewTab != TabTCP && st.NewTab != TabShell {
 			save.Disabled(true)
 		}
 		save.OnClick(func() { st.Act.Do(st.Act.Submit) })

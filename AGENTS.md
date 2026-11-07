@@ -98,11 +98,11 @@ internal/store, internal/i18n -> 无内部依赖
 | `cmd/sshterm/main.go` | 25 | flag 解析，调 `app.Run` |
 | `internal/app/run.go` | 97 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 172 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
-| `internal/app/actions.go` | 227 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
-| `internal/app/api.go` | 1225 | 44 个控制工具的 schema 与实现 |
+| `internal/app/actions.go` | 350 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…） |
+| `internal/app/api.go` | 1318 | 48 个控制工具的 schema 与实现 |
 | `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
-| `internal/app/conn.go` | 294 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet 分支 |
+| `internal/app/conn.go` | 364 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
 | `internal/app/telnet.go` | 142 | 纯 telnet：`telnetConn` 拒绝选项、转义 0xFF、`connectTelnet` |
 | `internal/app/serial.go` | 40 | 串口：`dialSerial`（`go.bug.st/serial`，8N1）、`connectSerial` |
 | `internal/app/redial.go` | 110 | 断线重连：`redial`/`revive`/`dropped`，三次退避 2s/5s/10s |
@@ -114,32 +114,32 @@ internal/store, internal/i18n -> 无内部依赖
 | `internal/app/forward.go` | 103 | 端口转发：`forwarder` 的 listener、`serve`、`pruneForwards` |
 | `internal/app/files.go` | 322 | 文件视图的数据：列目录、SFTP 客户端缓存、目录内搜索 |
 | `internal/app/transfer.go` | 195 | 上传下载：原生对话框、`copyFile`、`progress`、`UploadFiles` |
-| `internal/app/panes.go` | 135 | 本地 shell / 面板数据的桥 |
-| `internal/app/startup.go` | 170 | 启动方式、上次的 tab、工作区的存与恢复 |
+| `internal/app/panes.go` | 139 | 本地 shell / 面板数据的桥 |
+| `internal/app/startup.go` | 179 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 40 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 390 | State/Actions/Form/Ask 与面板的过滤排序 |
+| `internal/ui/ui.go` | 441 | State/Actions/Form/Ask 与面板的过滤排序（筛选也匹配 `Host.Tags`） |
 | `internal/ui/view.go` | 231 | 一帧的全部布局（`nodeView` 递归画折分树） |
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
 | `internal/ui/transfer.go` | 63 | 传输进度条 |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
-| `internal/ui/dialogs.go` | 551 | 连接/管理/设置/关于/密码/主机密钥对话框 |
+| `internal/ui/dialogs.go` | 795 | 连接/管理/设置/关于/密码/主机密钥对话框、五个协议页、标签 chips |
 | `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 419/128/271/52 | 右面板、左右轨、菜单栏、标题栏 |
-| `internal/session/session.go` | 725 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
-| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 169/95/71/66 | hosts.json、settings.json、workspace.json、DPAPI |
+| `internal/session/session.go` | 739 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
+| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 219/98/71/66 | hosts.json（含 shell host 与 tags）、settings.json、workspace.json、DPAPI |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 65/72/62 | snippets.json、triggers.json、history.json |
 | `internal/store/vault.go` | 88 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |
 | `internal/i18n/i18n.go` + `lang_*.go` | 189/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
-`go test ./...` 绿，62 个测试。五个测试文件：
+`go test ./...` 绿，65 个测试。五个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:169），测试替身回答它，不需要真文件。
-- `internal/session/session_test.go`（21 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复。
-- `internal/store/store_test.go`（15 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
+- `internal/session/session_test.go`（22 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
+- `internal/store/store_test.go`（16 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
-- `internal/ui/ui_test.go`（6 个）：面板的过滤/排序/分组（纯函数）。
+- `internal/ui/ui_test.go`（7 个）：面板的过滤/排序/分组（纯函数），含按标签筛选。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍。
 
@@ -162,19 +162,29 @@ internal/store, internal/i18n -> 无内部依赖
 `Host.Protocol == "serial"` 的会话没有地址：`Host.Serial` 是设备（`COM3`、`/dev/ttyUSB0`），`Host.Baud` 是速率（缺省 115200，见 `store.Host.BaudRate()`），`Host.Host`/`Port`/`User` 都空。因此：
 
 - `store.Host.ID()` 对串口返回 `"serial:" + Serial`，`Label()` 返回 `Serial`；
-- **`session.Session.IsLocal()` 必须是 `Host.Host == "" && Host.Protocol != "serial"`** —— 否则串口 tab 的 key、标题、面板行都会退化成"本地终端"（踩过）；
+- **`session.Session.IsLocal()` 必须是 `Host.Host == "" && Host.Protocol != "serial" && Host.Protocol != "shell"`** —— 否则串口/shell tab 的 key、标题、面板行都会退化成"本地终端"（两个都踩过）；
 - `internal/ui/chrome.go` 的 `TitleText` 同样要看 `Protocol`；
 - 串口不重连（`redial.go` 的 `dropped`）、没有文件（`files.go` 的 `OpenPath` 报 "This session has no files."）、没有隧道（`startForwards` 断言 `*sshConn` 自然失败）；
 - 表单的 Serial 页在 `internal/ui/dialogs.go` 的 `serialPage`：名称/设备/速率（`myui.Select`，115200 起）/标签/分组/描述，`Form.Serial`/`Form.Baud` 是字符串，`Submit` 里 `strconv.Atoi`；`openForm` 默认 `Baud: "115200"`。
 - `internal/app/serial.go` 只有两件事：`dialSerial(device, baud)`（`go.bug.st/serial`，8N1）和 `connectSerial`（失败时 `errorConn(err)`，屏幕上就是 "Serial port not found"）。
 
+## 本地终端也是一种 host
+
+`Host.Protocol == "shell"` 的会话是可保存的本地终端，和"临时开一个 shell"（`internal/app/panes.go` 的 `OpenShell*`，host 只有 `Shell` 字段、不落盘）是两件事：
+
+- 字段：`Command`（程序，空则用 `Host.Shell` 或 `defaultShell()`）、`Args`（参数字符串，`splitArgs` 认单/双引号与反斜杠转义）、`Dir`（工作目录，交给 `terminal.Options.Dir`）、`Tags`（`[]string`，全部协议都可用，面板筛选也匹配它）；
+- `ID()` 是 `"shell:" + Name`，**和临时 shell 的 `"shell:" + 程序名` 撞前缀**，所以 `startup.go` 的三处 `Open`/`OpenNew`/`openInto` 都必须先试 `a.HostIndex(id) >= 0`、再试 shell 前缀（顺序反了会把保存的 host 当成临时 shell 开出来）；
+- `session.Addr()` 对 shell 返回 `Dir` → `Command` → `Label()`（窗口标题的第二段，否则会显示 `shell:名字`）；
+- 表单：`internal/ui/dialogs.go` 的 `shellPage` 与 `tagsField`（chips + `Form.TagDraft` + `addTag`，回车才加，`EqualFold` 去重）；浏览按钮走 `ui.Actions.PickPath(field)`，实现在 `internal/app/actions.go`，弹的是 mygo 原生对话框（`Directory: true` 选目录）。`Field` 的标签从 "Label" 改名为 "Tab colour"，别再撞上 tags 的"标签"。
+
 ## 已知问题 / TODO
 
-README 的 "Not done yet"：
+README 的 "Not done yet"（都是真的没做）：
 
 - passphrase 保护的密钥、ssh-agent（因此 `ProxyJump` 需要无口令密钥，或跳板机密码）
-- 保管库还差"启动即问主密码"的对话框：现在要用设置页的输入框解锁（或在控制接口里 `vault.unlock`）
-- 原始 TCP：`TabTCP` 仍是空壳（串口已做）
 - Zmodem；终端输出内的搜索（mygo 的 Terminal 没有搜索 API，只有 `Text()` 快照）
-- 命令补全：历史视图能搜到并重放，终端里没有内联补全
-- 记住窗口大小（split 比例已经随工作区保存）
+- 命令补全：历史视图能搜到并重放，终端里没有内联补全（`docs/todo.md` 第一节有那次排查的事实：`sessions.input` 到不了 `relayConn.Write`，键盘走 `terminal.Options.OnKey`）
+- 端口转发只有本地 `-L`：没有 `-R`/`-D`、没有跳板机上的转发
+- 标签（`Host.Tags`）只参与筛选：没有按标签分组、没有标签栏、没有自动补全
+- 记住窗口大小、字体与主题（split 比例已经随工作区保存）
+- 本地 shell 的临时入口（左轨 `</>` 与面板的 cmd/powershell）仍然是硬编码三条，不落盘

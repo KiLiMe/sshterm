@@ -67,6 +67,66 @@ func (a *App) startShell(pane, shell string) {
 		terminal.Options{Command: shellCommand(shell)})
 }
 
+// startShellHost opens a saved local shell: the program the form names,
+// with its arguments, started in the directory it says.
+func (a *App) startShellHost(h host, pane string) {
+	a.start(&session.Session{Host: h, Pane: pane},
+		terminal.Options{Command: shellCommandOf(h), Dir: h.Dir})
+}
+
+// shellCommandOf is the program and the arguments of a shell host: the
+// command the form names, or the shell it named from the usual three, or
+// nothing at all, which leaves the choice to the terminal plugin.
+func shellCommandOf(h host) []string {
+	program := strings.TrimSpace(h.Command)
+	if program == "" {
+		program = h.Shell
+	}
+	if program == "" {
+		_, command := defaultShell()
+		return command
+	}
+	// A name on the path is looked up, so that "pwsh" and a full path both
+	// work, and an absolute one is used as typed even when neither check
+	// passes.
+	if path, err := exec.LookPath(program); err == nil {
+		program = path
+	}
+	return append([]string{program}, splitArgs(h.Args)...)
+}
+
+// splitArgs cuts a command line where the spaces are, keeping what quotes
+// hold together, so that a path with a space in it is one argument.
+func splitArgs(line string) []string {
+	var out []string
+	var b strings.Builder
+	quote := byte(0)
+	started := false
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		switch {
+		case quote != 0 && ch == quote:
+			quote = 0
+		case quote == 0 && (ch == '"' || ch == '\''):
+			quote = ch
+			started = true
+		case quote == 0 && (ch == ' ' || ch == '\t'):
+			if started {
+				out = append(out, b.String())
+				b.Reset()
+				started = false
+			}
+		default:
+			b.WriteByte(ch)
+			started = true
+		}
+	}
+	if started {
+		out = append(out, b.String())
+	}
+	return out
+}
+
 // defaultShell is the shell the local terminal runs when no shell is
 // named, in the order the terminal plugin looks for one, and the name the
 // panel shows it by. The command is explicit so that the name and what
@@ -134,6 +194,9 @@ func (a *App) connect(h host, password string, fresh bool, pane string) {
 		return
 	}
 	switch h.Protocol {
+	case "shell":
+		a.startShellHost(h, pane)
+		return
 	case "telnet":
 		a.connectTelnet(h, pane)
 		return

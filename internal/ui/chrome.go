@@ -42,7 +42,7 @@ func (st *State) TitleText() string {
 	if s == nil {
 		return "sshterm"
 	}
-	if s.Host.Host == "" && s.Host.Protocol != "serial" {
+	if s.Host.Host == "" && s.Host.Protocol != "serial" && s.Host.Protocol != "shell" {
 		if s.Host.Shell != "" {
 			return s.Host.Shell
 		}

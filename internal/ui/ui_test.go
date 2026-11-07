@@ -82,6 +82,32 @@ func TestHostsInFilters(t *testing.T) {
 	}
 }
 
+// A tag is what the filter matches, so a host saved with the word "prod"
+// is found by it even when nothing else says so.
+func TestHostsInFiltersByTag(t *testing.T) {
+	st := state(
+		store.Host{Name: "web", Host: "10.0.0.1", Tags: []string{"prod", "nginx"}},
+		store.Host{Name: "db", Host: "10.0.0.2", Tags: []string{"Dev"}},
+		store.Host{Name: "lab", Host: "10.0.0.3"},
+	)
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"prod", []string{"web"}},
+		{"NGINX", []string{"web"}},
+		{"dev", []string{"db"}},
+		{"10.0.0", []string{"db", "lab", "web"}},
+		{"staging", nil},
+	}
+	for _, c := range cases {
+		st.Query = c.query
+		if got := labels(st.HostsIn()); !equal(got, c.want) {
+			t.Errorf("query %q gave %v, want %v", c.query, got, c.want)
+		}
+	}
+}
+
 func TestHostsInSkipsNothing(t *testing.T) {
 	st := state()
 	if got := st.HostsIn(); len(got) != 0 {

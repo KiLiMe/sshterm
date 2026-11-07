@@ -101,6 +101,10 @@ func (a *App) openInto(pane, id string) {
 	switch {
 	case id == store.LocalID:
 		a.startLocal(pane)
+	case a.HostIndex(id) >= 0:
+		// A saved host comes first: a shell host's id also starts with
+		// "shell:", but it remembers a program of its own.
+		a.ConnectInto(a.Hosts[a.HostIndex(id)], "", pane)
 	case strings.HasPrefix(id, "shell:"):
 		rest, _ := strings.CutPrefix(id, "shell:")
 		if strings.HasPrefix(rest, "admin:") {
@@ -129,6 +133,9 @@ func (a *App) Open(id string) {
 	switch {
 	case id == store.LocalID:
 		a.OpenLocal()
+	case a.HostIndex(id) >= 0:
+		// Before the shell prefix: a saved shell host is one too.
+		a.Connect(a.Hosts[a.HostIndex(id)], "")
 	case strings.HasPrefix(id, "shell:"):
 		rest, _ := strings.CutPrefix(id, "shell:")
 		admin := strings.HasPrefix(rest, "admin:")
@@ -147,6 +154,8 @@ func (a *App) OpenNew(id string) {
 	switch {
 	case id == store.LocalID:
 		a.OpenLocalNew()
+	case a.HostIndex(id) >= 0:
+		a.ConnectNew(a.Hosts[a.HostIndex(id)], "")
 	case strings.HasPrefix(id, "shell:"):
 		rest, _ := strings.CutPrefix(id, "shell:")
 		if strings.HasPrefix(rest, "admin:") {

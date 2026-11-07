@@ -7,6 +7,7 @@ import (
 
 	"sshterm/internal/i18n"
 
+	"github.com/egoist/mygo"
 	"sshterm/internal/store"
 	"sshterm/internal/ui"
 )
@@ -21,6 +22,30 @@ func (a *App) OpenForm() {
 	a.NewSection = "session"
 	a.Adding = true
 	a.openDialog()
+}
+
+// PickPath fills one field of the form with what the user picks: a program
+// for "command", a directory for "dir". The dialog belongs to the window,
+// so the form waits behind it, which is why it runs off the UI thread.
+func (a *App) PickPath(field string) {
+	go func() {
+		opts := mygo.OpenDialogOptions{Parent: a.Win, Title: ui.T("Choose a program")}
+		if field == "dir" {
+			opts.Title = ui.T("Choose a directory")
+			opts.Directory = true
+		}
+		picked, err := mygo.Dialog.Open(opts)
+		if err != nil || len(picked) == 0 {
+			return
+		}
+		a.Do(func() {
+			if field == "dir" {
+				a.Form.Dir = picked[0]
+				return
+			}
+			a.Form.Command = picked[0]
+		})
+	}()
 }
 
 // editHost opens the form on the host at i.
@@ -42,6 +67,10 @@ func (a *App) EditHost(i int) {
 		Description: h.Description,
 		SFTP:        h.SFTP,
 		Forwards:    append([]store.Forward(nil), h.Forwards...),
+		Command:     h.Command,
+		Args:        h.Args,
+		Dir:         h.Dir,
+		Tags:        append([]string(nil), h.Tags...),
 	}
 	a.clearFormErr()
 	a.Edit = i
@@ -52,6 +81,9 @@ func (a *App) EditHost(i int) {
 	}
 	if h.Protocol == "tcp" {
 		a.NewTab = ui.TabTCP
+	}
+	if h.Protocol == "shell" {
+		a.NewTab = ui.TabShell
 	}
 	if h.Protocol == "serial" {
 		a.NewTab = ui.TabSerial
@@ -127,6 +159,19 @@ func (a *App) Submit() {
 		Description: strings.TrimSpace(a.Form.Description),
 		SFTP:        a.Form.SFTP,
 		Forwards:    a.hostForwards(),
+		Tags:        append([]string(nil), a.Form.Tags...),
+	}
+	// A shell host is a program on this machine: no address, no account,
+	// and the directory it starts in.
+	if a.NewTab == ui.TabShell {
+		h.Protocol = "shell"
+		h.Command = strings.TrimSpace(a.Form.Command)
+		h.Args = strings.TrimSpace(a.Form.Args)
+		h.Dir = strings.TrimSpace(a.Form.Dir)
+		h.Host, h.Port, h.User, h.Key = "", 0, "", ""
+		h.Terminal, h.System, h.Charset = "", "", ""
+		h.Serial, h.Baud = "", 0
+		h.Forwards, h.SFTP, h.Secret = nil, false, ""
 	}
 	// The kind of session the dialog was on is the protocol the host is
 	// reached with; a telnet host keeps nothing of SSH's fields.
@@ -166,7 +211,7 @@ func (a *App) Submit() {
 		}
 		h.Port = n
 	}
-	if h.Host == "" && h.Protocol != "serial" {
+	if h.Host == "" && h.Protocol != "serial" && h.Protocol != "shell" {
 		a.failForm("host", T("Host is required."))
 		return
 	}

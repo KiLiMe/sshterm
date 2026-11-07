@@ -302,6 +302,40 @@ func TestForwardsSurviveTheFile(t *testing.T) {
 	_ = dir
 }
 
+// A shell host has no address: what it runs and where it starts are what
+// the file has to keep, along with the words the filter matches.
+func TestShellHostSurvivesTheFile(t *testing.T) {
+	configDir(t)
+	f := HostsFile{Hosts: []Host{{
+		Name:     "pwsh dev",
+		Protocol: "shell",
+		Command:  "pwsh.exe",
+		Args:     "-NoLogo -NoProfile",
+		Dir:      "C:/Users/me/source",
+		Tags:     []string{"dev", "windows"},
+	}}}
+	if err := SaveHosts(f); err != nil {
+		t.Fatalf("SaveHosts: %v", err)
+	}
+	got, err := LoadHosts()
+	if err != nil {
+		t.Fatalf("LoadHosts: %v", err)
+	}
+	if len(got.Hosts) != 1 {
+		t.Fatalf("hosts came back as %+v", got.Hosts)
+	}
+	h := got.Hosts[0]
+	if h.Protocol != "shell" || h.Command != "pwsh.exe" || h.Args != "-NoLogo -NoProfile" {
+		t.Fatalf("program came back as %+v", h)
+	}
+	if h.Dir != "C:/Users/me/source" || len(h.Tags) != 2 || h.Tags[1] != "windows" {
+		t.Fatalf("dir and tags came back as %+v", h)
+	}
+	if h.ID() != "shell:pwsh dev" {
+		t.Fatalf("id is %q", h.ID())
+	}
+}
+
 func TestVaultSealsAndOpens(t *testing.T) {
 	sealed, err := SealVault("hunter2", "s3cret")
 	if err != nil {

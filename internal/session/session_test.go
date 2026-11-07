@@ -289,6 +289,26 @@ func TestLocalShell(t *testing.T) {
 	}
 }
 
+// A shell host has no address either, but it is a host of its own: its
+// program names it, so two of them are two panel entries and two tabs.
+func TestShellHostIsItsOwnEntry(t *testing.T) {
+	s := &Session{Host: store.Host{
+		Name: "pwsh dev", Protocol: "shell", Command: "pwsh.exe", Dir: "C:/src",
+	}, Term: &term{}}
+	if s.IsLocal() {
+		t.Fatal("a saved shell host counts as the local shell")
+	}
+	if got := s.ID(); got != "shell:pwsh dev" {
+		t.Fatalf("shell id is %q", got)
+	}
+	if got := s.TabLabel(); got != "pwsh dev" {
+		t.Fatalf("shell tab label is %q", got)
+	}
+	if got := s.Addr(); got != "C:/src" {
+		t.Fatalf("shell address is %q, want its directory", got)
+	}
+}
+
 func TestDeadAndClosedShow(t *testing.T) {
 	s := newSession("example.com")
 	if got := s.TabLabel(); got != "root@example.com" {

@@ -105,9 +105,13 @@ var tools = []tool{
 			"charset":     prop("string", "The charset; UTF-8 when empty."),
 			"description": prop("string", "A note about the host."),
 			"sftp":        prop("boolean", "Whether the host wants a file browser."),
-			"protocol":    prop("string", "\"ssh\" (the default), \"telnet\", \"tcp\" or \"serial\"."),
+			"protocol":    prop("string", "\"ssh\" (the default), \"telnet\", \"tcp\", \"serial\" or \"shell\"."),
 			"serial":      prop("string", "The device of a serial host, as COM3."),
 			"baud":        prop("number", "The speed of a serial host; 115200 when empty."),
+			"command":     prop("string", "The program of a shell host, as pwsh.exe or a full path."),
+			"args":        prop("string", "What the program of a shell host is started with, as one line."),
+			"dir":         prop("string", "The directory a shell host starts in."),
+			"tags":        prop("array", "Words the panel's filter matches besides the name."),
 		}, "host"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			h := host{
@@ -125,12 +129,20 @@ var tools = []tool{
 				Protocol:    strings.TrimSpace(argStr(args, "protocol")),
 				Serial:      strings.TrimSpace(argStr(args, "serial")),
 				Baud:        argInt(args, "baud"),
+				Command:     strings.TrimSpace(argStr(args, "command")),
+				Args:        strings.TrimSpace(argStr(args, "args")),
+				Dir:         strings.TrimSpace(argStr(args, "dir")),
+				Tags:        argStrings(args, "tags"),
 			}
-			if h.Protocol == "serial" {
+			switch {
+			case h.Protocol == "serial":
 				if h.Serial == "" {
 					return nil, errors.New("host: a serial host needs a device")
 				}
-			} else if h.Host == "" {
+			case h.Protocol == "shell":
+				// A shell host names no address: an empty program is the
+				// usual shell, and still a host.
+			case h.Host == "":
 				return nil, errors.New("host: the address is empty")
 			}
 			h.Port = argInt(args, "port")
@@ -937,6 +949,10 @@ var tools = []tool{
 			"charset": prop("string", "The charset."), "description": prop("string", "The note."),
 			"sftp":     prop("boolean", "Whether the host wants a file browser."),
 			"forwards": prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]."),
+			"command":  prop("string", "The program of a shell session."),
+			"args":     prop("string", "What that program is started with."),
+			"dir":      prop("string", "The directory a shell session starts in."),
+			"tags":     prop("array", "The words the filter matches besides the name."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			for key, field := range map[string]*string{
@@ -944,7 +960,8 @@ var tools = []tool{
 				"key": &a.Form.Key, "password": &a.Form.Password, "group": &a.Form.Group,
 				"color": &a.Form.Color, "terminal": &a.Form.Terminal,
 				"system": &a.Form.System, "charset": &a.Form.Charset,
-				"description": &a.Form.Description,
+				"description": &a.Form.Description, "command": &a.Form.Command,
+				"args": &a.Form.Args, "dir": &a.Form.Dir,
 			} {
 				if v, ok := args[key]; ok {
 					*field, _ = v.(string)
@@ -955,6 +972,9 @@ var tools = []tool{
 			}
 			if _, ok := args["sftp"]; ok {
 				a.Form.SFTP = argBool(args, "sftp")
+			}
+			if _, ok := args["tags"]; ok {
+				a.Form.Tags = argStrings(args, "tags")
 			}
 			if list, ok := args["forwards"].([]any); ok {
 				a.Form.Forwards = nil
@@ -971,7 +991,8 @@ var tools = []tool{
 				"user": a.Form.User, "group": a.Form.Group, "color": a.Form.Color,
 				"terminal": a.Form.Terminal, "system": a.Form.System,
 				"charset": a.Form.Charset, "description": a.Form.Description,
-				"sftp": a.Form.SFTP,
+				"sftp": a.Form.SFTP, "command": a.Form.Command, "args": a.Form.Args,
+				"dir": a.Form.Dir, "tags": a.Form.Tags,
 			}, nil
 		},
 	},
@@ -1165,6 +1186,8 @@ func (a *App) hostView(h host) map[string]any {
 		"user": h.User, "group": h.Group,
 		"color": h.Color, "terminal": h.Terminal, "system": h.System,
 		"charset": h.Charset, "description": h.Description, "sftp": h.SFTP,
+		"protocol": h.Protocol, "serial": h.Serial, "baud": h.Baud,
+		"command": h.Command, "args": h.Args, "dir": h.Dir, "tags": h.Tags,
 		"key": h.Key != "", "password": a.secretOf(h) != "",
 		"open": a.hasSession(h.ID()),
 	}
@@ -1243,6 +1266,21 @@ func prop(kind, desc string) map[string]any {
 func argStr(args map[string]any, key string) string {
 	s, _ := args[key].(string)
 	return s
+}
+
+// argStrings is the list of strings of this name, empty when it is not
+// one: the tags a host is filtered by.
+func argStrings(args map[string]any, key string) []string {
+	list, _ := args[key].([]any)
+	out := make([]string, 0, len(list))
+	for _, v := range list {
+		if s, ok := v.(string); ok {
+			if s = strings.TrimSpace(s); s != "" {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }
 
 // argBool reports whether the argument of this name is true.
