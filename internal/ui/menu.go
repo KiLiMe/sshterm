@@ -125,6 +125,8 @@ func (st *State) menuItems(i int) []menuItem {
 				run: func() { st.PanelOpen, st.PanelView = true, ViewSnippets }},
 			{label: T("Triggers"), checked: st.PanelOpen && st.PanelView == ViewTriggers,
 				run: func() { st.PanelOpen, st.PanelView = true, ViewTriggers }},
+			{label: T("History"), checked: st.PanelOpen && st.PanelView == ViewHistory,
+				run: func() { st.PanelOpen, st.PanelView = true, ViewHistory; st.Act.RefreshHistory() }},
 			{sep: true},
 			{label: T("Split down"), run: func() { st.Act.Split(false) }},
 			{label: T("Split right"), run: func() { st.Act.Split(true) }},

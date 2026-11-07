@@ -78,6 +78,12 @@ type Actions interface {
 	SearchFiles(q string)
 	// DeleteTrigger forgets the trigger at i.
 	DeleteTrigger(i int)
+	// RefreshHistory fills the history view for the session in front, with
+	// the query the panel is showing; SendHistory types a line into that
+	// session and ClearHistory forgets the lines it has.
+	RefreshHistory()
+	SendHistory(line string)
+	ClearHistory()
 	HostIndex(id string) int
 	Invalidate()
 	SyncTitle(s *session.Session)
@@ -236,6 +242,12 @@ type State struct {
 	// Triggers are the output patterns the window answers: a line that holds
 	// one gets what the trigger sends typed back.
 	Triggers []store.Trigger
+
+	// History are the lines typed into the session in front, newest first,
+	// as the history view lists them, and HistoryQuery is the text that
+	// narrows them.
+	History      []HistoryLine
+	HistoryQuery string
 
 	// Selected is the panel entry last clicked. A click only chooses the
 	// row: it neither opens nor shows a tab, so the panel can be looked at

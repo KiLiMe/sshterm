@@ -85,6 +85,13 @@ func (st *State) rail(c *myui.Context) {
 				st.PanelOpen, st.PanelView = true, ViewTriggers
 			})
 		})
+		hist := st.PanelOpen && st.PanelView == ViewHistory
+		railButton(c, iconHistory, T("History"), hist, func() {
+			st.Act.Do(func() {
+				st.PanelOpen, st.PanelView = true, ViewHistory
+				st.Act.RefreshHistory()
+			})
+		})
 		myui.Spacer(c)
 		railButton(c, iconSplitDown, T("Split down"), st.Tabs.Layout.HasDir(layout.Col), func() {
 			st.Act.Do(func() { st.Act.Split(false) })

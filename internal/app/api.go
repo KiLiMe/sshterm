@@ -367,6 +367,9 @@ var tools = []tool{
 				a.PanelView = ui.ViewSnippets
 			case "triggers":
 				a.PanelView = ui.ViewTriggers
+			case "history":
+				a.PanelView = ui.ViewHistory
+				a.RefreshHistory()
 			default:
 				a.PanelView = ui.ViewHosts
 			}
@@ -645,6 +648,36 @@ var tools = []tool{
 			}
 			a.DeleteTrigger(i)
 			return map[string]any{"triggers": a.triggerState()}, nil
+		},
+	},
+	{
+		name:   "history.list",
+		desc:   "Answers the lines typed into the session in front, newest first, narrowed by a query.",
+		schema: obj(map[string]any{"query": prop("string", "What the lines must hold; everything when empty.")}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			return map[string]any{"lines": historyState(a.HistoryView(argStr(args, "query")))}, nil
+		},
+	},
+	{
+		name:   "history.send",
+		desc:   "Types a line into the session in front, as if it had been typed and entered.",
+		schema: obj(map[string]any{"line": prop("string", "The line to type.")}, "line"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			line := argStr(args, "line")
+			if line == "" {
+				return nil, errors.New("history: the line is empty")
+			}
+			a.SendHistory(line)
+			return map[string]any{"sent": line}, nil
+		},
+	},
+	{
+		name:   "history.clear",
+		desc:   "Forgets the lines of the session in front.",
+		schema: obj(map[string]any{}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.ClearHistory()
+			return map[string]any{"lines": historyState(a.HistoryView(""))}, nil
 		},
 	},
 	{
@@ -1045,6 +1078,8 @@ func (a *App) uiState() map[string]any {
 		view = "snippets"
 	case ui.ViewTriggers:
 		view = "triggers"
+	case ui.ViewHistory:
+		view = "history"
 	}
 	files := filesState(a.Files)
 	return map[string]any{
@@ -1064,6 +1099,7 @@ func (a *App) uiState() map[string]any {
 		"broadcast":   a.Broadcast,
 		"snippets":    a.snippetState(),
 		"triggers":    a.triggerState(),
+		"history":     historyState(a.State.History),
 	}
 }
 

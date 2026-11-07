@@ -57,6 +57,13 @@ type App struct {
 	trigMu   sync.RWMutex
 	lineMu   sync.Mutex
 	lineBuf  map[string][]byte
+
+	// history is the lines typed into each session, and typing is what of
+	// the line in progress has not ended yet. Both are touched off the UI
+	// thread, since a keypress reads them.
+	histMu  sync.Mutex
+	history map[string][]string
+	typing  map[string][]byte
 	// fired is the once-only triggers that ran in a session already, and
 	// lastFire when each pattern last fired, for the cool-down that keeps a
 	// command's echo and its output from firing twice.

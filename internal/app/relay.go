@@ -30,6 +30,9 @@ func (c *relayConn) Read(p []byte) (int, error) {
 // to the other servers when the window broadcasts.
 func (c *relayConn) Write(p []byte) (int, error) {
 	n, err := c.raw.Write(p)
+	if n > 0 {
+		c.a.recordInput(c.s, p[:n])
+	}
 	if c.a.State.Broadcast && n > 0 {
 		c.a.relay(c.s, p[:n])
 	}

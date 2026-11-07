@@ -17,6 +17,7 @@ const (
 	ViewFiles
 	ViewSnippets
 	ViewTriggers
+	ViewHistory
 )
 
 // panel is the saved connections or the sessions, and the field that
@@ -36,6 +37,8 @@ func (st *State) panel(c *myui.Context) {
 		title, n = T("Snippets"), len(st.Snippets)
 	case ViewTriggers:
 		title, n = T("Triggers"), len(st.Triggers)
+	case ViewHistory:
+		title, n = T("History"), len(st.History)
 	}
 	myui.Column(c).Key("panel").Width(272).FillHeight().Shrink(0).Background(t.Surface).
 		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
@@ -54,6 +57,10 @@ func (st *State) panel(c *myui.Context) {
 		}
 		if st.PanelView == ViewTriggers {
 			st.triggersView(c)
+			return
+		}
+		if st.PanelView == ViewHistory {
+			st.historyView(c)
 			return
 		}
 		myui.Row(c).Padding(0, 10, 8, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {
