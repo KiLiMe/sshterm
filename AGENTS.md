@@ -32,13 +32,19 @@ internal/store, internal/i18n -> 无内部依赖
 
 `internal/ui` 要关窗口、重连、弹对话框，一律调 `ui.State.Act`（`ui.Actions` 接口，`internal/ui/ui.go:37`），实现在 `internal/app/actions.go`。这是项目唯一的分层缝，别绕过。
 
+`internal/layout` 谁都能 import，它不 import 任何内部包：折分树是纯数据（`Node` 的 JSON 就是存盘格式）。`internal/store` 因此可以存工作区形状，`internal/session` 可以把它当成窗格的排布。
+
 ## 核心不变量
 
 - `ui.State`（`internal/ui/ui.go:127`）是整窗状态，单实例；`ui.View(c, st)`（ui.go:343）只负责画它。
 - **每帧重置**的字段：`HasTermFocus`（`internal/ui/view.go:18`）、`HasSearchField`。只在 view() 里赋值，其它地方只读。
 - 焦点归还顺序不能改：先算 `SearchFocused`，再把键盘还给终端（`internal/ui/view.go:46-47`）。
 - 一个 `*terminal.Terminal` 只能挂到**一个** `terminal.View` 上（`internal/ui/view.go:87`）；切 pane/tab 时别复用同一个 Terminal 实例。
-- `internal/session` 是纯模型（`Set`/`Pane`，session.go:225/211），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
+- `internal/session` 是纯模型（`Set`/`Pane`，session.go 的 `Set` 段起于 `type Set struct`），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
+- **窗格最多 4 个**（`session.MaxPanes`），排布是 `layout.Node` 树：叶子是窗格 id（`p1`、`p2`…），折分带方向（`Row` 左右 / `Col` 上下）与第一侧的百分比（`layout.MinRatio 10`–`MaxRatio 90`，默认 50）。`Set.Panes` 的顺序就是树的叶子顺序，`Set.Layout` 是唯一排布来源；分割、关闭窗格都同时改两者。
+- 窗格矩形由 `SplitPercent(&node.Ratio, …)` 画（`internal/ui/view.go` 的 `nodeView`），**比率指针就是存盘值**：拖动分隔线等于改工作区。
+- `Set.Split` 分割**聚焦**的窗格（`SplitOf` 指定一个），新窗格空着并拿到焦点；`ClosePane/Unsplit` 把它的 tab 交给占位的窗格，最后一格不关。
+- 工作区（`%AppData%\sshterm\workspace.json`，`internal/store/workspace.go`）只存形状与每个窗格的入口 id，**不存会话本身**；恢复时 `Session.Pane` 指明 tab 回哪个窗格（`App.openInto` → `startLocal`/`startShell`/`ConnectInto`）。
 - 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（view.go 的 `tabStrip`）。
 - 模态对话框是**独立窗口**（`internal/app/app.go:79-117`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 
@@ -49,7 +55,8 @@ internal/store, internal/i18n -> 无内部依赖
 - 工具表：`internal/app/api.go:33` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:22）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
 - 其余经 `a.onUI`（api.go:541）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
-- 24 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear` `layout.split/unsplit` `panel.show/query/sort` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。
+- 26 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。
+- `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
 - `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
 - 无鉴权，只听 loopback；flag 一开，本机任何程序都能驱动窗口。
 
@@ -80,32 +87,34 @@ internal/store, internal/i18n -> 无内部依赖
 
 | 路径 | 行数 | 干什么 |
 | --- | --- | --- |
-| `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
-| `internal/app/run.go` | 104 | 组装 State/App，开主窗口，`-capture` 截图 |
-| `internal/app/app.go` | 125 | App：UI 线程调度、标题同步、模态对话框窗口 |
-| `internal/app/actions.go` | 213 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
-| `internal/app/api.go` | 712 | 24 个控制工具的 schema 与实现 |
-| `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
-| `internal/app/ssh.go` | 400 | `~/.ssh/config`、拨号、host key、ProxyJump |
-| `internal/app/conn.go` | 235 | 把 session 接到真实终端与连接上 |
-| `internal/app/panes.go` | 130 | 本地 shell / 面板数据的桥 |
-| `internal/app/startup.go` | 96 | 启动方式与「上次的 tab」 |
-| `internal/app/store.go` | 40 | hosts/settings 的读写包装 |
-| `internal/ui/ui.go` | 385 | State/Actions/Form/Ask 与面板的过滤排序 |
-| `internal/ui/view.go` | 206 | 一帧的全部布局 |
-| `internal/ui/dialogs.go` | 509 | 连接/管理/设置/关于/密码/主机密钥对话框 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 390/91/261/52 | 右面板、左右轨、菜单栏、标题栏 |
-| `internal/session/session.go` | 463 | Pane/Tab 模型与 Terminal 接口 |
-| `internal/store/config.go` `settings.go` `secret_windows.go` | 152/84/66 | hosts.json、settings.json、DPAPI |
-| `internal/i18n/i18n.go` + `lang_*.go` | 162/16/19 | 英文字面量 → 中文 map，系统语言探测 |
+| `cmd/sshterm/main.go` | 25 | flag 解析，调 `app.Run` |
+| `internal/app/run.go` | 97 | 组装 State/App，开主窗口，`-capture` 截图 |
+| `internal/app/app.go` | 116 | App：UI 线程调度、标题同步、模态对话框窗口 |
+| `internal/app/actions.go` | 197 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
+| `internal/app/api.go` | 754 | 26 个控制工具的 schema 与实现 |
+| `internal/app/mcp.go` | 207 | MCP/JSON-RPC over HTTP 与 stdio |
+| `internal/app/ssh.go` | 370 | `~/.ssh/config`、拨号、host key、ProxyJump |
+| `internal/app/conn.go` | 228 | 把 session 接到真实终端与连接上（`start` 把 tab 交给 `Session.Pane`） |
+| `internal/app/panes.go` | 108 | 本地 shell / 面板数据的桥 |
+| `internal/app/startup.go` | 157 | 启动方式、上次的 tab、工作区的存与恢复 |
+| `internal/app/store.go` | 28 | hosts/settings 的读写包装 |
+| `internal/layout/layout.go` | 215 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
+| `internal/ui/ui.go` | 303 | State/Actions/Form/Ask 与面板的过滤排序 |
+| `internal/ui/view.go` | 214 | 一帧的全部布局（`nodeView` 递归画折分树） |
+| `internal/ui/dialogs.go` | 484 | 连接/管理/设置/关于/密码/主机密钥对话框 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 373/87/246/49 | 右面板、左右轨、菜单栏、标题栏 |
+| `internal/session/session.go` | 639 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
+| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 140/77/65/59 | hosts.json、settings.json、workspace.json、DPAPI |
+| `internal/i18n/i18n.go` + `lang_*.go` | 146/16/13 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
-`go test ./...` 绿。四个测试文件：
+`go test ./...` 绿。五个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:169），测试替身回答它，不需要真文件。
-- `internal/session/session_test.go`（16 个）：Pane/Set 模型——加/切/关/拆/合、标题、尺寸变化、同一入口的多个 tab。
-- `internal/store/store_test.go`（9 个）：路径、hosts 读写、settings、启动模式、密码。
+- `internal/session/session_test.go`（21 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复。
+- `internal/store/store_test.go`（12 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修。
+- `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
 - `internal/ui/ui_test.go`（6 个）：面板的过滤/排序/分组（纯函数）。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍。
@@ -116,7 +125,7 @@ internal/store, internal/i18n -> 无内部依赖
 - 注释解释 why，不复述代码；每个包的头注释写职责边界。
 - 换行 LF：`.gitattributes` 是 `* text=auto eol=lf`。
 - 提交信息风格：`sshterm: <小写描述短语>`，空行后分段讲行为变化与修掉的 bug（`git log` 前几条就是模板）。
-- 落盘：`%AppData%\sshterm\hosts.json`（config.go:110）、`%AppData%\sshterm\settings.json`（settings.go:44）；密码走 DPAPI（secret_windows.go），文件 0600。
+- 落盘：`%AppData%\sshterm\hosts.json`（config.go:110）、`settings.json`（settings.go:44）、`workspace.json`（workspace.go）；密码走 DPAPI（secret_windows.go），文件 0600。
 
 ## 已知问题 / TODO
 
