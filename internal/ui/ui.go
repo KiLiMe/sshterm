@@ -69,6 +69,10 @@ type Actions interface {
 	// UploadFiles sends the files a drag dropped on the panel to the
 	// directory it lists, without asking.
 	UploadFiles(paths []string)
+	// RunSnippet types a snippet into the terminal in front, and DeleteSnippet
+	// forgets it.
+	RunSnippet(i int)
+	DeleteSnippet(i int)
 	HostIndex(id string) int
 	Invalidate()
 	SyncTitle(s *session.Session)
@@ -219,6 +223,8 @@ type State struct {
 	// Broadcast sends what is typed in one pane to the servers in the
 	// others, as a batch of hosts needs.
 	Broadcast bool
+	// Snippets are the lines kept to be typed into a terminal.
+	Snippets []store.Snippet
 
 	// Selected is the panel entry last clicked. A click only chooses the
 	// row: it neither opens nor shows a tab, so the panel can be looked at

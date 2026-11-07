@@ -121,6 +121,8 @@ func (st *State) menuItems(i int) []menuItem {
 				run: func() { st.PanelOpen, st.PanelView = true, ViewSessions }},
 			{label: T("Files"), checked: st.PanelOpen && st.PanelView == ViewFiles,
 				run: func() { st.PanelOpen, st.PanelView = true, ViewFiles; st.Act.OpenPath(st.Files.Path) }},
+			{label: T("Snippets"), checked: st.PanelOpen && st.PanelView == ViewSnippets,
+				run: func() { st.PanelOpen, st.PanelView = true, ViewSnippets }},
 			{sep: true},
 			{label: T("Split down"), run: func() { st.Act.Split(false) }},
 			{label: T("Split right"), run: func() { st.Act.Split(true) }},

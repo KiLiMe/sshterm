@@ -15,6 +15,7 @@ const (
 	ViewHosts = iota
 	ViewSessions
 	ViewFiles
+	ViewSnippets
 )
 
 // panel is the saved connections or the sessions, and the field that
@@ -30,6 +31,8 @@ func (st *State) panel(c *myui.Context) {
 		title, n = T("Sessions"), len(st.All())
 	case ViewFiles:
 		title, n = T("Files"), len(st.Files.Entries)
+	case ViewSnippets:
+		title, n = T("Snippets"), len(st.Snippets)
 	}
 	myui.Column(c).Key("panel").Width(272).FillHeight().Shrink(0).Background(t.Surface).
 		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
@@ -40,6 +43,10 @@ func (st *State) panel(c *myui.Context) {
 		})
 		if st.PanelView == ViewFiles {
 			st.filesView(c)
+			return
+		}
+		if st.PanelView == ViewSnippets {
+			st.snippetsView(c)
 			return
 		}
 		myui.Row(c).Padding(0, 10, 8, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {

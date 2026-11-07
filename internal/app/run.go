@@ -52,6 +52,7 @@ func Run(o Options) {
 		MenuHi:    -1,
 	}
 	a := &App{State: st, Insecure: o.Insecure}
+	a.loadSnippets()
 	st.Act = a
 	st.LangLabel = st.LabelOf(st.Settings.Lang)
 	st.LocalShell, _ = defaultShell()

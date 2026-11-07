@@ -73,6 +73,12 @@ func (st *State) rail(c *myui.Context) {
 		railButton(c, iconBroadcast, T("Broadcast input"), st.Broadcast, func() {
 			st.Act.Do(func() { st.Broadcast = !st.Broadcast })
 		})
+		snips := st.PanelOpen && st.PanelView == ViewSnippets
+		railButton(c, iconBooklet, T("Snippets"), snips, func() {
+			st.Act.Do(func() {
+				st.PanelOpen, st.PanelView = true, ViewSnippets
+			})
+		})
 		myui.Spacer(c)
 		railButton(c, iconSplitDown, T("Split down"), st.Tabs.Layout.HasDir(layout.Col), func() {
 			st.Act.Do(func() { st.Act.Split(false) })
