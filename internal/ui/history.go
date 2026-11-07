@@ -54,7 +54,7 @@ func (st *State) historyView(c *myui.Context) {
 					line := h.Line
 					st.Act.Do(func() { st.Act.SendHistory(line) })
 				}
-				row.Menu(func(m *myui.Menu) {
+				row.ContextMenu(func(m *myui.Menu) {
 					if m.Item(T("Run")).Chosen() {
 						st.Act.Do(func() { st.Act.SendHistory(h.Line) })
 					}

@@ -141,7 +141,7 @@ var zh = map[string]string{
 	"One above the other":            "上下分屏",
 	"Split down":                     "上下分屏",
 	"Split right":                    "左右分屏",
-	"Unsplit":                        "取消分屏",
+	"Unsplit":                        "合并所有窗格",
 	"Reconnect":                      "重新连接",
 	"Reconnect automatically":        "自动重连",
 	"A session whose connection drops dials again, three times, before it stays dead.": "连接意外断开时会自动重拨，最多三次。",

@@ -37,7 +37,7 @@ func (st *State) snippetsView(c *myui.Context) {
 				if row.DoubleClicked() {
 					st.Act.Do(func() { st.Act.RunSnippet(i) })
 				}
-				row.Menu(func(m *myui.Menu) {
+				row.ContextMenu(func(m *myui.Menu) {
 					if m.Item(T("Run")).Chosen() {
 						st.Act.Do(func() { st.Act.RunSnippet(i) })
 					}

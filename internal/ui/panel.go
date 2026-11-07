@@ -337,7 +337,7 @@ func (st *State) groupRow(c *myui.Context, key, label string, n, depth int) {
 		myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
 	})
 	if key != "" {
-		row.Menu(func(m *myui.Menu) {
+		row.ContextMenu(func(m *myui.Menu) {
 			if m.Item(T("New connection here")).Chosen() {
 				st.Act.Do(func() { st.Act.NewHostInGroup(key) })
 			}
@@ -378,7 +378,7 @@ func (st *State) hostRow(c *myui.Context, h host, depth int) {
 			myui.Text(c, "×"+strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
 		}
 	})
-	row.Menu(func(m *myui.Menu) {
+	row.ContextMenu(func(m *myui.Menu) {
 		if m.Item(T("Open")).Chosen() {
 			st.Act.Do(func() {
 				if !st.Act.Show(h.ID()) {

@@ -151,7 +151,7 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 		}
 		if f.Remote && !e.Dir {
 			path := join(f.Path, e.Name)
-			row.Menu(func(m *myui.Menu) {
+			row.ContextMenu(func(m *myui.Menu) {
 				if m.Item(T("Download…")).Chosen() {
 					st.Act.Do(func() { st.Act.Download(path) })
 				}

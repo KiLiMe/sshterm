@@ -35,7 +35,7 @@ func (st *State) triggersView(c *myui.Context) {
 							TextColor(t.TextMuted).SingleLine()
 					})
 				})
-				row.Menu(func(m *myui.Menu) {
+				row.ContextMenu(func(m *myui.Menu) {
 					if m.Item(T("Delete")).Chosen() {
 						st.Act.Do(func() { st.Act.DeleteTrigger(i) })
 					}

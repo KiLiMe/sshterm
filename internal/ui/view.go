@@ -306,17 +306,7 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 			p.Current = ti
 		}
 	}
-	tab.Menu(func(m *myui.Menu) {
-		if m.Item(T("Reconnect")).Chosen() {
-			st.Act.Do(func() { focusTab(); st.Act.Reconnect() })
-		}
-		if m.Item(T("Clear screen")).Chosen() {
-			st.Act.Do(func() { focusTab(); st.Act.ClearScreen() })
-		}
-		if m.Item(T("Copy address")).Chosen() {
-			c.WriteClipboard(s.Addr())
-		}
-		m.Separator()
+	tab.ContextMenu(func(m *myui.Menu) {
 		m.Submenu(T("Tab colour"), func(sm *myui.Menu) {
 			for _, name := range tabColors {
 				name := name
@@ -329,15 +319,25 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 				}
 			}
 		})
+		if m.Item(T("Copy address")).Chosen() {
+			c.WriteClipboard(s.Addr())
+		}
 		m.Separator()
-		m.Submenu(T("Split"), func(sm *myui.Menu) {
-			if sm.Item(T("Side by side")).Chosen() {
-				st.Act.Do(func() { focusTab(); st.Act.Split(true) })
-			}
-			if sm.Item(T("One above the other")).Chosen() {
-				st.Act.Do(func() { focusTab(); st.Act.Split(false) })
-			}
-		})
+		if m.Item(T("Reconnect")).Chosen() {
+			st.Act.Do(func() { focusTab(); st.Act.Reconnect() })
+		}
+		if m.Item(T("Clear screen")).Chosen() {
+			st.Act.Do(func() { focusTab(); st.Act.ClearScreen() })
+		}
+		m.Separator()
+		// One above the other first, side by side second, as the window this
+		// menu is copied from has them.
+		if m.Item(T("One above the other")).Chosen() {
+			st.Act.Do(func() { focusTab(); st.Act.Split(false) })
+		}
+		if m.Item(T("Side by side")).Chosen() {
+			st.Act.Do(func() { focusTab(); st.Act.Split(true) })
+		}
 		if m.Item(T("Unsplit")).Disabled(len(st.Tabs.Panes) < 2).Chosen() {
 			st.Act.Do(st.Act.Unsplit)
 		}
