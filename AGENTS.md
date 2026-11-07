@@ -48,6 +48,7 @@ internal/store, internal/i18n -> 无内部依赖
 - 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（view.go 的 `tabStrip`）。
 - 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go:22`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP，客户端按 `sshConn` 缓存）。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
 - **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。
+- **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环。
 - 模态对话框是**独立窗口**（`internal/app/app.go:79-117`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 
 ## 控制接口（自检主力）
@@ -57,7 +58,7 @@ internal/store, internal/i18n -> 无内部依赖
 - 工具表：`internal/app/api.go:33` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:22）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
 - 其余经 `a.onUI`（api.go:541）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
-- 26 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。
+- 29 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort` `files.open` `files.download/upload` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files`；`files.open`/`files.download`/`files.upload` 都是 `offThread: true`（前一个要 `a.Do` 把清单请求交给窗口线程再等清单，后两个要 `sessionOnUI` 才不会在窗口线程外读 Set）。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
 - `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
 - 无鉴权，只听 loopback；flag 一开，本机任何程序都能驱动窗口。
@@ -93,20 +94,22 @@ internal/store, internal/i18n -> 无内部依赖
 | `internal/app/run.go` | 97 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 116 | App：UI 线程调度、标题同步、模态对话框窗口 |
 | `internal/app/actions.go` | 197 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
-| `internal/app/api.go` | 754 | 26 个控制工具的 schema 与实现 |
+| `internal/app/api.go` | 862 | 29 个控制工具的 schema 与实现 |
 | `internal/app/mcp.go` | 207 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 370 | `~/.ssh/config`、拨号、host key、ProxyJump |
-| `internal/app/conn.go` | 228 | 把 session 接到真实终端与连接上（`start` 把 tab 交给 `Session.Pane`） |
+| `internal/app/conn.go` | 240 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab） |
+| `internal/app/redial.go` | 110 | 断线重连：`redial`/`revive`/`dropped`，三次退避 2s/5s/10s |
+| `internal/app/transfer.go` | 190 | 上传下载：原生对话框、`copyFile`、`progress`、`sftpOf` |
 | `internal/app/panes.go` | 108 | 本地 shell / 面板数据的桥 |
 | `internal/app/startup.go` | 157 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 28 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 215 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 308 | State/Actions/Form/Ask 与面板的过滤排序 |
+| `internal/ui/ui.go` | 317 | State/Actions/Form/Ask 与面板的过滤排序 |
 | `internal/ui/view.go` | 221 | 一帧的全部布局（`nodeView` 递归画折分树） |
 | `internal/ui/files.go` | 147 | 面板的文件视图：路径条、条目行、`parent`/`join`/`humanSize` |
-| `internal/ui/dialogs.go` | 484 | 连接/管理/设置/关于/密码/主机密钥对话框 |
+| `internal/ui/dialogs.go` | 492 | 连接/管理/设置/关于/密码/主机密钥对话框 |
 | `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 381/98/248/49 | 右面板、左右轨、菜单栏、标题栏 |
-| `internal/session/session.go` | 639 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
+| `internal/session/session.go` | 656 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
 | `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 140/77/65/59 | hosts.json、settings.json、workspace.json、DPAPI |
 | `internal/i18n/i18n.go` + `lang_*.go` | 151/16/13 | 英文字面量 → 中文 map，系统语言探测 |
 
