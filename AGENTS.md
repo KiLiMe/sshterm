@@ -46,6 +46,8 @@ internal/store, internal/i18n -> 无内部依赖
 - `Set.Split` 分割**聚焦**的窗格（`SplitOf` 指定一个），新窗格空着并拿到焦点；`ClosePane/Unsplit` 把它的 tab 交给占位的窗格，最后一格不关。
 - 工作区（`%AppData%\sshterm\workspace.json`，`internal/store/workspace.go`）只存形状与每个窗格的入口 id，**不存会话本身**；恢复时 `Session.Pane` 指明 tab 回哪个窗格（`App.openInto` → `startLocal`/`startShell`/`ConnectInto`）。
 - 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（view.go 的 `tabStrip`）。
+- 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go:22`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP，客户端按 `sshConn` 缓存）。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
+- **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。
 - 模态对话框是**独立窗口**（`internal/app/app.go:79-117`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 
 ## 控制接口（自检主力）
@@ -99,13 +101,14 @@ internal/store, internal/i18n -> 无内部依赖
 | `internal/app/startup.go` | 157 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 28 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 215 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 303 | State/Actions/Form/Ask 与面板的过滤排序 |
-| `internal/ui/view.go` | 214 | 一帧的全部布局（`nodeView` 递归画折分树） |
+| `internal/ui/ui.go` | 308 | State/Actions/Form/Ask 与面板的过滤排序 |
+| `internal/ui/view.go` | 221 | 一帧的全部布局（`nodeView` 递归画折分树） |
+| `internal/ui/files.go` | 147 | 面板的文件视图：路径条、条目行、`parent`/`join`/`humanSize` |
 | `internal/ui/dialogs.go` | 484 | 连接/管理/设置/关于/密码/主机密钥对话框 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 373/87/246/49 | 右面板、左右轨、菜单栏、标题栏 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 381/98/248/49 | 右面板、左右轨、菜单栏、标题栏 |
 | `internal/session/session.go` | 639 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
 | `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 140/77/65/59 | hosts.json、settings.json、workspace.json、DPAPI |
-| `internal/i18n/i18n.go` + `lang_*.go` | 146/16/13 | 英文字面量 → 中文 map，系统语言探测 |
+| `internal/i18n/i18n.go` + `lang_*.go` | 151/16/13 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
