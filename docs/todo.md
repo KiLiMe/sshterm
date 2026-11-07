@@ -79,10 +79,10 @@
 
 ## 三、技术债
 
-- `internal/app/api.go` 现在 1280 行、48 个工具挤在一个 `var tools []tool`：
+- `internal/app/api.go` 现在 1376 行、51 个工具挤在一个 `var tools []tool`：
   按域拆成 `api_hosts.go` / `api_files.go` / `api_layout.go` 很值得，
   但要在 `tool` 结构稳定之后。
-- `internal/ui/dialogs.go` 686 行，五个对话框一个文件；拆分标准同上。
+- `internal/ui/dialogs.go` 926 行，六个对话框 + 五个协议页一个文件；拆分标准同上。
 - **UI 布局没有单测**：只能 `-mcp` + `ui.capture` 截图核。每次改布局都要
   重跑一次截图，这是当前的验收手段，别偷懒。
 - `i18n` 是手工 map，漏一条不报警（规则：新增文案必须同时进 map）。
@@ -104,12 +104,12 @@
 ## 五、基线（改动前后对照用）
 
 ```pwsh
-go test ./...                    # 65 个测试，全绿
+go test ./...                    # 73 个测试，全绿
 go build ./...                   # 无警告
 go vet ./...                     # 干净
 ```
 
 - 内部依赖方向见 `AGENTS.md`，违反即循环导入。
-- 控制接口 48 个工具，`GET /tools` 列出。
+- 控制接口 51 个工具，`GET /tools` 列出。
 - 无桌面验证流程：`$env:APPDATA` 指到 `tmp_*` 目录 → 起
   `-mcp 127.0.0.1:7337` → `POST /call` → `ui.capture` 看像素。

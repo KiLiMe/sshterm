@@ -142,20 +142,22 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 测试现状
 
-`go test ./...` 绿，68 个测试。五个测试文件：
+`go test ./...` 绿，73 个测试。六个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:169），测试替身回答它，不需要真文件。
-- `internal/session/session_test.go`（22 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
+- `internal/session/session_test.go`（23 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
 - `internal/store/store_test.go`（16 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
-- `internal/ui/ui_test.go`（10 个）：面板的过滤/排序/分组（纯函数），含按标签筛选、`GroupPath`、嵌套的 `groupTree`、`UngroupHosts`。
+- `internal/ui/ui_test.go`（11 个）：面板的过滤/排序/分组（纯函数），含按标签筛选、`GroupPath`、嵌套的 `groupTree`、`GroupChoices`、`UngroupHosts`。
+- `internal/ui/menu_test.go`（3 个）：`myui.NewTester` 画菜单条 + 弹出菜单，覆盖「视图 → 面板」子菜单（显示/隐藏/六个位置）与普通条目——**写 UI 单测的模板**（`idle` 嵌 `ui.Actions` 接口只实现用到的方法，`State` 必须带 `Tabs: session.New()` 与 `MenuOpen/MenuSub: -1`）。
 
-**UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍。
+**UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。
 
 ## 文档
 
 - `docs/roadmap.md`：五条主线的阶段计划、每项的验收标准、不做的东西。改完一项顺手勾掉。
 - `docs/todo.md`：现在的痛点（含 Tab 补全那条的排查记录与已知事实）、已知问题的**原因**、技术债、基线数字。踩到新坑加一行，别只写在提交信息里。
+- `docs/handover.md`：2026-11-08 这一轮的交接与踩坑（五种协议、窗格、面板六视图、文件/传输、隧道、保管库、菜单子菜单），**动手前先读它的第 3 节**：很多"点了没反应"“多出个 tab”都是已记录的坑；第 4 节是四层验证法（单测 / `myui.Tester` / `-mcp`+截图 / 真窗口 DPI 自动化）。
 
 ## 约定
 

@@ -1,0 +1,159 @@
+# 交接与踩坑（2026-11-08）
+
+写给下一个接手的 AI，也写给三天后的自己。这里只写**这一轮做了什么、坑在哪、怎么验**；架构与不变量在 `AGENTS.md`，别重复读。
+
+---
+
+## 0. 三十秒上手
+
+```pwsh
+go test ./...                                   # 73 个测试，全绿是底线
+go vet ./...
+go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
+go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
+```
+
+不要用 `%AppData%` 的真目录做实验，先 `$env:APPDATA = "D:\Sou\sshterm\tmp_shot\appdata"`。
+
+---
+
+## 1. 这一轮做完了什么
+
+起点是「能连 SSH、一个终端、一个面板」。现在是：
+
+| 能力 | 入口 | 关键文件 |
+| --- | --- | --- |
+| 五种会话：SSH / Telnet / TCP / 串口 / 本地 shell | 新建连接对话框五个页 | `internal/app/{ssh,telnet,tcp,serial,conn}.go` |
+| 可保存的本地 shell（程序/参数/目录/标签） | 本地终端页 + 浏览按钮 | `internal/app/shell.go`、`ui/dialogs.go` 的 `shellPage` |
+| 最多四窗格，树状排布，比例随工作区保存 | 标签页右键 → 分屏 | `internal/layout`、`session.Split/PrunePanes` |
+| 分屏会**复制**前台会话来开新窗格 | 同上 | `App.Split/SplitOf/cloneInto`（`internal/app/panes.go`） |
+| 面板六个视图 + 六种停靠位 | 左轨 / 视图菜单 | `panel.go`、`view.go` 的 `dockRow` |
+| 本地与 SFTP 文件浏览、搜索、上传下载、拖入上传 | 面板「文件」 | `internal/app/files.go`、`transfer.go` |
+| 端口转发（本地 `-L`），随会话开、随会话关、重连后重开 | 主机表单 / `forwards.*` | `internal/app/forward.go` |
+| 断线重连（2s/5s/10s，三次） | 设置里可关 | `internal/app/redial.go` |
+| 广播输入、片段、触发器、输入历史 | 视图菜单 / 面板 | `relay.go`、`snippets.go`、`triggers.go`、`history.go` |
+| 主密码保管库（scrypt + AES-GCM，启动即问） | 设置 → 安全认证 | `store/vault.go`、`app/vault.go` |
+| 让面板什么都不显示、只看终端 | 视图 → 面板 → 隐藏 | `ui/menu.go` 的 `panelMenu`/`menuBeside` |
+
+提交号从 `6698826` 到 `8aa1257`，`git log --oneline` 一眼能看完，每条都写了行为变化。
+
+---
+
+## 2. 代码地图（行数，2026-11-08 实测）
+
+```
+internal/app/api.go          1376   51 个控制工具（最大的文件，最该拆）
+internal/ui/dialogs.go        926   连接/管理/设置/密码/防提示/解锁卡片 + 五个协议页
+internal/session/session.go   773   Pane/Tab/Set 模型（窗格、树、快照）
+internal/ui/ui.go            589   State/Actions/Form/面板过滤排序与分组树
+internal/ui/panel.go         468   会话树（递归画组）、文件/片段/触发器/历史视图外壳
+internal/app/actions.go      419   ui.Actions 的实现
+internal/app/ssh.go          407   ~/.ssh/config、拨号、host key、ProxyJump
+internal/ui/menu.go          380   菜单栏、弹出菜单、子菜单（menuBeside）
+internal/ui/view.go          367   一帧的布局（nodeView 递归画树、dockRow、settingsView）
+internal/app/conn.go         364   start/buildTerm + 四种协议的 connect 分支
+internal/app/files.go        322   目录清单、搜索、SFTP 客户端缓存
+internal/layout/layout.go    232   折分树（JSON 即存盘格式）
+internal/app/triggers.go     210   输出模式 → 自动输入
+```
+
+全仓 Go 代码 11522 行（不含 `tmp_*`）。
+
+---
+
+## 3. 踩过的坑
+
+### 3.1 mygo 的 API（v0.7.4，读源码比猜快）
+
+1. **`Element.Menu` 不是右键菜单**，是"菜单按钮"（`ui/menu.go:68` 置 `flagMenuButton`，左键按下在下方弹）。右键要 `Element.ContextMenu`（`ui/menu.go:44`）。这一轮之前所有面板行、标签页行都写错了，表现为"右键没反应、左键反而弹菜单"。**7 处已改**。悬停要自绘子菜单时仍用 `Menu`（面板右上「排序」「…」就是按钮）。
+2. **别把弹出菜单塞进另一个 overlay**：嵌套 overlay 只在自己矩形里收按下事件，子菜单的行走不到，点了没反应。子菜单要画成**兄弟节点**，位置用 `Absolute().Left/Top` + 上一帧 `beside.Bounds()`。
+3. `AttachTo` 在 Tester 里会把子面板摆歪（实测条目 y=209、子菜单 y=111）；`Bounds()` 手算更稳。首帧 `Bounds()` 是 0，要摆到屏幕外（-400,-400）避免闪一个错位框。
+4. **`Element` 是 pass 作用域句柄**，跨帧保存会 panic；也要跨帧就存 `ui.Handle`。
+5. `Element.Focused()` 含 windowFocus，窗口没焦点时永远是 false；查焦点用 `FocusWithin()`，且只在 `view()` 末尾查（同 pass 内滞后一帧）。
+6. `Scroll` 必须有界高度（`Grow(1).FillHeight()`），否则内容把卡片撑出窗口。
+7. **半高停靠要写死高度**：`(WindowH-40)/2`，用 `Fill()`/`Grow(1)` 会被树撑满整窗、终端挤成 0 高（踩过，`dock1.png` 是故障现场）。
+8. 拖动窗口只认命中的 target 自己带 `flagDragWindow`，不往父级找。
+9. `ui.Icon` 只吃 `.svg`；jsdelivr 上 `System/flashlight-line`、`Media/bolt-line` 等会 404，缺图标先试 `Business/links-line`、`Document/booklet-line` 这类确实存在的。
+10. 下载 SVG 必须 `Invoke-WebRequest -UseBasicParsing`：`Invoke-RestMethod` 会把它解析成 XML（内容变成 `#document`），`loadIcon` 启动即 panic `ui: svg: no svg element`。
+
+### 3.2 线程与状态（最贵的一类 bug）
+
+1. **`App.Do` 是异步的**（`app.go:33` 只是 `Window.Update` 排队）。要从窗口线程取快照，用 channel：`ch := make(chan ui.Files, 1); a.Do(func(){ ch <- a.State.Files }); return <- ch`。写成 `a.Do(func(){ st = a.State.Files })` 拿到的是零值。
+2. **带类型的 nil**：拨号失败时 `Conn` 若是 `(*sshConn)(nil)`，`Conn.(*sshConn)` 断言成功但指针 nil，`c.mu.Lock()` 直接崩。规矩：失败**不设 `Conn`**，所有断言都写 `x, ok := …; ok && x != nil`。
+3. **nil map 写入会 panic 整个进程**：`a.lineBuf`、`a.fired`、`a.lastFire`、`a.redialing` 都踩过。第一次用先 `if m == nil { m = map[..]{} }`。
+4. `Read` 跑在终端 goroutine，`feedTriggers` 在里面；`Triggers`/`raw` 都要锁（`trigMu`/`rawMu`），视图只读 `State` 的快照（`syncTriggerView`）。
+5. `recordInput` 里**手写 Unlock 不用 defer**，因为末尾要 `a.Do(...)`。
+6. 换主密码必须先拿**旧密码**把所有 secret 读进内存再换（`SetVault` 的 `plain []string`），顺序反了就是静默保留旧封印。
+
+### 3.3 UI 逻辑
+
+1. **`IsLocal()` 必须排除 serial 与 shell**：`Host.Host == "" && Protocol != "serial" && Protocol != "shell"`。漏一个，tab 的 `ID()` 就退化成 `local`、标题变"本地终端"、`Show()` 找不到（症状：每次打开多一个"本地终端" tab）。
+2. **`Show()`/`FindProfile` 认入口，`Find/ShowKey` 认 tab key**；`Find` 被 key 占了，按入口查叫 `Opened`。
+3. 保存的 shell host 的 id 也以 `shell:` 开头，所以 `startup.go` 三处都必须**先试 `HostIndex(id) >= 0`，再试 shell 前缀**，否则保存的 host 被当临时 shell 打开。
+4. 分屏后新窗格是"空但新"（`Pane.fresh`），关 tab 后 `PrunePanes()` 收掉空窗格、`afterClose()` 统一刷新；不然会剩一个空白的半屏。
+5. `State.Selected` 是 string，比较要拼同样的 key（`"history:"+i`）。
+6. 设置页是**标签页**不是卡片：`body()` 里 `if st.SettingsOpen { settingsView; return }`，面板整块不画；`CloseSettings(true)` 存盘、`false` 还原 `SettingsBefore`。
+7. `App` 内嵌 `*ui.State`，`a.Hosts` 就是 `a.State.Hosts`；但 `a.Reconnect` 是**方法**（不可寻址），字段要写 `a.State.Reconnect`。
+
+### 3.4 验证与工具链
+
+1. **PowerShell 发中文 JSON 必须转字节**：`-Body ([Text.Encoding]::UTF8.GetBytes($json))` + `-ContentType "application/json; charset=utf-8"`，否则服务端收到乱码。
+2. 脚本里的函数参数**不能叫 `$args`**（自动变量），会把 arguments 序列化成数组，报 `json: cannot unmarshal array into …`。
+3. `rg -r` 是 `--replace`，不是 recursive；用它搜会输出"匹配行 + 替换文本"的幻觉结果。
+4. **原生弹菜单截不到**：`ui.capture` 只画 CPU 位图。要截图验证菜单，先 `SetProcessDPIAware()`（PowerShell 默认 DPI-unaware，`SetCursorPos` 会被 1.5 倍虚拟化），再 `GetWindowRect` + `SetCursorPos`/`mouse_event`，窗口原点用真实坐标算（这一轮是 469,187）。
+5. `Get-Process sshterm` 的 `MainWindowTitle` 不可靠（会显示别的进程的），要按 pid `EnumWindows` 找窗口。
+6. `git commit -m` 里带中文引号会被 PowerShell 拆词，用 `$msg = "…`n`n…"` 变量传。
+7. 截图早于重绘就是旧帧：`panel.show` 之后等一拍再 `ui.capture`。
+
+---
+
+## 4. 怎么验（四层，缺一层就会漏 bug）
+
+| 层 | 工具 | 适合什么 |
+| --- | --- | --- |
+| 单测 | `go test ./...`（73 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树 |
+| UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
+| 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
+| 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |
+
+UI 布局**没有**单测，改布局必须截图核一遍。
+
+---
+
+## 5. 还没做（按 roadmap 的顺序）
+
+- **阶段 1 输入与搜索**：Tab 补全（**试过一次、已完整回退**，见 `docs/todo.md` 第一节的排查事实：`sessions.input` 到不了 `relayConn.Write`，键盘走 `terminal.Options.OnKey`，签名 `func(mods ui.Modifiers, key ui.Key) bool`）；终端输出内搜索（mygo Terminal 只有 `Text()` 快照）；路径补全。
+- **阶段 2 文件与传输**：Zmodem（在 `relayConn.Read` 嗅探 `**\x18B00`，先做 sz 接收）；远程→本地拖拽；双栏；传输队列（现在同时只显示一条 `Transfer`）。
+- **阶段 3 会话组织**：标签颜色已做（`sessions.colour`）；布局预设、标签栏、按标签分组没做。
+- **阶段 4 协议**：ssh-agent 与 passphrase 密钥（现在只有无口令密钥）；`-D` SOCKS5、跳板机密码。
+- **阶段 5 打磨**：记住窗口大小、字体与主题、快捷键、多窗口。
+
+细节与验收标准在 `docs/roadmap.md`；现在的痛点、已知问题的**原因**、技术债（api.go 1376 行、dialogs.go 926 行、UI 无布局单测、i18n 手工 map、App 与 State 双份状态）在 `docs/todo.md`。
+
+---
+
+## 6. 给下一个 AI 的十条
+
+1. 先读 `AGENTS.md` 的「核心不变量」，再读这份的第 3 节。**很多"怪现象"是已记录的坑**，别重新踩。
+2. 改 UI 前先想清楚**是不是又一个 overlay 嵌 overlay**——这是这一轮最常见的翻车点。
+3. 任何"点了没反应"，先怀疑事件被谁吃了（父元素的 clickable、嵌套 overlay 的矩形、`PressedOutside` 的判定），再怀疑逻辑。
+4. 加功能先加**纯函数**（`layout`、`GroupPath`、`splitArgs`、`humanSize`、`UngroupHosts`），纯函数好测，测试是唯一的护栏。
+5. 加控制工具顺手加 `ui.state` 的字段——**没有结构的截图等于没验**。
+6. 每改一处界面就 `ui.capture` 一次；每加一条文案就进 `i18n.go` 的 `zh` map（查不到会显示英文，截图里一眼能看见，别放过）。
+7. 写文件/删除/批量改动前先给路径与摘要，等确认——这条是给用户看的，别自己给自己放行。
+8. 提交信息写**行为变化与修掉的 bug**，不写"update xxx"；一条提交一个主题。
+9. 收工前：`go test ./...`、`go vet ./...`、`gofmt -l`、杀干净残留进程、删 `tmp_shot/`。
+10. 用户的界面反馈默认是对的（"右键反了""设置应该是标签页"两次都是真的）——先去验证，别先辩解。
+
+---
+
+## 7. 当前基线
+
+```
+提交     8aa1257 sshterm: a Panel item in the View menu, which can show nothing at all
+测试     73（app 10 / ui 14 / session 23 / layout 10 / store 16）
+工具     51（internal/app/api.go）
+规格     go 1.27.3，mygo v0.7.4，无 cgo、无 webview
+发行件   D:\Sou\sshterm\sshterm.exe（-H windowsgui）
+```
+
