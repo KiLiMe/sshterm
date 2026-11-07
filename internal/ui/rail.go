@@ -4,8 +4,6 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-
-	"sshterm/internal/layout"
 )
 
 // pick is the icon to draw for a state: the filled one while it shows.
@@ -24,8 +22,9 @@ func railButton(c *myui.Context, ic *icon, label string, on bool, fn func()) {
 	}
 }
 
-// rail is the left side: what the panel shows, the ways to open a
-// session, and the ways to split the window.
+// rail is the left side: what the panel shows, the ways to open a session,
+// and the settings. Splitting is not here: it is about the tab in front, so
+// it lives in that tab's menu, which knows which tab it was opened on.
 func (st *State) rail(c *myui.Context) {
 	t := c.Theme()
 	hosts := st.PanelOpen && st.PanelView == ViewHosts
@@ -68,11 +67,6 @@ func (st *State) rail(c *myui.Context) {
 		railButton(c, iconCode, T("Local shell"), false, func() {
 			st.Act.Do(st.Act.OpenLocal)
 		})
-		// Broadcast sits with the ways to open a session: it is about where
-		// what is typed goes.
-		railButton(c, iconBroadcast, T("Broadcast input"), st.Broadcast, func() {
-			st.Act.Do(func() { st.Broadcast = !st.Broadcast })
-		})
 		snips := st.PanelOpen && st.PanelView == ViewSnippets
 		railButton(c, iconBooklet, T("Snippets"), snips, func() {
 			st.Act.Do(func() {
@@ -93,12 +87,6 @@ func (st *State) rail(c *myui.Context) {
 			})
 		})
 		myui.Spacer(c)
-		railButton(c, iconSplitDown, T("Split down"), st.Tabs.Layout.HasDir(layout.Col), func() {
-			st.Act.Do(func() { st.Act.Split(false) })
-		})
-		railButton(c, iconSplitSide, T("Split right"), st.Tabs.Layout.HasDir(layout.Row), func() {
-			st.Act.Do(func() { st.Act.Split(true) })
-		})
 		railButton(c, pick(st.SettingsOpen, iconGearOn, iconSettings), T("Settings…"), st.SettingsOpen, func() {
 			st.Act.Do(st.Act.OpenSettings)
 		})
