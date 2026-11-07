@@ -46,9 +46,13 @@ internal/store, internal/i18n -> 无内部依赖
 - `Set.Split` 分割**聚焦**的窗格（`SplitOf` 指定一个），新窗格空着并拿到焦点；`ClosePane/Unsplit` 把它的 tab 交给占位的窗格，最后一格不关。
 - 工作区（`%AppData%\sshterm\workspace.json`，`internal/store/workspace.go`）只存形状与每个窗格的入口 id，**不存会话本身**；恢复时 `Session.Pane` 指明 tab 回哪个窗格（`App.openInto` → `startLocal`/`startShell`/`ConnectInto`）。
 - 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（view.go 的 `tabStrip`）。
+- **广播**（`internal/app/relay.go`）：`buildTerm` 把连接包成 `relayConn`（`raw` 是原连接），`Write` 先写 raw、再 `recordInput` 记历史、再在 `State.Broadcast` 时 `relay` 给每个窗格**当前**的会话（隐藏 tab 收不到）；`Read` 先 `feedTriggers` 再返回，触发器的模式只在这里看得见。
+- **触发器**（`internal/app/triggers.go`）：按 \n 切行的 `lineBuf` 缓存、`ansiRe` 去色、`strings.Contains` 匹配、同一 pattern 每会话 800ms 冷却（否则命令回显与输出各触发一次）。`App.trigMu` 保护 Triggers（读在终端 goroutine），`lineMu` 保护 lineBuf/fired/lastFire；视图只读 `State.Triggers`，由 `syncTriggerView` 复制。
+- **历史**（`internal/app/history.go`）：`relayConn.Write` 调 `recordInput`，按 \r/\n 切行、处理退格（0x7f/0x08）、丢掉控制字符、相邻重复不记，每会话留 `historyMax = 500` 行，存 `%AppData%\sshterm\history.json`（按 `Session.ID()` 分组）。面板 `ViewHistory` 显示最新在前，双击 `SendHistory` → `Term.Send(line + "\r")`。
 - 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go:22`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP，客户端按 `sshConn` 缓存）。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
 - **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。
-- **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环。
+- 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23。
+- **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
 - 模态对话框是**独立窗口**（`internal/app/app.go:79-117`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 
 ## 控制接口（自检主力）
@@ -58,7 +62,8 @@ internal/store, internal/i18n -> 无内部依赖
 - 工具表：`internal/app/api.go:33` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:22）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
 - 其余经 `a.onUI`（api.go:541）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
-- 29 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort` `files.open` `files.download/upload` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files`；`files.open`/`files.download`/`files.upload` 都是 `offThread: true`（前一个要 `a.Do` 把清单请求交给窗口线程再等清单，后两个要 `sessionOnUI` 才不会在窗口线程外读 Set）。
+- 44 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete` `sessions.list/open/close/focus/input/read/clear/broadcast` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort` `files.open/search/download/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` 可带 `tab`（`shell|ssh|telnet`）；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
+- `ui.state` 顶层还有 `layout`、`files`、`transfer`、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
 - `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
 - 无鉴权，只听 loopback；flag 一开，本机任何程序都能驱动窗口。
@@ -92,26 +97,36 @@ internal/store, internal/i18n -> 无内部依赖
 | --- | --- | --- |
 | `cmd/sshterm/main.go` | 25 | flag 解析，调 `app.Run` |
 | `internal/app/run.go` | 97 | 组装 State/App，开主窗口，`-capture` 截图 |
-| `internal/app/app.go` | 116 | App：UI 线程调度、标题同步、模态对话框窗口 |
-| `internal/app/actions.go` | 197 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
-| `internal/app/api.go` | 862 | 29 个控制工具的 schema 与实现 |
-| `internal/app/mcp.go` | 207 | MCP/JSON-RPC over HTTP 与 stdio |
-| `internal/app/ssh.go` | 370 | `~/.ssh/config`、拨号、host key、ProxyJump |
-| `internal/app/conn.go` | 240 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab） |
+| `internal/app/app.go` | 172 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
+| `internal/app/actions.go` | 227 | `ui.Actions` 的实现（打开/关闭/分割/重连…） |
+| `internal/app/api.go` | 1225 | 44 个控制工具的 schema 与实现 |
+| `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
+| `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
+| `internal/app/conn.go` | 294 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet 分支 |
+| `internal/app/telnet.go` | 142 | 纯 telnet：`telnetConn` 拒绝选项、转义 0xFF、`connectTelnet` |
 | `internal/app/redial.go` | 110 | 断线重连：`redial`/`revive`/`dropped`，三次退避 2s/5s/10s |
-| `internal/app/transfer.go` | 190 | 上传下载：原生对话框、`copyFile`、`progress`、`sftpOf` |
-| `internal/app/panes.go` | 108 | 本地 shell / 面板数据的桥 |
-| `internal/app/startup.go` | 157 | 启动方式、上次的 tab、工作区的存与恢复 |
-| `internal/app/store.go` | 28 | hosts/settings 的读写包装 |
-| `internal/layout/layout.go` | 215 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 317 | State/Actions/Form/Ask 与面板的过滤排序 |
-| `internal/ui/view.go` | 221 | 一帧的全部布局（`nodeView` 递归画折分树） |
-| `internal/ui/files.go` | 147 | 面板的文件视图：路径条、条目行、`parent`/`join`/`humanSize` |
-| `internal/ui/dialogs.go` | 492 | 连接/管理/设置/关于/密码/主机密钥对话框 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 381/98/248/49 | 右面板、左右轨、菜单栏、标题栏 |
-| `internal/session/session.go` | 656 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
-| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 140/77/65/59 | hosts.json、settings.json、workspace.json、DPAPI |
-| `internal/i18n/i18n.go` + `lang_*.go` | 151/16/13 | 英文字面量 → 中文 map，系统语言探测 |
+| `internal/app/relay.go` | 77 | 广播与触发器与历史的接缝：`relayConn` 的 `Read`/`Write`、`relay` |
+| `internal/app/triggers.go` | 210 | 输出模式 → 自动输入：切行、去色、800ms 冷却、`trigMu`/`lineMu` |
+| `internal/app/history.go` | 177 | 每会话的输入行：`recordInput`、`HistoryView`、`SendLine`、`historyState` |
+| `internal/app/snippets.go` | 100 | 片段：增删、`RunSnippet`、`hostForwards` |
+| `internal/app/forward.go` | 103 | 端口转发：`forwarder` 的 listener、`serve`、`pruneForwards` |
+| `internal/app/files.go` | 322 | 文件视图的数据：列目录、SFTP 客户端缓存、目录内搜索 |
+| `internal/app/transfer.go` | 195 | 上传下载：原生对话框、`copyFile`、`progress`、`UploadFiles` |
+| `internal/app/panes.go` | 135 | 本地 shell / 面板数据的桥 |
+| `internal/app/startup.go` | 170 | 启动方式、上次的 tab、工作区的存与恢复 |
+| `internal/app/store.go` | 40 | hosts/settings 的读写包装 |
+| `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
+| `internal/ui/ui.go` | 390 | State/Actions/Form/Ask 与面板的过滤排序 |
+| `internal/ui/view.go` | 231 | 一帧的全部布局（`nodeView` 递归画折分树） |
+| `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
+| `internal/ui/transfer.go` | 63 | 传输进度条 |
+| `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
+| `internal/ui/dialogs.go` | 551 | 连接/管理/设置/关于/密码/主机密钥对话框 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 419/128/271/52 | 右面板、左右轨、菜单栏、标题栏 |
+| `internal/session/session.go` | 725 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
+| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 169/95/71/66 | hosts.json、settings.json、workspace.json、DPAPI |
+| `internal/store/snippets.go` `triggers.go` `history.go` | 65/72/62 | snippets.json、triggers.json、history.json |
+| `internal/i18n/i18n.go` + `lang_*.go` | 189/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
@@ -138,6 +153,8 @@ internal/store, internal/i18n -> 无内部依赖
 README 的 "Not done yet"：
 
 - passphrase 保护的密钥、ssh-agent（因此 `ProxyJump` 需要无口令密钥，或跳板机密码）
-- 端口转发、SFTP（表单里的 SFTP 开关目前只是个字段）
-- 记住窗口大小、split 比例；打开的 tab 已经能记住（`startup` = none/last/shell）
-- 新建会话对话框里只有 Shell 与 SSH 两页是真的；Telnet/TCP/Serial 是空壳（`internal/ui/ui.go:26-30` 的 Tab* 常量）
+- 加密保管库（主密码）：密码只用 DPAPI 保护，还没有主密码
+- 串口与原始 TCP：`TabTCP`/`TabSerial` 仍是空壳，串口要 `go.bug.st/serial`
+- Zmodem；终端输出内的搜索（mygo 的 Terminal 没有搜索 API，只有 `Text()` 快照）
+- 命令补全：历史视图能搜到并重放，终端里没有内联补全
+- 记住窗口大小（split 比例已经随工作区保存）
