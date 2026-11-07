@@ -76,6 +76,8 @@ type Actions interface {
 	// SearchFiles walks the directory the file view lists, for the rows
 	// that match, empty asks for the directory again.
 	SearchFiles(q string)
+	// DeleteTrigger forgets the trigger at i.
+	DeleteTrigger(i int)
 	HostIndex(id string) int
 	Invalidate()
 	SyncTitle(s *session.Session)
@@ -230,6 +232,10 @@ type State struct {
 	Broadcast bool
 	// Snippets are the lines kept to be typed into a terminal.
 	Snippets []store.Snippet
+
+	// Triggers are the output patterns the window answers: a line that holds
+	// one gets what the trigger sends typed back.
+	Triggers []store.Trigger
 
 	// Selected is the panel entry last clicked. A click only chooses the
 	// row: it neither opens nor shows a tab, so the panel can be looked at

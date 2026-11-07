@@ -352,7 +352,7 @@ var tools = []tool{
 		name: "panel.show",
 		desc: "Shows the panel, on the hosts, the sessions or the files, or hides it.",
 		schema: obj(map[string]any{
-			"view": prop("string", "\"hosts\" (the default), \"sessions\", \"files\" or \"snippets\"."),
+			"view": prop("string", "\"hosts\" (the default), \"sessions\", \"files\", \"snippets\" or \"triggers\"."),
 			"open": prop("boolean", "Whether the panel shows; true when empty."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
@@ -363,6 +363,8 @@ var tools = []tool{
 				a.PanelView = ui.ViewFiles
 			case "snippets":
 				a.PanelView = ui.ViewSnippets
+			case "triggers":
+				a.PanelView = ui.ViewTriggers
 			default:
 				a.PanelView = ui.ViewHosts
 			}
@@ -1028,6 +1030,8 @@ func (a *App) uiState() map[string]any {
 		view = "files"
 	case ui.ViewSnippets:
 		view = "snippets"
+	case ui.ViewTriggers:
+		view = "triggers"
 	}
 	files := filesState(a.Files)
 	return map[string]any{
@@ -1046,6 +1050,7 @@ func (a *App) uiState() map[string]any {
 		"dark":        a.Dark,
 		"broadcast":   a.Broadcast,
 		"snippets":    a.snippetState(),
+		"triggers":    a.triggerState(),
 	}
 }
 

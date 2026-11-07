@@ -61,6 +61,7 @@ var (
 	iconReconnect = loadIcon("restart-line")
 	iconBroadcast = loadIcon("broadcast-line")
 	iconBooklet   = loadIcon("booklet-line")
+	iconTrigger   = loadIcon("links-line")
 	iconEdit      = loadIcon("edit-line")
 	iconDelete    = loadIcon("delete-bin-line")
 	iconLocal     = loadIcon("computer-line")

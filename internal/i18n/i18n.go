@@ -83,6 +83,8 @@ var zh = map[string]string{
 	"Forwards":                  "转发",
 	"+ Add tunnel":              "+ 添加隧道",
 	"A port on this machine that reaches an address through the server.": "本机端口，经服务器访问对端地址。",
+	"Triggers":                 "触发器",
+	"No triggers yet.":         "还没有触发器。",
 	"Snippets":                 "片段",
 	"No snippets yet.":         "还没有片段。",
 	"Run":                      "运行",

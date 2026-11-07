@@ -132,6 +132,7 @@ func (a *App) loadTriggers() {
 	a.trigMu.Lock()
 	a.Triggers = f.Triggers
 	a.trigMu.Unlock()
+	a.syncTriggerView()
 }
 
 // saveTriggers writes the triggers back.
@@ -165,6 +166,7 @@ func (a *App) AddTrigger(t store.Trigger) int {
 	}
 	a.trigMu.Unlock()
 	a.saveTriggers()
+	a.syncTriggerView()
 	return idx
 }
 
@@ -178,7 +180,7 @@ func (a *App) DeleteTrigger(i int) {
 	a.Triggers = append(a.Triggers[:i:i], a.Triggers[i+1:]...)
 	a.trigMu.Unlock()
 	a.saveTriggers()
-	a.Invalidate()
+	a.syncTriggerView()
 }
 
 // triggerState is the triggers, as a tool sees them.
@@ -196,3 +198,13 @@ func (a *App) triggerState() []map[string]any {
 }
 
 var _ ui.Actions = (*App)(nil)
+
+// syncTriggerView shows the triggers the panel draws: a copy, since the walk
+// reads the list off the UI thread.
+func (a *App) syncTriggerView() {
+	a.trigMu.RLock()
+	list := append([]store.Trigger(nil), a.Triggers...)
+	a.trigMu.RUnlock()
+	a.State.Triggers = list
+	a.Invalidate()
+}
