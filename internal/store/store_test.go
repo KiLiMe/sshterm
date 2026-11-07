@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -76,7 +77,7 @@ func TestHostsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadHosts: %v", err)
 	}
-	if len(got.Hosts) != 2 || got.Hosts[0] != want.Hosts[0] || got.Hosts[1] != want.Hosts[1] {
+	if len(got.Hosts) != 2 || !reflect.DeepEqual(got.Hosts, want.Hosts) {
 		t.Fatalf("hosts came back as %+v, want %+v", got.Hosts, want.Hosts)
 	}
 }
@@ -274,4 +275,29 @@ func TestWorkspaceRepairsItself(t *testing.T) {
 	if ws.Layout == nil || !ws.Layout.IsLeaf() || ws.Layout.Pane != "p1" {
 		t.Fatalf("a broken layout read back as %+v", ws.Layout)
 	}
+}
+
+func TestForwardsSurviveTheFile(t *testing.T) {
+	dir := configDir(t)
+	f := HostsFile{Hosts: []Host{{
+		Host: "example.com",
+		Forwards: []Forward{
+			{Listen: "127.0.0.1:8080", To: "localhost:80"},
+			{Listen: "127.0.0.1:5432", To: "db.internal:5432"},
+		},
+	}}}
+	if err := SaveHosts(f); err != nil {
+		t.Fatalf("SaveHosts: %v", err)
+	}
+	got, err := LoadHosts()
+	if err != nil {
+		t.Fatalf("LoadHosts: %v", err)
+	}
+	if len(got.Hosts) != 1 || len(got.Hosts[0].Forwards) != 2 {
+		t.Fatalf("forwards came back as %+v", got.Hosts)
+	}
+	if got.Hosts[0].Forwards[1].To != "db.internal:5432" {
+		t.Fatalf("second forward is %+v", got.Hosts[0].Forwards[1])
+	}
+	_ = dir
 }

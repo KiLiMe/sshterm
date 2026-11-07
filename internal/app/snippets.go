@@ -84,3 +84,17 @@ func (a *App) snippetState() []map[string]any {
 }
 
 var _ ui.Actions = (*App)(nil)
+
+// hostForwards is the form's tunnels, both addresses filled in: an empty
+// row is one the user added and left alone, and it says nothing.
+func (a *App) hostForwards() []store.Forward {
+	var out []store.Forward
+	for _, f := range a.Form.Forwards {
+		listen, to := strings.TrimSpace(f.Listen), strings.TrimSpace(f.To)
+		if listen == "" || to == "" {
+			continue
+		}
+		out = append(out, store.Forward{Listen: listen, To: to})
+	}
+	return out
+}

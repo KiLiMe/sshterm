@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+
 	myui "github.com/egoist/mygo/ui"
 
 	"sshterm/internal/store"
@@ -352,6 +354,26 @@ func (st *State) dialogPage(c *myui.Context) {
 		myui.Field(c, T("SFTP"), func() {
 			myui.Checkbox(c, &st.Form.SFTP, T("Show a file browser for this host"))
 		}).Description(T("Remembered; the browser is not written yet."))
+		myui.Field(c, T("Forwards"), func() {
+			myui.Column(c).Gap(6).Children(func() {
+				for i := range st.Form.Forwards {
+					i := i
+					myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
+						myui.TextInput(c.Key(fmt.Sprintf("form-fwd-listen-%d", i)),
+							&st.Form.Forwards[i].Listen).Placeholder("127.0.0.1:8080").Width(190)
+						myui.Text(c, "→").FontSize(12).TextColor(c.Theme().TextMuted)
+						myui.TextInput(c.Key(fmt.Sprintf("form-fwd-to-%d", i)),
+							&st.Form.Forwards[i].To).Placeholder("localhost:80").Width(190)
+						myui.Button(c, "×").OnClick(func() {
+							st.Form.Forwards = append(st.Form.Forwards[:i:i], st.Form.Forwards[i+1:]...)
+						})
+					})
+				}
+				myui.Button(c, T("+ Add tunnel")).Width(150).OnClick(func() {
+					st.Form.Forwards = append(st.Form.Forwards, store.Forward{})
+				})
+			})
+		}).Description(T("A port on this machine that reaches an address through the server."))
 		myui.Field(c, T("User"), func() {
 			myui.TextInput(c.Key("form-user"), &st.Form.User).Placeholder(T("me"))
 		})

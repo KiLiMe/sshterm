@@ -30,22 +30,27 @@ func (a *App) Split(sideBySide bool) { a.Tabs.Split(sideBySide) }
 
 func (a *App) Unsplit() { a.Tabs.Unsplit() }
 
-func (a *App) CloseTab(pi, ti int) { a.Tabs.CloseTab(pi, ti) }
+func (a *App) CloseTab(pi, ti int) { a.Tabs.CloseTab(pi, ti); a.pruneForwards() }
 
-func (a *App) CloseCurrent() { a.Tabs.CloseCurrent() }
+func (a *App) CloseCurrent() { a.Tabs.CloseCurrent(); a.pruneForwards() }
 
-func (a *App) CloseID(id string) { a.Tabs.CloseID(id) }
+func (a *App) CloseID(id string) { a.Tabs.CloseID(id); a.pruneForwards() }
 
 // closeKeyOrID closes the tab with this key, or the first tab of the panel
 // entry when the id names an entry, and reports whether one was closed.
 func (a *App) closeKeyOrID(id string) bool {
 	if a.Tabs.CloseKey(id) {
+		a.pruneForwards()
 		return true
 	}
-	return a.Tabs.CloseFirst(id)
+	if a.Tabs.CloseFirst(id) {
+		a.pruneForwards()
+		return true
+	}
+	return false
 }
 
-func (a *App) CloseAll() { a.Tabs.CloseAll() }
+func (a *App) CloseAll() { a.Tabs.CloseAll(); a.pruneForwards() }
 
 // reconnect dials the focused session's host again, in a new tab.
 func (a *App) Reconnect() {

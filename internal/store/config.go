@@ -47,6 +47,17 @@ type Host struct {
 	Description string `json:"description,omitempty"`
 	// SFTP is remembered for a file browser that is not written yet.
 	SFTP bool `json:"sftp,omitempty"`
+	// Forwards are the tunnels that open while the session lives: a port
+	// on this machine that reaches an address through the server.
+	Forwards []Forward `json:"forwards,omitempty"`
+}
+
+// Forward is one tunnel: what listens here, and what it reaches over there.
+type Forward struct {
+	// Listen is the address on this machine, as "127.0.0.1:8080".
+	Listen string `json:"listen"`
+	// To is the address on the server's side, as "localhost:80".
+	To string `json:"to"`
 }
 
 // ShellID names a local shell session, so the same shell is one tab.

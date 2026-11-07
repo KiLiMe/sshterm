@@ -90,6 +90,8 @@ type Form struct {
 	// session asks for, Description is a note, SFTP a toggle.
 	Color, Terminal, System, Charset, Description string
 	SFTP                                          bool
+	// Forwards are the tunnels the host opens while it is connected.
+	Forwards []store.Forward
 }
 
 // tabColors is the palette a tab's colour comes from, in the order the

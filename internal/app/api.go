@@ -447,6 +447,102 @@ var tools = []tool{
 		},
 	},
 	{
+		name:   "forwards.list",
+		desc:   "Answers the tunnels that run now, and the ones the hosts ask for.",
+		schema: obj(map[string]any{}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			running := []map[string]any{}
+			for s, fs := range a.forwards {
+				for _, f := range fs {
+					running = append(running, map[string]any{
+						"session": s.Key(), "listen": f.spec.Listen, "to": f.spec.To,
+					})
+				}
+			}
+			saved := []map[string]any{}
+			for _, h := range a.Hosts {
+				for _, f := range h.Forwards {
+					saved = append(saved, map[string]any{"host": h.ID(), "listen": f.Listen, "to": f.To})
+				}
+			}
+			return map[string]any{"running": running, "saved": saved}, nil
+		},
+	},
+	{
+		name: "forwards.add",
+		desc: "Saves a tunnel on a host, and opens it now when that host is connected.",
+		schema: obj(map[string]any{
+			"host":   prop("string", "The host id, as hosts.list gives it."),
+			"listen": prop("string", "The address on this machine, as \"127.0.0.1:8080\"."),
+			"to":     prop("string", "The address reached through the server, as \"localhost:80\"."),
+		}, "host", "listen", "to"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			host, listen, to := argStr(args, "host"), argStr(args, "listen"), argStr(args, "to")
+			if listen == "" || to == "" {
+				return nil, errors.New("forwards: a tunnel needs a listen address and one to reach")
+			}
+			i := -1
+			for j := range a.Hosts {
+				if a.Hosts[j].ID() == host {
+					i = j
+					break
+				}
+			}
+			if i < 0 {
+				return nil, fmt.Errorf("forwards: no host %q", host)
+			}
+			a.Hosts[i].Forwards = append(a.Hosts[i].Forwards, store.Forward{Listen: listen, To: to})
+			if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+				return nil, fmt.Errorf("forwards: %v", err)
+			}
+			for _, s := range a.Tabs.All() {
+				if s.Host.ID() == host {
+					s.Host.Forwards = a.Hosts[i].Forwards
+					a.openForwards(s)
+					break
+				}
+			}
+			a.Invalidate()
+			return map[string]any{"host": host, "listen": listen, "to": to}, nil
+		},
+	},
+	{
+		name: "forwards.delete",
+		desc: "Forgets a host's tunnel, and closes it when it runs.",
+		schema: obj(map[string]any{
+			"host":   prop("string", "The host id."),
+			"listen": prop("string", "The listen address of the tunnel to forget."),
+		}, "host", "listen"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			host, listen := argStr(args, "host"), argStr(args, "listen")
+			for i := range a.Hosts {
+				if a.Hosts[i].ID() != host {
+					continue
+				}
+				kept := a.Hosts[i].Forwards[:0]
+				for _, f := range a.Hosts[i].Forwards {
+					if f.Listen != listen {
+						kept = append(kept, f)
+					}
+				}
+				a.Hosts[i].Forwards = kept
+				if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+					return nil, fmt.Errorf("forwards: %v", err)
+				}
+				for _, s := range a.Tabs.All() {
+					if s.Host.ID() == host {
+						s.Host.Forwards = a.Hosts[i].Forwards
+						a.openForwards(s)
+						break
+					}
+				}
+				a.Invalidate()
+				return map[string]any{"host": host, "listen": listen}, nil
+			}
+			return nil, fmt.Errorf("forwards: no host %q", host)
+		},
+	},
+	{
 		name:   "snippets.list",
 		desc:   "Answers the snippets kept, in the order the panel shows them.",
 		schema: obj(map[string]any{}),
@@ -455,8 +551,8 @@ var tools = []tool{
 		},
 	},
 	{
-		name:   "snippets.add",
-		desc:   "Keeps a snippet, or replaces the text of one with the same name.",
+		name: "snippets.add",
+		desc: "Keeps a snippet, or replaces the text of one with the same name.",
 		schema: obj(map[string]any{
 			"name": prop("string", "What the panel calls it."),
 			"text": prop("string", "What it types, as a command or a script."),
@@ -470,8 +566,8 @@ var tools = []tool{
 		},
 	},
 	{
-		name:   "snippets.delete",
-		desc:   "Forgets a snippet, by name or by index.",
+		name: "snippets.delete",
+		desc: "Forgets a snippet, by name or by index.",
 		schema: obj(map[string]any{
 			"name":  prop("string", "The snippet's name."),
 			"index": prop("integer", "Its place in the list, when the name does not name it."),
@@ -496,8 +592,8 @@ var tools = []tool{
 		},
 	},
 	{
-		name:   "snippets.run",
-		desc:   "Types a snippet into the session in front, as a command, on every server the panes show when broadcasting.",
+		name: "snippets.run",
+		desc: "Types a snippet into the session in front, as a command, on every server the panes show when broadcasting.",
 		schema: obj(map[string]any{
 			"name":  prop("string", "The snippet's name."),
 			"index": prop("integer", "Its place in the list, when the name does not name it."),
@@ -659,7 +755,8 @@ var tools = []tool{
 			"group": prop("string", "The group."), "color": prop("string", "The tab colour."),
 			"terminal": prop("string", "The TERM."), "system": prop("string", "The system."),
 			"charset": prop("string", "The charset."), "description": prop("string", "The note."),
-			"sftp": prop("boolean", "Whether the host wants a file browser."),
+			"sftp":     prop("boolean", "Whether the host wants a file browser."),
+			"forwards": prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			for key, field := range map[string]*string{
@@ -678,6 +775,15 @@ var tools = []tool{
 			}
 			if _, ok := args["sftp"]; ok {
 				a.Form.SFTP = argBool(args, "sftp")
+			}
+			if list, ok := args["forwards"].([]any); ok {
+				a.Form.Forwards = nil
+				for _, item := range list {
+					f, _ := item.(map[string]any)
+					listen, _ := f["listen"].(string)
+					to, _ := f["to"].(string)
+					a.Form.Forwards = append(a.Form.Forwards, store.Forward{Listen: listen, To: to})
+				}
 			}
 			a.Invalidate()
 			return map[string]any{

@@ -56,6 +56,7 @@ func (a *App) revive(s *session.Session, conn *sshConn) {
 	s.Revive()
 	s.Conn = conn
 	a.buildTerm(s, terminal.Options{Conn: conn})
+	a.openForwards(s)
 	a.Invalidate()
 	go func() {
 		dropped := conn.wait() != nil

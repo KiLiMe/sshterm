@@ -7,6 +7,7 @@ import (
 
 	"sshterm/internal/i18n"
 
+	"sshterm/internal/store"
 	"sshterm/internal/ui"
 )
 
@@ -38,6 +39,7 @@ func (a *App) EditHost(i int) {
 		Charset:     h.Charset,
 		Description: h.Description,
 		SFTP:        h.SFTP,
+		Forwards:    append([]store.Forward(nil), h.Forwards...),
 	}
 	a.clearFormErr()
 	a.Edit = i
@@ -104,6 +106,7 @@ func (a *App) Submit() {
 		Charset:     strings.TrimSpace(a.Form.Charset),
 		Description: strings.TrimSpace(a.Form.Description),
 		SFTP:        a.Form.SFTP,
+		Forwards:    a.hostForwards(),
 	}
 	if port := strings.TrimSpace(a.Form.Port); port != "" {
 		n, err := strconv.Atoi(port)

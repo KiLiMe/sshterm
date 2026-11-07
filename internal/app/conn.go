@@ -184,6 +184,18 @@ func (a *App) connect(h host, password string, fresh bool, pane string) {
 func (a *App) start(s *session.Session, opts terminal.Options) {
 	a.buildTerm(s, opts)
 	a.Tabs.AddTo(s.Pane, s)
+	a.openForwards(s)
+}
+
+// openForwards starts the tunnels a session asked for, once it is up.
+func (a *App) openForwards(s *session.Session) {
+	a.stopForwards(s)
+	if fs := a.startForwards(s); len(fs) > 0 {
+		if a.forwards == nil {
+			a.forwards = make(map[*session.Session][]*forwarder)
+		}
+		a.forwards[s] = fs
+	}
 }
 
 // buildTerm is the terminal of start, without the tab: a session that dials
