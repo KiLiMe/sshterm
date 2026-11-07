@@ -456,6 +456,48 @@ func pageLabel(key string) string {
 	return key
 }
 
+// vaultDialog asks for the master password once a run: the saved passwords
+// are sealed with it, so without it a host dials with the password typed by
+// hand, or not at all. It can be dismissed, and the vault stays locked.
+func (st *State) vaultDialog(c *myui.Context) {
+	t := c.Theme()
+	open := st.VaultPrompt
+	myui.Modal(c, &open, func() {
+		myui.Column(c).Gap(10).Padding(20).Width(420).Children(func() {
+			myui.Text(c, T("Unlock the vault")).FontSize(16).Bold()
+			myui.Text(c, T("Saved passwords are sealed with the master password, which is never written to the disk.")).
+				FontSize(12).TextColor(t.TextMuted)
+			myui.Form(c, func() {
+				myui.Field(c, T("The master password"), func() {
+					myui.TextInput(c.Key("vault-unlock"), &st.VaultUnlock).Password().OnSubmit(func() {
+						st.Act.Do(st.submitVault)
+					})
+				}).Error(st.VaultUnlockErr)
+			})
+			myui.Row(c).Gap(8).Justify(myui.End).Children(func() {
+				myui.Button(c, T("Later")).OnClick(func() {
+					st.Act.Do(func() { st.VaultPrompt = false })
+				})
+				myui.PrimaryButton(c, T("Unlock")).OnClick(func() {
+					st.Act.Do(st.submitVault)
+				})
+			})
+		})
+	})
+	if !open {
+		st.VaultPrompt = false
+	}
+}
+
+// submitVault takes the password typed into the card to the vault.
+func (st *State) submitVault() {
+	if err := st.Act.UnlockVault(st.VaultUnlock); err != nil {
+		st.VaultUnlockErr = err.Error()
+		return
+	}
+	st.VaultUnlock, st.VaultUnlockErr, st.VaultPrompt = "", "", false
+}
+
 // passwordNote says what seals the saved passwords: the master password
 // when the vault is on, this Windows account when it is not.
 func (st *State) passwordNote() string {

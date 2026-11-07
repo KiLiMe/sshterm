@@ -263,6 +263,12 @@ type State struct {
 	// password itself is never written anywhere.
 	Vault         bool
 	VaultPassword string
+	// VaultPrompt is whether the window is asking for the master password
+	// at start, VaultUnlock what was typed into that card, and
+	// VaultUnlockErr what the vault answered.
+	VaultPrompt    bool
+	VaultUnlock    string
+	VaultUnlockErr string
 
 	// History are the lines typed into the session in front, newest first,
 	// as the history view lists them, and HistoryQuery is the text that

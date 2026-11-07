@@ -46,6 +46,9 @@ func (st *State) view(c *myui.Context) {
 	if st.Ask != nil {
 		st.askDialog(c)
 	}
+	if st.VaultPrompt {
+		st.vaultDialog(c)
+	}
 	if st.About {
 		st.aboutDialog(c)
 	}

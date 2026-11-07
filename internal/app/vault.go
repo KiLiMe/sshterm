@@ -93,6 +93,7 @@ func (a *App) UnlockVault(password string) error {
 		break
 	}
 	a.setVaultPassword(password)
+	a.State.VaultPrompt = false
 	a.Invalidate()
 	return nil
 }

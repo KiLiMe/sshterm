@@ -58,6 +58,9 @@ func Run(o Options) {
 	st.Act = a
 	st.LangLabel = st.LabelOf(st.Settings.Lang)
 	st.LocalShell, _ = defaultShell()
+	// A vault that sealed something is asked for once the window is up: it
+	// is what opens the saved passwords, and the run starts without them.
+	st.VaultPrompt = set.Vault && a.VaultCountSealed() > 0
 
 	mygo.App.WhenReady(func() {
 		a.Win = mygo.NewWindow(mygo.WindowOptions{
