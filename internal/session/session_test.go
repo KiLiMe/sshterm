@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"sshterm/internal/i18n"
+	"sshterm/internal/layout"
 	"sshterm/internal/store"
 )
 
@@ -78,21 +79,43 @@ func TestShowFindsTheTab(t *testing.T) {
 
 func TestSplitNeedsASession(t *testing.T) {
 	set := New()
-	set.Split(false)
+	if set.Split(false) {
+		t.Fatal("an empty window split")
+	}
 	if len(set.Panes) != 1 {
 		t.Fatalf("an empty window split into %d panes", len(set.Panes))
 	}
 	set.Add(newSession("a"))
-	set.Split(true)
-	if len(set.Panes) != 2 || !set.SideBySide {
-		t.Fatalf("split gave %d panes, side by side %v", len(set.Panes), set.SideBySide)
+	if !set.Split(true) {
+		t.Fatal("splitting a pane with a tab in it failed")
 	}
-	if set.Focus != 0 {
-		t.Fatalf("the split moved the keyboard to pane %d", set.Focus)
+	if len(set.Panes) != 2 || set.Layout.Dir != layout.Row {
+		t.Fatalf("split gave %d panes, root %v", len(set.Panes), set.Layout.Dir)
 	}
-	set.Split(false)
-	if len(set.Panes) != 2 || set.SideBySide {
-		t.Fatalf("the second split gave %d panes, side by side %v", len(set.Panes), set.SideBySide)
+	if set.Focus != 1 {
+		t.Fatalf("the split left the keyboard in pane %d, want the new one", set.Focus)
+	}
+	if set.Layout.Second.Pane != set.Panes[1].ID {
+		t.Fatal("the new pane is not the second side of the split")
+	}
+	// The new pane is empty, so there is nothing to split it into.
+	if set.Split(false) {
+		t.Fatal("an empty pane split")
+	}
+	set.Focus = 0 // back to the pane that has the tab
+	if !set.Split(false) {
+		t.Fatal("the second split failed")
+	}
+	if len(set.Panes) != 3 || set.Layout.HasDir(layout.Row) == false {
+		t.Fatalf("the second split gave %d panes", len(set.Panes))
+	}
+	// Four panes is the limit, and the last one is empty anyway.
+	for i := 0; i < 4; i++ {
+		set.Add(newSession("x"))
+		set.Split(true)
+	}
+	if len(set.Panes) > MaxPanes {
+		t.Fatalf("the window grew to %d panes, past the limit of %d", len(set.Panes), MaxPanes)
 	}
 }
 
@@ -323,4 +346,104 @@ func TestCloseClosesTheConnection(t *testing.T) {
 		t.Fatal("Close did not mark the session closed")
 	}
 	_ = errors.New
+}
+
+func TestAddToPutsTheTabInThatPane(t *testing.T) {
+	set := New()
+	a := newSession("a")
+	set.Add(a)
+	set.Split(true)
+	second := set.Panes[1].ID
+	b := shellSession("cmd")
+	set.AddTo(second, b)
+	if set.Panes[1].At() != b {
+		t.Fatal("the tab did not land in the named pane")
+	}
+	if set.Focus != 1 {
+		t.Fatalf("focus is %d, want the pane the tab went to", set.Focus)
+	}
+	c := newSession("c")
+	set.AddTo("nope", c) // an unknown pane takes the focused one
+	if set.Panes[1].At() != c {
+		t.Fatal("an unknown pane did not fall back to the focused one")
+	}
+}
+
+func TestSplitOfSplitsThePaneNamed(t *testing.T) {
+	set := New()
+	set.Add(newSession("a"))
+	set.Split(true) // pane 1, empty
+	p1 := set.Panes[1].ID
+	set.Add(newSession("b")) // b in pane 1
+	set.Focus = 0
+	if !set.SplitOf(p1, false) {
+		t.Fatal("SplitOf failed")
+	}
+	if len(set.Panes) != 3 || set.Panes[2].At() != nil {
+		t.Fatalf("SplitOf gave %d panes", len(set.Panes))
+	}
+	// b's pane is the first side of the new split, so the new one is below.
+	if !set.Layout.HasDir(layout.Col) {
+		t.Fatal("the split is not stacked")
+	}
+	if set.SplitOf("nobody", true) {
+		t.Fatal("SplitOf of a pane that is not there succeeded")
+	}
+}
+
+func TestClosePaneGivesTheTabsToItsNeighbour(t *testing.T) {
+	set := New()
+	a := newSession("a")
+	set.Add(a)
+	set.Split(false)
+	set.Add(newSession("b"))
+	set.Focus = 1
+	set.ClosePane(0)
+	if len(set.Panes) != 1 {
+		t.Fatalf("closing a pane left %d", len(set.Panes))
+	}
+	if got := set.All(); len(got) != 2 {
+		t.Fatalf("the closed pane's tabs did not move: %v", got)
+	}
+	if set.Focus != 0 {
+		t.Fatalf("focus is %d, want the pane that took the place", set.Focus)
+	}
+	if set.Layout == nil || !set.Layout.IsLeaf() {
+		t.Fatalf("the layout did not collapse: %+v", set.Layout)
+	}
+	set.ClosePane(0) // the last pane stays
+	if len(set.Panes) != 1 || len(set.All()) != 2 {
+		t.Fatal("the last pane was closed")
+	}
+}
+
+func TestSnapshotAndRestoreKeepTheShape(t *testing.T) {
+	set := New()
+	set.Add(newSession("a"))
+	set.Split(true)
+	set.AddTo(set.Panes[1].ID, shellSession("cmd"))
+	snap := set.Snapshot()
+	if got := snap.Tabs["p2"]; len(got) != 1 || got[0] != store.ShellID("cmd", false) {
+		t.Fatalf("snapshot of p2 is %v", got)
+	}
+	back := Restore(snap)
+	if len(back.Panes) != 2 || back.Panes[0].ID != "p1" || back.Panes[1].ID != "p2" {
+		t.Fatalf("restored panes %d", len(back.Panes))
+	}
+	if back.Layout == nil || back.Layout.Dir != layout.Row || back.Layout.Ratio != layout.DefaultRatio {
+		t.Fatalf("restored layout %+v", back.Layout)
+	}
+	if n := len(back.All()); n != 0 {
+		t.Fatalf("a restored workspace opened %d tabs by itself", n)
+	}
+	if got := back.Snapshot(); len(got.Tabs) != 2 {
+		t.Fatalf("the restored workspace snapshots %v", got)
+	}
+}
+
+func TestRestoreOfNothingIsOneEmptyPane(t *testing.T) {
+	set := Restore(Snapshot{})
+	if len(set.Panes) != 1 || set.Layout == nil || !set.Layout.IsLeaf() {
+		t.Fatalf("restoring nothing gave %+v", set.Panes)
+	}
 }

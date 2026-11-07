@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"sshterm/internal/session"
 	"sshterm/internal/store"
 )
 
@@ -10,6 +11,7 @@ import (
 // open them again, and then lets every session go.
 func (a *App) onClosed() {
 	a.rememberTabs()
+	a.SaveWorkspace()
 	a.CloseAll()
 }
 
@@ -36,7 +38,79 @@ func (a *App) startup() {
 	case store.StartupShell:
 		a.OpenLocal()
 	default:
-		a.Reopen(a.Settings.Last)
+		// The workspace first: it knows the panes and which tab was where,
+		// which the flat list of the last session cannot say.
+		if !a.RestoreWorkspace() {
+			a.Reopen(a.Settings.Last)
+		}
+	}
+}
+
+// SaveWorkspace writes the shape of the window and the entries its tabs
+// were opened from, so the next run can put every tab back in its pane.
+func (a *App) SaveWorkspace() error {
+	snap := a.Tabs.Snapshot()
+	ws := store.Workspace{Layout: snap.Layout, Tabs: snap.Tabs}
+	if p := a.Tabs.Focused(); p != nil {
+		ws.Focus = p.ID
+	}
+	return store.SaveWorkspace(ws)
+}
+
+// RestoreWorkspace gives the window the panes and tabs of the saved
+// workspace, and reports whether there was one to restore. A saved tab of
+// a host that is no longer in the list is skipped, as are the ones of a
+// shell that cannot be started.
+func (a *App) RestoreWorkspace() bool {
+	ws, err := store.LoadWorkspace()
+	if err != nil || len(ws.Tabs) == 0 {
+		return false
+	}
+	restored := a.takeWorkspace(ws)
+	for _, id := range restored {
+		for _, entry := range ws.Tabs[id] {
+			a.openInto(id, entry)
+		}
+	}
+	if i := a.Tabs.PaneIndex(ws.Focus); i >= 0 {
+		a.Tabs.Focus = i
+	}
+	return true
+}
+
+// takeWorkspace replaces the panes of the window with the saved ones and
+// closes what was open, since a restored workspace starts empty. It
+// reports the pane ids in layout order.
+func (a *App) takeWorkspace(ws store.Workspace) []string {
+	set := session.Restore(session.Snapshot{Layout: ws.Layout, Tabs: ws.Tabs})
+	if set == nil {
+		return nil
+	}
+	a.CloseAll()
+	a.Tabs = set
+	ids := make([]string, 0, len(set.Panes))
+	for _, p := range set.Panes {
+		ids = append(ids, p.ID)
+	}
+	return ids
+}
+
+// openInto opens a tab of an id in a pane, the way a remembered tab is put
+// back where the workspace had it.
+func (a *App) openInto(pane, id string) {
+	switch {
+	case id == store.LocalID:
+		a.startLocal(pane)
+	case strings.HasPrefix(id, "shell:"):
+		rest, _ := strings.CutPrefix(id, "shell:")
+		if strings.HasPrefix(rest, "admin:") {
+			return
+		}
+		a.startShell(pane, rest)
+	default:
+		if i := a.HostIndex(id); i >= 0 {
+			a.ConnectInto(a.Hosts[i], "", pane)
+		}
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
+	"sshterm/internal/layout"
 	"sshterm/internal/session"
 )
 
@@ -49,20 +50,37 @@ func (st *State) view(c *myui.Context) {
 	}
 }
 
-// panesView is the middle of the window: one pane, or two split, each
-// with its own tabs.
+// panesView is the middle of the window: the panes, arranged as the
+// workspace has them, each with its own tabs and the one in front.
 func (st *State) panesView(c *myui.Context) {
-	if len(st.Tabs.Panes) < 2 {
+	if st.Tabs.Layout == nil || len(st.Tabs.Panes) < 2 {
 		st.paneView(c, 0)
 		return
 	}
-	first := func() { st.paneView(c, 0) }
-	second := func() { st.paneView(c, 1) }
-	if st.Tabs.SideBySide {
-		myui.SplitPercent(c, &st.SplitPct, first, second).Fill()
+	st.nodeView(c, st.Tabs.Layout)
+}
+
+// nodeView draws a place in the layout: a leaf is one pane, a split is two
+// places side by side or one above the other, and its ratio is the share of
+// the room the first one takes, which the pointer can drag and a saved
+// workspace keeps.
+func (st *State) nodeView(c *myui.Context, n *layout.Node) {
+	if n == nil {
 		return
 	}
-	myui.SplitVerticalPercent(c, &st.SplitPct, first, second).Fill()
+	if n.IsLeaf() {
+		if i := st.Tabs.PaneIndex(n.Pane); i >= 0 {
+			st.paneView(c, i)
+		}
+		return
+	}
+	first := func() { st.nodeView(c, n.First) }
+	second := func() { st.nodeView(c, n.Second) }
+	if n.Dir == layout.Row {
+		myui.SplitPercent(c, &n.Ratio, first, second).Fill()
+		return
+	}
+	myui.SplitVerticalPercent(c, &n.Ratio, first, second).Fill()
 }
 
 // paneView is one pane: its tabs, and the terminal of the tab in front.

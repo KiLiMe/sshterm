@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	"sshterm/internal/layout"
 	"sshterm/internal/session"
 	"sshterm/internal/store"
 
@@ -290,23 +292,60 @@ var tools = []tool{
 		},
 	},
 	{
-		name:   "layout.split",
-		desc:   "Splits the window into two panes, stacked or side by side.",
-		schema: obj(map[string]any{"side": prop("string", "\"down\" (the default) or \"right\".")}),
+		name: "layout.split",
+		desc: "Splits a pane in two, stacked or side by side; the new pane is empty and takes the keyboard.",
+		schema: obj(map[string]any{
+			"side": prop("string", "\"down\" (the default) or \"right\"."),
+			"pane": prop("string", "The pane to split, by id or index; the focused one when empty."),
+		}),
 		fn: func(a *App, args map[string]any) (any, error) {
-			a.Split(argStr(args, "side") == "right")
+			side := argStr(args, "side") == "right"
+			id := a.paneArg(args, "pane")
+			if id == "" {
+				a.Split(side)
+			} else if !a.Tabs.SplitOf(id, side) {
+				return nil, fmt.Errorf("layout: pane %q cannot be split", id)
+			}
 			a.Invalidate()
-			return map[string]any{"split": a.splitName()}, nil
+			return map[string]any{"split": a.splitName(), "layout": a.Tabs.Layout, "pane": a.Tabs.Focused().ID}, nil
 		},
 	},
 	{
-		name:   "layout.unsplit",
-		desc:   "Back to one pane, closing the tabs of the other.",
+		name: "layout.unsplit",
+		desc: "Closes a pane, giving its tabs to the pane that takes its place; the last pane stays.",
+		schema: obj(map[string]any{
+			"pane": prop("string", "The pane to close, by id or index; the focused one when empty."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			if id := a.paneArg(args, "pane"); id != "" {
+				a.Tabs.ClosePane(a.Tabs.PaneIndex(id))
+			} else {
+				a.Unsplit()
+			}
+			a.Invalidate()
+			return map[string]any{"split": a.splitName(), "layout": a.Tabs.Layout}, nil
+		},
+	},
+	{
+		name:   "workspace.save",
+		desc:   "Saves the shape of the window and the entries of its tabs, which a workspace restore reads back.",
 		schema: obj(nil),
 		fn: func(a *App, _ map[string]any) (any, error) {
-			a.Unsplit()
-			a.Invalidate()
-			return map[string]any{"split": a.splitName()}, nil
+			if err := a.SaveWorkspace(); err != nil {
+				return nil, fmt.Errorf("workspace: %w", err)
+			}
+			return map[string]any{"saved": true, "layout": a.Tabs.Layout}, nil
+		},
+	},
+	{
+		name:   "workspace.restore",
+		desc:   "Opens the panes and tabs of the saved workspace, as a new window does.",
+		schema: obj(nil),
+		fn: func(a *App, _ map[string]any) (any, error) {
+			if !a.RestoreWorkspace() {
+				return nil, errors.New("workspace: nothing saved to restore")
+			}
+			return map[string]any{"layout": a.Tabs.Layout, "split": a.splitName()}, nil
 		},
 	},
 	{
@@ -592,7 +631,7 @@ func (a *App) uiState() map[string]any {
 			})
 		}
 		panes = append(panes, map[string]any{
-			"index": i, "tabs": tabs, "active": p.Current, "focused": i == a.Tabs.Focus,
+			"index": i, "id": p.ID, "tabs": tabs, "active": p.Current, "focused": i == a.Tabs.Focus,
 		})
 	}
 	view := "hosts"
@@ -602,6 +641,7 @@ func (a *App) uiState() map[string]any {
 	return map[string]any{
 		"title":       a.TitleText(),
 		"panes":       panes,
+		"layout":      a.Tabs.Layout,
 		"split":       a.splitName(),
 		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected},
 		"dialog":      a.DialogName(),
@@ -625,12 +665,35 @@ func (a *App) hostView(h host) map[string]any {
 	}
 }
 
-// splitName is how the panes are laid out.
+// paneArg is a pane named on the command line, as its id ("p1") or its
+// index ("0"), empty when the argument is absent or names nothing.
+func (a *App) paneArg(args map[string]any, key string) string {
+	v := strings.TrimSpace(argStr(args, key))
+	if v == "" {
+		return ""
+	}
+	if p := a.Tabs.PaneByID(v); p != nil {
+		return p.ID
+	}
+	if i, err := strconv.Atoi(v); err == nil {
+		if p := a.paneAt(i); p != nil {
+			return p.ID
+		}
+	}
+	return ""
+}
+
+// splitName is how the panes are laid out: none with one pane, the way the
+// root split lies with two, and custom with more, since a row of four is
+// neither right nor down on its own.
 func (a *App) splitName() string {
+	n := a.Tabs.Layout
 	switch {
-	case len(a.Tabs.Panes) < 2:
+	case len(a.Tabs.Panes) < 2 || n == nil || n.IsLeaf():
 		return "none"
-	case a.Tabs.SideBySide:
+	case len(a.Tabs.Panes) > 2:
+		return "custom"
+	case n.Dir == layout.Row:
 		return "right"
 	}
 	return "down"

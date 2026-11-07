@@ -45,7 +45,6 @@ func Run(o Options) {
 		Settings:  set,
 		Remember:  set.SavePasswords,
 		Tabs:      session.New(),
-		SplitPct:  50,
 		PanelOpen: true,
 		Collapsed: map[string]bool{},
 		SortBy:    "name",

@@ -30,9 +30,14 @@ func (a *App) OpenLocal() {
 
 // OpenLocalNew starts another tab of the local shell, even when one is
 // open.
-func (a *App) OpenLocalNew() {
+func (a *App) OpenLocalNew() { a.startLocal("") }
+
+// startLocal starts a tab of the local shell in a pane, empty for the
+// focused one.
+func (a *App) startLocal(pane string) {
 	_, command := defaultShell()
-	a.start(&session.Session{Host: store.Host{Name: "Local shell"}}, terminal.Options{Command: command})
+	a.start(&session.Session{Host: store.Host{Name: "Local shell"}, Pane: pane},
+		terminal.Options{Command: command})
 }
 
 // OpenShell opens a tab of a local shell: "cmd" or "powershell", or
@@ -50,11 +55,15 @@ func (a *App) OpenShell(shell string, admin bool) {
 
 // OpenShellNew starts another tab of a local shell, even when one is
 // open.
-func (a *App) OpenShellNew(shell string) {
+func (a *App) OpenShellNew(shell string) { a.startShell("", shell) }
+
+// startShell starts a tab of a named local shell in a pane, empty for the
+// focused one.
+func (a *App) startShell(pane, shell string) {
 	if shell == "" {
 		return
 	}
-	a.start(&session.Session{Host: store.Host{Name: shell, Shell: shell}},
+	a.start(&session.Session{Host: store.Host{Name: shell, Shell: shell}, Pane: pane},
 		terminal.Options{Command: shellCommand(shell)})
 }
 
@@ -96,19 +105,26 @@ func shellCommand(shell string) []string {
 
 // Connect opens a tab for h, or shows the one already open.
 func (a *App) Connect(h host, password string) {
-	a.connect(h, password, false)
+	a.connect(h, password, false, "")
 }
 
 // ConnectNew dials h in another tab, even when one is open: a second
 // session on the same host is its own login.
 func (a *App) ConnectNew(h host, password string) {
-	a.connect(h, password, true)
+	a.connect(h, password, true, "")
+}
+
+// ConnectInto dials h in another tab and puts it in the named pane, which
+// is how a restored workspace puts a tab back where it was.
+func (a *App) ConnectInto(h host, password, pane string) {
+	a.connect(h, password, true, pane)
 }
 
 // connect is Connect, with fresh telling whether an open tab satisfies
 // the request: it dials off the UI thread and adds the tab once the
-// terminal can be built on it.
-func (a *App) connect(h host, password string, fresh bool) {
+// terminal can be built on it. pane names the pane the tab goes to, empty
+// for the focused one.
+func (a *App) connect(h host, password string, fresh bool, pane string) {
 	if password == "" {
 		// A password the host kept, when it kept one; asking again is what
 		// happens when it did not, or the file came from another account.
@@ -140,7 +156,7 @@ func (a *App) connect(h host, password string, fresh bool) {
 			return
 		}
 		a.Win.Update(func() {
-			s := &session.Session{Host: h, Conn: conn}
+			s := &session.Session{Host: h, Conn: conn, Pane: pane}
 			if err != nil {
 				a.start(s, terminal.Options{Conn: errorConn(err)})
 				return
@@ -186,7 +202,7 @@ func (a *App) start(s *session.Session, opts terminal.Options) {
 		}
 	}
 	s.Term = term
-	a.Tabs.Add(s)
+	a.Tabs.AddTo(s.Pane, s)
 }
 
 // errorConn shows a dial error in the terminal instead of a window that

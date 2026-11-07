@@ -134,8 +134,6 @@ type State struct {
 	// LocalShell is the program the local terminal runs, named as the panel
 	// shows it (`pwsh`, `cmd`), empty when it is not known.
 	LocalShell string
-	// SplitPct is how much of the window the first pane takes.
-	SplitPct float32
 	// Hosts are the saved hosts the panel lists.
 	Hosts []store.Host
 

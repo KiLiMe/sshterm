@@ -4,6 +4,8 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
+
+	"sshterm/internal/layout"
 )
 
 // pick is the icon to draw for a state: the filled one while it shows.
@@ -56,10 +58,10 @@ func (st *State) rail(c *myui.Context) {
 			st.Act.Do(st.Act.OpenLocal)
 		})
 		myui.Spacer(c)
-		railButton(c, iconSplitDown, T("Split down"), len(st.Tabs.Panes) > 1 && !st.Tabs.SideBySide, func() {
+		railButton(c, iconSplitDown, T("Split down"), st.Tabs.Layout.HasDir(layout.Col), func() {
 			st.Act.Do(func() { st.Act.Split(false) })
 		})
-		railButton(c, iconSplitSide, T("Split right"), len(st.Tabs.Panes) > 1 && st.Tabs.SideBySide, func() {
+		railButton(c, iconSplitSide, T("Split right"), st.Tabs.Layout.HasDir(layout.Row), func() {
 			st.Act.Do(func() { st.Act.Split(true) })
 		})
 		railButton(c, pick(st.SettingsOpen, iconGearOn, iconSettings), T("Settings…"), st.SettingsOpen, func() {

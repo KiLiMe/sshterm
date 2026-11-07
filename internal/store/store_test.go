@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"sshterm/internal/layout"
 )
 
 // configDir points the user configuration directory of this test at a
@@ -197,5 +199,79 @@ func TestSecret(t *testing.T) {
 	}
 	if h := (Host{Secret: "not base64!"}); h.SavedPassword() != "" {
 		t.Fatalf("SavedPassword read a broken secret: %q", h.SavedPassword())
+	}
+}
+
+func TestWorkspaceRoundTrip(t *testing.T) {
+	dir := configDir(t)
+	ws := Workspace{
+		Layout: &layout.Node{Dir: layout.Row, Ratio: 40,
+			First: layout.Of("p1"), Second: layout.Of("p2")},
+		Tabs:  map[string][]string{"p1": {"root@a:22"}, "p2": {"local"}},
+		Focus: "p2",
+	}
+	if err := SaveWorkspace(ws); err != nil {
+		t.Fatalf("SaveWorkspace: %v", err)
+	}
+	path, err := WorkspacePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(path, dir) {
+		t.Fatalf("the workspace went to %q, want under %q", path, dir)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("the workspace is %v, want 0600", info.Mode().Perm())
+	}
+	back, err := LoadWorkspace()
+	if err != nil {
+		t.Fatalf("LoadWorkspace: %v", err)
+	}
+	if back.Focus != "p2" || back.Layout.Ratio != 40 {
+		t.Fatalf("workspace read back as %+v", back)
+	}
+	if got := back.Tabs["p1"]; len(got) != 1 || got[0] != "root@a:22" {
+		t.Fatalf("tabs read back as %v", back.Tabs)
+	}
+	if leaves := back.Layout.Leaves(); len(leaves) != 2 || leaves[0] != "p1" {
+		t.Fatalf("layout read back as %v", leaves)
+	}
+}
+
+func TestWorkspaceOfNoFile(t *testing.T) {
+	configDir(t)
+	ws, err := LoadWorkspace()
+	if err != nil {
+		t.Fatalf("LoadWorkspace of nothing: %v", err)
+	}
+	if ws.Layout != nil || len(ws.Tabs) != 0 {
+		t.Fatalf("a window that never saved a workspace read back %+v", ws)
+	}
+}
+
+func TestWorkspaceRepairsItself(t *testing.T) {
+	configDir(t)
+	path, err := WorkspacePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// A split with one side, a share past the drag limit, and no focus.
+	body := `{"layout":{"dir":"row","ratio":3,"first":{"pane":"p1"}},"tabs":{"p1":["local"]}}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := LoadWorkspace()
+	if err != nil {
+		t.Fatalf("LoadWorkspace: %v", err)
+	}
+	if ws.Layout == nil || !ws.Layout.IsLeaf() || ws.Layout.Pane != "p1" {
+		t.Fatalf("a broken layout read back as %+v", ws.Layout)
 	}
 }
