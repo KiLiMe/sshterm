@@ -60,28 +60,23 @@ func (st *State) view(c *myui.Context) {
 // body is what sits between the rails: the panes, and the panel beside them
 // or in a corner of the window, as the dock says.
 func (st *State) body(c *myui.Context) {
+	// The settings are a tab of their own, with the whole width: nothing of
+	// the panel is drawn beside them.
+	if st.SettingsOpen {
+		st.settingsView(c)
+		return
+	}
 	dock := st.PanelDock
-	// The settings need the whole height of the window, and the panel keeps
-	// its own side while they are open.
-	if !st.PanelOpen || st.SettingsOpen {
+	if !st.PanelOpen {
 		dock = ""
 	}
 	left := strings.HasPrefix(dock, "left")
-	// The settings stand where the terminals stand, so that the panel and the
-	// rail still work while they are open.
-	middle := func() {
-		if st.SettingsOpen {
-			st.settingsPage(c)
-			return
-		}
-		st.panesView(c)
-	}
 	if strings.HasSuffix(dock, "top") || strings.HasSuffix(dock, "bottom") {
 		myui.Column(c).Fill().Children(func() {
 			if strings.HasSuffix(dock, "top") {
 				st.dockRow(c, left)
 			}
-			middle()
+			st.panesView(c)
 			if strings.HasSuffix(dock, "bottom") {
 				st.dockRow(c, left)
 			}
@@ -92,10 +87,45 @@ func (st *State) body(c *myui.Context) {
 		if left {
 			st.panel(c)
 		}
-		middle()
+		st.panesView(c)
 		if !left {
 			st.panel(c)
 		}
+	})
+}
+
+// settingsView is the settings as a tab of the window: a strip with the one
+// tab it has, and the page under it. The strip is drawn like a pane's, so
+// that the tab reads as the tab it is; the panel is not beside it, which is
+// what the whole width is for.
+func (st *State) settingsView(c *myui.Context) {
+	t := c.Theme()
+	myui.Column(c).Fill().Background(t.Background).Children(func() {
+		myui.Row(c).Height(36).Shrink(0).FillWidth().Padding(6, 8, 0, 8).Gap(2).
+			AlignItems(myui.Center).Background(t.Surface).
+			BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+			tab := myui.Row(c).Key("settings-tab").Height(26).Shrink(0).
+				Padding(0, 6, 0, 10).Gap(6).Radius(6).AlignItems(myui.Center).
+				Cursor(myui.CursorPointer).Background(t.Background).
+				Border(1, t.Border).Tooltip(T("Settings"))
+			tab.Children(func() {
+				myui.Icon(c, iconGearOn.svg).Size(12, 12).TextColor(t.TextMuted)
+				myui.Text(c, T("Settings")).FontSize(12).SingleLine().TextColor(t.Text)
+				x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).
+					Cursor(myui.CursorPointer).AlignItems(myui.Center).
+					Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
+				if x.Hovered() {
+					x.Background(t.SurfacePressed)
+				}
+				x.Children(func() {
+					myui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
+				})
+				if x.Clicked() {
+					st.CloseSettings(true)
+				}
+			})
+		})
+		st.settingsPage(c)
 	})
 }
 

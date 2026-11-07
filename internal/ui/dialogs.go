@@ -730,7 +730,7 @@ func (st *State) settingsPage(c *myui.Context) {
 				Children(func() {
 					myui.Text(c, T(settingsSections[st.SettingsSection])).FontSize(20).Bold()
 					myui.Spacer(c)
-					myui.Button(c, T("Close")).OnClick(func() { st.CloseSettings(false) })
+					myui.Button(c, T("Close")).OnClick(func() { st.CloseSettings(true) })
 				})
 			myui.Scroll(c).Grow(1).FillHeight().Children(func() {
 				myui.Column(c).FillWidth().Gap(12).Padding(0, 24).Children(func() {
