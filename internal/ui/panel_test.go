@@ -18,19 +18,19 @@ func TestRailOpensThePanelBesideIt(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelDock: "right", PanelView: ViewHosts}
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelDock: "right-top", PanelView: ViewHosts}
 	tt := myui.NewTester(func(c *myui.Context) { st.rail(c, "left") }, 46, 700)
 	tt.Frame()
 	// The rail runs from the top: 8 of padding, 26 for a button, 4 between.
 	tt.ClickAt(23, 8+26+4+13)
-	if !st.PanelOpen || st.PanelView != ViewSessions || st.PanelDock != "left" {
+	if !st.PanelOpen || st.PanelView != ViewSessions || st.PanelDock != "left-top" {
 		t.Fatalf("the rail left the panel open=%v view=%d dock=%q", st.PanelOpen, st.PanelView, st.PanelDock)
 	}
 	// The panel is on the side of the view it shows: the strip and the view
 	// are one setting, so opening a view never leaves them apart.
-	st.PutRail(ViewFiles, "right")
+	st.PutRail(ViewFiles, "right-top")
 	st.railOpens(ViewFiles)
-	if st.PanelDock != "right" {
+	if st.PanelDock != "right-top" {
 		t.Fatalf("the panel is at %q with Files on the right", st.PanelDock)
 	}
 }
@@ -66,7 +66,7 @@ func TestHostRowsAreNotDoubled(t *testing.T) {
 			{Name: "web01", Host: "10.0.0.1", Group: "prod>web"},
 		},
 	}
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock, 600) }, 400, 600)
 	tt.Frame()
 	rows := map[string]int{}
 	for _, s := range tt.Texts() {
@@ -160,7 +160,7 @@ func TestEveryRowBringsTheSameMenu(t *testing.T) {
 	}
 	base := func(act Actions) *State {
 		return &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-			PanelDock: "left", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+			PanelDock: "left-top", SortBy: "name", MenuOpen: -1, MenuSub: -1,
 			Hosts: hosts}
 	}
 	check("Local shell", base(&idle{}))
@@ -182,7 +182,7 @@ func TestANewTabOnAHostRowDialsItAgain(t *testing.T) {
 	defer i18n.Set(was)
 	act := &indexed{}
 	st := &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-		PanelDock: "left", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+		PanelDock: "left-top", SortBy: "name", MenuOpen: -1, MenuSub: -1,
 		Hosts: []store.Host{{Name: "web01", Host: "10.0.0.1"}}}
 	tt := NewPanelTesterFor(st)
 	if err := tt.RightClick("web01"); err != nil {
@@ -204,7 +204,7 @@ func TestTheShellsGroupBringsTheGroupsMenu(t *testing.T) {
 	i18n.Set("en")
 	defer i18n.Set(was)
 	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-		PanelDock: "left", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+		PanelDock: "left-top", SortBy: "name", MenuOpen: -1, MenuSub: -1,
 		Hosts: []store.Host{{Name: "Local shell", Protocol: "shell", Group: "Shell"}}}
 	tt := NewPanelTesterFor(st)
 	if err := tt.RightClick("Shell"); err != nil {
@@ -230,7 +230,7 @@ func (i *indexed) HostIndex(id string) int { return 0 }
 
 // NewPanelTesterFor draws the panel of st in a window of its own.
 func NewPanelTesterFor(st *State) *myui.Tester {
-	return myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
+	return myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock, 600) }, 400, 600)
 }
 
 // TestTheLeftAndTheRightShowAPanelEach: the two sides are separate, so the
@@ -243,7 +243,7 @@ func TestTheLeftAndTheRightShowAPanelEach(t *testing.T) {
 	st := &State{
 		Act: &idle{}, Tabs: session.New(), WindowW: 900, WindowH: 600,
 		MenuOpen: -1, MenuSub: -1,
-		Panels: map[string]int{"left": ViewFiles, "right": ViewSessions},
+		Panels: map[string]int{"left-top": ViewFiles, "right-top": ViewSessions},
 		Hosts:  []store.Host{{Name: "web01", Host: "10.0.0.1"}},
 	}
 	tt := myui.NewTester(func(c *myui.Context) { st.view(c) }, 900, 600)
@@ -255,11 +255,11 @@ func TestTheLeftAndTheRightShowAPanelEach(t *testing.T) {
 	}
 }
 
-// TestTheTopAndTheBottomAreEdgesToo: a view's button and panel can sit on
-// any of the four edges.
-func TestTheTopAndTheBottomAreEdgesToo(t *testing.T) {
+// TestEveryDockIsASideAndAHalf: a view's button and panel can sit on the
+// top or the bottom half of either side.
+func TestEveryDockIsASideAndAHalf(t *testing.T) {
 	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1}
-	for _, edge := range []string{"left", "right", "top", "bottom"} {
+	for _, edge := range []string{"left-top", "left-bottom", "right-top", "right-bottom"} {
 		st.setRailSide(ViewHistory, edge)
 		if got := st.SideOf(ViewHistory); got != edge {
 			t.Fatalf("side of history is %q, want %q", got, edge)
@@ -271,8 +271,8 @@ func TestTheTopAndTheBottomAreEdgesToo(t *testing.T) {
 		if n := len(st.Panels); n != 1 {
 			t.Errorf("history shows on %d edges", n)
 		}
-		if !st.railHas(edge) {
-			t.Errorf("no button on the %s", edge)
+		if !st.railHas(sideOfDock(edge)) {
+			t.Errorf("no button on the %s side", sideOfDock(edge))
 		}
 	}
 }
@@ -281,8 +281,8 @@ func TestTheTopAndTheBottomAreEdgesToo(t *testing.T) {
 // alone.
 func TestClosingAViewTakesItOffItsEdge(t *testing.T) {
 	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1}
-	st.ShowPanel("left", ViewFiles)
-	st.ShowPanel("right", ViewSessions)
+	st.ShowPanel("left-top", ViewFiles)
+	st.ShowPanel("right-bottom", ViewSessions)
 	st.CloseView(ViewSessions)
 	if st.Shown(ViewSessions) {
 		t.Error("the sessions should be gone")

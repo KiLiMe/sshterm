@@ -23,19 +23,15 @@ const (
 // panel is the saved connections or the sessions, and the field that
 // filters them, on one edge of the window: a side is a column, the top and
 // the bottom are a band, and the border is the side the page is on.
-func (st *State) panel(c *myui.Context, view int, edge string) {
+func (st *State) panel(c *myui.Context, view int, dock string, height float32) {
 	t := c.Theme()
 	title, n := st.panelTitle(view)
-	box := myui.Column(c).Key("panel-" + edge).Shrink(0).Background(t.Surface).BorderColor(t.Border)
-	switch edge {
-	case "left":
-		box.Width(272).FillHeight().BorderWidth(0, 1, 0, 0)
-	case "right":
-		box.Width(272).FillHeight().BorderWidth(0, 0, 0, 1)
-	case "top":
-		box.FillWidth().Height(200).BorderWidth(0, 0, 1, 0)
-	default:
-		box.FillWidth().Height(200).BorderWidth(1, 0, 0, 0)
+	box := myui.Column(c).Key("panel-" + dock).Shrink(0).Width(272).Height(height).
+		Background(t.Surface).BorderColor(t.Border)
+	if sideOfDock(dock) == "left" {
+		box.BorderWidth(0, 1, 0, 0)
+	} else {
+		box.BorderWidth(0, 0, 0, 1)
 	}
 	box.Children(func() {
 		myui.Row(c).Padding(12, 12, 2, 14).Shrink(0).Gap(6).AlignItems(myui.Center).Children(func() {

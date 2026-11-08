@@ -16,7 +16,7 @@ import (
 // baseList is a state of the panel with nothing in it, which each test
 // fills with the view it asks about.
 func baseList(act Actions) *State {
-	return &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelDock: "left",
+	return &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelDock: "left-top",
 		SortBy: "name", MenuOpen: -1, MenuSub: -1}
 }
 
@@ -24,7 +24,7 @@ func baseList(act Actions) *State {
 // with mygo's line for a submenu's name and its own "-".
 func menuOf(t *testing.T, st *State, name string) []string {
 	t.Helper()
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock, 600) }, 400, 600)
 	if err := tt.RightClick(name); err != nil {
 		t.Fatalf("right clicking %q: %v", name, err)
 	}

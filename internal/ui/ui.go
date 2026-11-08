@@ -568,12 +568,19 @@ func GroupPath(g string) []string {
 // beside the rail, for an empty or unknown one, since the rail is on the
 // left and the panel it opens belongs beside it.
 func DockName(name string) string {
-	for _, d := range panelDocks {
-		if d.key == name {
-			return name
-		}
+	// The old halves and the whole sides fold onto a dock too: the window
+	// keeps its panels in the top and the bottom half of each side.
+	switch name {
+	case "left", "left-top":
+		return "left-top"
+	case "left-bottom":
+		return "left-bottom"
+	case "right-top":
+		return "right-top"
+	case "right", "right-bottom":
+		return "right-bottom"
 	}
-	return "left"
+	return "left-top"
 }
 
 // viewNames are the names the settings keep of the panel's views, by the

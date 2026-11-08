@@ -2,8 +2,17 @@
 // left and the right can both show something at the same time.
 package ui
 
-// edgeNames are the four edges a view can sit on, in menu order.
-var edgeNames = []string{"left", "right", "top", "bottom"}
+// edgeNames are the four places a panel can sit, in menu order: each side of
+// the window, in its top half or its bottom one.
+var edgeNames = []string{"left-top", "left-bottom", "right-top", "right-bottom"}
+
+// sideOfDock is the side of the window a dock is on.
+func sideOfDock(dock string) string {
+	if len(dock) >= 4 && dock[:4] == "left" {
+		return "left"
+	}
+	return "right"
+}
 
 // panelMap is what each edge shows. A State built the old way — PanelOpen
 // with a PanelView and a PanelDock — is read as one panel on that dock, so
@@ -14,7 +23,7 @@ func (st *State) panelMap() map[string]int {
 		if st.PanelOpen {
 			edge := st.PanelDock
 			if edge == "" {
-				edge = "left"
+				edge = "left-top"
 			}
 			st.Panels[edge] = st.PanelView
 		}
@@ -22,7 +31,7 @@ func (st *State) panelMap() map[string]int {
 	return st.Panels
 }
 
-// EdgeName is whether a name is one of the four edges.
+// EdgeName is whether a name is one of the four docks.
 func EdgeName(name string) bool {
 	for _, e := range edgeNames {
 		if e == name {

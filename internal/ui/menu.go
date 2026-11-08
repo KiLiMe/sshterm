@@ -412,7 +412,7 @@ func (st *State) panelMenu() []menuItem {
 		st.RailOff = [railButtonCount]bool{}
 		st.RailSide = [railButtonCount]string{}
 		st.Panels = nil
-		st.putPanel("left", ViewHosts)
+		st.putPanel("left-top", ViewHosts)
 		st.rememberChrome()
 	}})
 	return out

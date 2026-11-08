@@ -80,8 +80,8 @@ var apiLayout = []tool{
 				a.Invalidate()
 				return a.uiState()["panel"], nil
 			}
-			edge := argStr(args, "side")
-			if edge == "" {
+			edge := ui.DockName(argStr(args, "side"))
+			if argStr(args, "side") == "" {
 				edge = a.SideOf(view)
 			}
 			if !ui.EdgeName(edge) {
@@ -113,7 +113,7 @@ var apiLayout = []tool{
 		desc: "Puts one view's button and its panel on an edge of the window.",
 		schema: obj(map[string]any{
 			"view": prop("string", "hosts (the default), sessions, files, snippets, triggers or history."),
-			"side": prop("string", "left (the default), right, top or bottom."),
+			"side": prop("string", "left-top (the default), left-bottom, right-top or right-bottom."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			view := ui.ParseView(argStr(args, "view"))
@@ -134,13 +134,10 @@ var apiLayout = []tool{
 		name: "panel.dock",
 		desc: "Moves the panel on show to an edge of the window.",
 		schema: obj(map[string]any{
-			"dock": prop("string", "left (the default), right, top or bottom."),
+			"dock": prop("string", "left-top (the default), left-bottom, right-top or right-bottom."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
-			dock := argStr(args, "dock")
-			if dock == "" {
-				dock = "left"
-			}
+			dock := ui.DockName(argStr(args, "dock"))
 			if !ui.EdgeName(dock) {
 				return nil, fmt.Errorf("panel: no dock %q", dock)
 			}

@@ -100,31 +100,45 @@ func (st *State) view(c *myui.Context) {
 	}
 }
 
-// railAndBody lays the window out: a strip on each edge that has buttons, a
-// panel under the strip that shows one, and the page in what is left. The
-// left and the right can each hold a panel, and so can the top and the
-// bottom, which is what the four edges are for.
+// railAndBody lays the window out: a strip on each side that has buttons,
+// the panels of that side beside it, and the page in what is left. A side
+// holds two panels, one above the other, so the left and the right can each
+// show something at the same time.
 func (st *State) railAndBody(c *myui.Context) {
-	myui.Column(c).Fill().Children(func() {
-		st.rail(c, "top")
-		if v, ok := st.panelOn("top"); ok {
-			st.panel(c, v, "top")
+	myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
+		st.rail(c, "left")
+		st.panelsSide(c, "left")
+		st.work(c)
+		st.panelsSide(c, "right")
+		st.rail(c, "right")
+	})
+}
+
+// panelsSide stacks the panels of one side: the top half above the bottom
+// one, and the one that is alone takes the whole side.
+func (st *State) panelsSide(c *myui.Context, side string) {
+	docks := []string{side + "-top", side + "-bottom"}
+	shown := 0
+	for _, dock := range docks {
+		if _, ok := st.panelOn(dock); ok {
+			shown++
 		}
-		myui.Row(c).Fill().Grow(1).AlignItems(myui.Stretch).Children(func() {
-			st.rail(c, "left")
-			if v, ok := st.panelOn("left"); ok {
-				st.panel(c, v, "left")
+	}
+	if shown == 0 {
+		return
+	}
+	height := st.WindowH - 40
+	if shown > 1 {
+		height /= 2
+	}
+	myui.Column(c).Shrink(0).FillHeight().Children(func() {
+		for _, dock := range docks {
+			v, ok := st.panelOn(dock)
+			if !ok {
+				continue
 			}
-			st.work(c)
-			if v, ok := st.panelOn("right"); ok {
-				st.panel(c, v, "right")
-			}
-			st.rail(c, "right")
-		})
-		if v, ok := st.panelOn("bottom"); ok {
-			st.panel(c, v, "bottom")
+			st.panel(c, v, dock, height)
 		}
-		st.rail(c, "bottom")
 	})
 }
 

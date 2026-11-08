@@ -40,10 +40,10 @@ func railButton(c *myui.Context, ic *icon, label string, on bool, fn func()) {
 // railSides are the edges a view can sit on: its button and its panel go
 // together, so this one setting is both.
 var railSides = []struct{ key, label string }{
-	{"left", "Left"},
-	{"right", "Right"},
-	{"top", "Top"},
-	{"bottom", "Bottom"},
+	{"left-top", "Left top"},
+	{"left-bottom", "Left bottom"},
+	{"right-top", "Right top"},
+	{"right-bottom", "Right bottom"},
 }
 
 func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
@@ -174,21 +174,6 @@ func (st *State) rail(c *myui.Context, side string) {
 		return
 	}
 	t := c.Theme()
-	if side == "top" || side == "bottom" {
-		// Across the window the strip is a row of icons, with no room for
-		// names under them.
-		border := [4]float32{1, 0, 0, 0}
-		if side == "top" {
-			border = [4]float32{0, 0, 1, 0}
-		}
-		b := myui.Row(c).Key("rail-"+side).Height(46).FillWidth().Shrink(0).Padding(0, 8, 0, 8).
-			Gap(4).AlignItems(myui.Center).Background(t.Background).
-			BorderWidth(border[0], border[1], border[2], border[3]).BorderColor(t.Border)
-		b.Children(func() {
-			st.railButtons(c, side)
-		})
-		return
-	}
 	width := float32(46)
 	if st.RailLabels {
 		width = 92
@@ -209,7 +194,7 @@ func (st *State) rail(c *myui.Context, side string) {
 // railButtons draws the buttons that belong to one side, in the order they
 // always had.
 func (st *State) railButtons(c *myui.Context, side string) {
-	here := func(slot int) bool { return st.railSideOf(slot) == side }
+	here := func(slot int) bool { return sideOfDock(st.railSideOf(slot)) == side }
 	if here(ViewHosts) {
 		st.railView(c, ViewHosts, T("Saved connections"), iconFolder, iconFolderOn, nil)
 	}
@@ -249,13 +234,15 @@ func (st *State) railButtons(c *myui.Context, side string) {
 	})
 }
 
-// railSideOf is the edge a button sits on: the left, unless it was moved.
+// railSideOf is the dock a button sits on: the left, top half, unless it was
+// moved. A dock is a side and a half, so the panel of a button is always
+// beside it.
 func (st *State) railSideOf(slot int) string {
 	switch st.RailSide[slot] {
-	case "left", "right", "top", "bottom":
+	case "left-top", "left-bottom", "right-top", "right-bottom":
 		return st.RailSide[slot]
 	}
-	return "left"
+	return "left-top"
 }
 
 // setRailSide puts one button on an edge. The panel follows the view it is
@@ -264,9 +251,12 @@ func (st *State) setRailSide(slot int, side string) {
 	if side == "left" {
 		side = ""
 	}
+	if !EdgeName(side) {
+		side = "left-top"
+	}
 	st.RailSide[slot] = side
 	if st.Shown(slot) {
-		st.putPanel(st.railSideOf(slot), slot)
+		st.putPanel(side, slot)
 	}
 }
 
@@ -284,7 +274,7 @@ func (st *State) PutRail(view int, side string) {
 // railHas is whether any button is drawn on that side.
 func (st *State) railHas(side string) bool {
 	for slot := range st.RailOff {
-		if st.RailOff[slot] || st.railSideOf(slot) != side {
+		if st.RailOff[slot] || sideOfDock(st.railSideOf(slot)) != side {
 			continue
 		}
 		return true

@@ -100,7 +100,7 @@ func TestPanelSubmenuHidesThePanel(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelDock: "right", PanelView: ViewHosts}
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelDock: "right-top", PanelView: ViewHosts}
 	tt := band(st.Act.(*idle), st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -177,8 +177,8 @@ func TestPanelSubmenuBringsItBack(t *testing.T) {
 	if !st.PanelOpen || st.PanelView != ViewSnippets {
 		t.Errorf("open=%v view=%d, want the snippets view showing", st.PanelOpen, st.PanelView)
 	}
-	if st.PanelDock != "left" {
-		t.Errorf("the panel sits at %q, want left beside the rail", st.PanelDock)
+	if st.PanelDock != "left-top" {
+		t.Errorf("the panel sits at %q, want the left top beside the rail", st.PanelDock)
 	}
 }
 
@@ -210,8 +210,8 @@ func TestMenuItemTakesTheChoice(t *testing.T) {
 	if st.PanelView != ViewHistory || !st.PanelOpen || !act.hist {
 		t.Errorf("view=%d open=%v refresh=%v, want the history view", st.PanelView, st.PanelOpen, act.hist)
 	}
-	if st.PanelDock != "left" {
-		t.Errorf("the panel sits at %q, want left beside the rail", st.PanelDock)
+	if st.PanelDock != "left-top" {
+		t.Errorf("the panel sits at %q, want the left top beside the rail", st.PanelDock)
 	}
 }
 
@@ -243,8 +243,8 @@ func TestPanelResetGoesBackToTheRailSide(t *testing.T) {
 	if st.RailOff != [railButtonCount]bool{} {
 		t.Errorf("the views are still off: %v", st.RailOff)
 	}
-	if !st.PanelOpen || st.PanelDock != "left" || st.PanelView != ViewHosts {
-		t.Errorf("open=%v dock=%q view=%d, want the panel on the hosts, left", st.PanelOpen, st.PanelDock, st.PanelView)
+	if !st.PanelOpen || st.PanelDock != "left-top" || st.PanelView != ViewHosts {
+		t.Errorf("open=%v dock=%q view=%d, want the panel on the hosts, left top", st.PanelOpen, st.PanelDock, st.PanelView)
 	}
 }
 
@@ -279,7 +279,7 @@ func TestPanelMenuTurnsTheRailOnAndOff(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, PanelDock: "left"}
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, PanelDock: "left-top"}
 	if len(st.RailOff) != railButtonCount {
 		t.Fatalf("the rail has %d slots, want %d", len(st.RailOff), railButtonCount)
 	}

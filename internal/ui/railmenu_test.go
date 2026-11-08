@@ -88,15 +88,15 @@ func TestTheSideIsOneSettingForTheButtonAndThePanel(t *testing.T) {
 	defer i18n.Set(was)
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, MenuOpen: -1, PanelDock: "left"}
-	if st.SideOf(ViewHosts) != "left" {
+	if sideOfDock(st.SideOf(ViewHosts)) != "left" {
 		t.Fatalf("the view starts on the %q", st.SideOf(ViewHosts))
 	}
 	tt := railOf(st)
 	tt.RightClick(i18n.T("Saved connections"))
-	if err := tt.ChooseMenuItem(i18n.T("Move to"), i18n.T("Right")); err != nil {
+	if err := tt.ChooseMenuItem(i18n.T("Move to"), i18n.T("Right top")); err != nil {
 		t.Fatalf("the menu has no Move to: %v", err)
 	}
-	if st.SideOf(ViewHosts) != "right" || st.PanelDock != "right" || !st.PanelOpen {
+	if sideOfDock(st.SideOf(ViewHosts)) != "right" || st.PanelDock != "right-top" || !st.PanelOpen {
 		t.Fatalf("view %q, panel %q, open %v", st.SideOf(ViewHosts), st.PanelDock, st.PanelOpen)
 	}
 	if !act.remembered {
@@ -104,13 +104,13 @@ func TestTheSideIsOneSettingForTheButtonAndThePanel(t *testing.T) {
 	}
 
 	// Another view keeps its own side: one setting per view, not one for all.
-	if st.SideOf(ViewSessions) != "left" {
+	if sideOfDock(st.SideOf(ViewSessions)) != "left" {
 		t.Fatalf("sessions moved too: %q", st.SideOf(ViewSessions))
 	}
 
 	// And back: one call moves the button and the panel together.
-	st.PutRail(ViewHosts, "left")
-	if st.SideOf(ViewHosts) != "left" || st.PanelDock != "left" {
+	st.PutRail(ViewHosts, "left-top")
+	if st.SideOf(ViewHosts) != "left-top" || st.PanelDock != "left-top" {
 		t.Fatalf("back: view %q, panel %q", st.SideOf(ViewHosts), st.PanelDock)
 	}
 }

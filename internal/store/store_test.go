@@ -458,7 +458,7 @@ func TestTheChromeSurvivesTheFile(t *testing.T) {
 		Dock:      "left",
 		PanelOpen: &closed,
 		PanelView: "files",
-		Panels:    map[string]string{"left": "files", "right": "sessions"},
+		Panels:    map[string]string{"left-top": "files", "right-top": "sessions"},
 		Rail:      []string{"local-shell", "settings"},
 	}}
 	if err := SaveSettings(want); err != nil {
@@ -471,7 +471,7 @@ func TestTheChromeSurvivesTheFile(t *testing.T) {
 	if got.UI.PanelOpen == nil || *got.UI.PanelOpen {
 		t.Fatalf("the panel's openness came back as %v, want false", got.UI.PanelOpen)
 	}
-	if got.UI.Panels["left"] != "files" || got.UI.Panels["right"] != "sessions" {
+	if got.UI.Panels["left-top"] != "files" || got.UI.Panels["right-top"] != "sessions" {
 		t.Fatalf("the edges came back as %v, want %v", got.UI.Panels, want.UI.Panels)
 	}
 	if !slices.Equal(got.UI.Rail, want.UI.Rail) {
