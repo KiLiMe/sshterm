@@ -15,6 +15,9 @@ import (
 // history.
 type idle struct {
 	Actions
+	searched      bool
+	searchedOpen  bool
+	edited        string
 	lang          string
 	hist          bool
 	path          string
@@ -69,6 +72,10 @@ func (i *idle) DeleteTrigger(n int)     { i.removed = n }
 func (i *idle) SendHistory(line string) { i.sent = line }
 func (i *idle) Download(path string)    { i.down = path }
 func (i *idle) Upload()                 { i.up = true }
+func (i *idle) OpenSearch()             { i.searchedOpen = true }
+func (i *idle) CloseSearch()            { i.searchedOpen = false }
+func (i *idle) RunSearch()              { i.searched = true }
+func (i *idle) OpenEditor(path string)  { i.edited = path }
 
 // VaultLocked is what the security card asks to know whether to offer the
 // unlock button; these tests never seal anything.

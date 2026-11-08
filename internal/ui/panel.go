@@ -34,6 +34,10 @@ func (st *State) panel(c *myui.Context) {
 			myui.Text(c, strings.ToUpper(title)).FontSize(10).Bold().TextColor(t.TextMuted).
 				Grow(1).SingleLine()
 			myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
+			box := myui.Row(c).Size(20, 20).Radius(4).Shrink(0).
+				Cursor(myui.CursorPointer).Tooltip(T("Search in files"))
+			box.Children(func() { myui.Icon(c, iconSearch.svg).Size(13, 13) })
+			box.OnClick(func() { st.Act.Do(st.Act.OpenSearch) })
 		})
 		st.panelBody(c)
 	})

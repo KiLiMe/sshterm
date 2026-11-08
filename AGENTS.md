@@ -124,7 +124,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
 | `internal/app/actions.go` | 671 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
 | `internal/app/api.go` | 380 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
-| `internal/app/api_*.go` | 55/163/252/138/166/113/85/66/40/48/415 | 62 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
+| `internal/app/api_*.go` | 55/163/252/138/223/113/85/66/40/48/415 | 64 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 529 | `~/.ssh/config`（`sshAliases`/`sshImport` 供导入用）、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 440 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
@@ -150,6 +150,9 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/ui/ui.go` | 726 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
 | `internal/ui/view.go` | 594 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip(c, i, extra...)`/`tab` 画方角分段标签（设置的卡是 `extra`），`tab` 与 `tabMenu` 分开；`findBar`/`closeFind` 是终端的查找条 |
 | `internal/ui/palette.go` | 174 | 命令面板：`commands()` 一张带 `group` 的表、`paletteHits()` 按小写子串过滤、`palette()` 用 `Modal` 画 8 行 `listRow`（跟随选中项滚动、每组一条组名），`openPalette`/`runPalette` |
+| `internal/app/search.go` | 180 | 内容搜索的走目录与 `filterTypes` |
+| `internal/ui/searchPanel.go` | 77 | 搜索卡与结果行 |
+| `internal/store/search.go` | 8 | `SearchHit` |
 | `internal/ui/session.go` | 147 | 会话设置卡：`sessionTab` 是标签条里的那张、`sessionPage` 是终端路径/参数/工作目录/标签与 `SessionForm` 的副本 |
 | `internal/ui/themes.go` | 408 | 窗口主题：`families()` 九个家族各两套 `ink`、`palettes()`（`sync.Once`）、`recolor`、`windowTheme`、`themeMenu`、`settingsPalette`、`PaletteNames`/`PaletteLabel`；终端版 `TerminalThemeFor(key, dark)`/`TerminalTheme(key)`、`ansi` 十六色表、`systemDark`/`SystemDark`、`terminalMenu`、`settingsTermPalette` |
 | `internal/ui/editor.go` | 41 |
@@ -171,14 +174,17 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 测试现状
 
-`go test ./...` 绿，156 个测试。二十三个测试文件：
+`go test ./...` 绿，161 个测试。二十三个测试文件：
 
 - `internal/ui/find_test.go`（1 个）：`TestTheFindFieldOutlivesThePass`——连续画三帧并每帧问 `SearchField.FocusWithin(c)`，守的是「`State` 里存 `Element` 会 panic、必须用 `Handle`」。
+- **文件搜索窗**：文件视图标题右边的放大镜（或工具 `files.find`）打开一张卡（`internal/ui/searchPanel.go` 的 `searchPanelView`）：两行——查询、要走的目录、类型、✕；「区分大小写 / 包含隐藏 / 搜索」。`Act.RunSearch()`（`internal/app/search.go`）在窗口线程外走目录，把 `[]store.SearchHit{Path,Line,Text}` 交回来；`searchContents` 复用名字搜索的预算（4 层、3000 个文件）并只读 4 MB 以内的文件，`filterTypes` 认 `*`、`*.go`、`*.log`、`*/*.log`、`go`。上限 200 行；点一行用编辑器卡打开那个文件。工具：`files.grep {path,query,case,hidden,types}` 直接答结果，`files.find {open,text,path,types,run}` 摆好这张卡。
 - **标签可以钉住**：标签页右键「固定标签页 / 取消固定」→ `Act.TogglePin(pi, ti)`（`internal/app/panes.go`）：钉住的排到窗格最前（同类之间保序，前台仍是原来那页），它不会因为别的标签被钉而移动；`CloseOthers`/`CloseRight` 跳过钉住的，`+`/▾ 与拖动的顺序都跟着模型走；钉住的那页标题左边多一个 6×6 accent 小方块。工具 `sessions.pin {id, on}`；钉在内存里，不落盘。
 - **标签可以自己起名**：标签页右键「重命名…」→ `Act.OpenRename(key)` → `internal/ui/rename.go` 的 `renameDialog`（360 宽的 Modal，`TextInput` 带 AutoFocus，Enter 保存）→ `Act.SaveRename` 调 `Session.SetName`。优先级是 **用户起的名字 → 程序的 OSC 标题（`usefulTitle` 先把「程序自己的路径」丢掉——pwsh 与 cmd 会拿 `C:\\…\\pwsh.exe` 当标题——再 `shortTitle` 截 40 字）→ 主机名**，`TabLabel()` 与 `chrome.go` 的 `TitleText()` 同一条链（清空即回到程序与主机）；工具 `sessions.rename {id, name}`。名字只在内存里，不落盘。
 - **标签名与窗口名都跟着程序走**：程序用 OSC 0/2 起的标题（vim、tmux、ssh、报目录的 shell）经 `opts.OnTitle` 进 `Session.SetTitle`，`TabLabel()` 优先用它（`shortTitle` 截到 40 字，否则一条长标题会把标签条撑开），`Label()` 与 `internal/ui/chrome.go` 的 `TitleText()` 也用它——标签说一套、标题栏说另一套是最像卡死的状态。
 - `internal/ui/editor_test.go`（1 个）：编辑器卡写出路径、刚读进来时不说「未保存」、改过才说。
 - `internal/app/editor_test.go`（2 个）：`OpenEditor`/`SaveEditor`/`CloseEditor` 对本地临时文件往返；读不到的文件也开卡并带错误。
+- `internal/app/search_test.go`（2 个）：`filterTypes` 的写法表；在临时目录里走一遍内容搜索（类型过滤、隐藏文件开关、行号与内容）。
+- `internal/ui/search_test.go`（2 个）：搜索卡画出它的框、按钮触发 `Act.RunSearch`；结果行点一下让 `Act.OpenEditor` 收到那个路径。
 - `internal/ui/tab_pin_test.go`（1 个）：标签页右键菜单里有「固定标签页」，点了会到 `Act.TogglePin`。
 - `internal/ui/rename_test.go`（1 个）：重命名框点名要改的标签，点「Save」交给 `Act.SaveRename`。
 - `internal/app/panes_test.go`（4 个）：`CloseOthers` 留下被点的那一页并在前台、`CloseRight` 只留左边的、`MoveTab` 换位后前台仍是原来那一页、`OpenRename`/`SaveRename` 只改那一页（空名回到原名）（都用 shell 会话，不需要真连接）。

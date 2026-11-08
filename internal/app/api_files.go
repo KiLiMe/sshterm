@@ -59,6 +59,63 @@ var apiFiles = []tool{
 		},
 	},
 	{
+		name: "files.find",
+		desc: "Opens (or closes) the card that looks inside files, with what to look for and where.",
+		schema: obj(map[string]any{
+			"open":  prop("boolean", "True to show the card, false to put it away."),
+			"text":  prop("string", "What the lines must hold."),
+			"path":  prop("string", "The folder to walk."),
+			"types": prop("string", "The types, as *.go; empty takes all of them."),
+			"run":   prop("boolean", "Start the search the boxes describe."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			if !argBoolDefault(args, "open", true) {
+				a.CloseSearch()
+				return map[string]any{"open": false}, nil
+			}
+			a.OpenSearch()
+			if v := argStr(args, "text"); v != "" {
+				a.SearchText = v
+			}
+			if v := argStr(args, "path"); v != "" {
+				a.SearchPath = v
+			}
+			if v := argStr(args, "types"); v != "" {
+				a.SearchTypes = v
+			}
+			if argBool(args, "run") {
+				a.RunSearch()
+			}
+			return map[string]any{"open": true, "text": a.SearchText,
+				"path": a.SearchPath, "types": a.SearchTypes}, nil
+		},
+	},
+	{
+		name:      "files.grep",
+		desc:      "Looks inside the files under a folder for the lines that hold the text.",
+		offThread: true,
+		schema: obj(map[string]any{
+			"id":     prop("string", "The session; empty for the one in front."),
+			"path":   prop("string", "The folder to walk; empty for the session's home."),
+			"query":  prop("string", "The text the lines must hold."),
+			"case":   prop("boolean", "Match case."),
+			"hidden": prop("boolean", "Look in dot files and folders."),
+			"types":  prop("string", "The types, as *.go; empty takes all of them."),
+		}, "query"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			s, err := a.sessionOnUI(argStr(args, "id"))
+			if err != nil {
+				return nil, err
+			}
+			hits, err := a.searchContents(s, argStr(args, "path"), argStr(args, "query"),
+				argBool(args, "case"), argBool(args, "hidden"), argStr(args, "types"))
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"count": len(hits), "hits": hits}, nil
+		},
+	},
+	{
 		name:      "files.download",
 		desc:      "Copies a file of the session in front to this machine, without asking where.",
 		offThread: true,

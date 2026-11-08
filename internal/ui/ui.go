@@ -112,6 +112,12 @@ type Actions interface {
 	// forgets it.
 	RunSnippet(i int)
 	DeleteSnippet(i int)
+	// OpenSearch shows the card that looks inside the files under a
+	// folder, RunSearch asks it for the lines its boxes name, and
+	// CloseSearch puts it away.
+	OpenSearch()
+	CloseSearch()
+	RunSearch()
 	// SearchFiles walks the directory the file view lists, for the rows
 	// that match, empty asks for the directory again.
 	SearchFiles(q string)
@@ -303,6 +309,20 @@ type State struct {
 	// Transfers are the copies in flight and the last ones that ended,
 	// oldest first: the panel shows the newest few under the file view.
 	Transfers []*Transfer
+
+	// SearchOpen is the card that looks inside the files under a folder:
+	// the text, the folder, the two choices and the types, and the lines
+	// it found. SearchAt is the row the keys are on, -1 for none.
+	SearchOpen    bool
+	SearchText    string
+	SearchPath    string
+	SearchTypes   string
+	SearchCase    bool
+	SearchHidden  bool
+	SearchAt      int
+	SearchRunning bool
+	SearchNote    string
+	SearchHits    []store.SearchHit
 
 	// MenuOpen is the menu of the band that shows, -1 for none, and MenuHi
 	// the item of it the pointer or the keys highlighted. MenuButtons are

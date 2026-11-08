@@ -289,6 +289,18 @@ var zh = map[string]string{
 	"Edit default settings… (E)":             "编辑默认设置…(E)",
 	"Runs elevated, which is not built yet.": "以管理员权限运行，还没做。",
 	"[user@]host":                            "[用户@]主机地址",
+
+	"Search in files":        "在文件里搜索",
+	"Search file contents…":  "搜索文件内容…",
+	"Folder to search":       "要搜索的目录",
+	"* or *.go":              "* 或 *.go",
+	"Case":                   "区分大小写",
+	"Hidden":                 "包含隐藏",
+	"Search":                 "搜索",
+	"Searching…":             "正在搜索…",
+	"No hits.":               "没有结果。",
+	"Open a session first.":  "先打开一个会话。",
+	"Type what to look for.": "输入要查找的内容。",
 }
 
 // lang is the language of the interface, "en" or "zh".

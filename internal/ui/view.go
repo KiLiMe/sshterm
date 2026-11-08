@@ -143,8 +143,8 @@ func (st *State) work(c *myui.Context) {
 		st.editorCard(c)
 		return
 	}
-	if st.EditorOpen {
-		st.editorCard(c)
+	if st.SearchOpen {
+		st.searchPanelView(c)
 		return
 	}
 	if !st.SettingsOpen && !st.SessionOpen {
