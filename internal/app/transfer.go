@@ -4,6 +4,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -17,6 +18,32 @@ import (
 	"sshterm/internal/session"
 	"sshterm/internal/ui"
 )
+
+// maxTransfers is how many transfers the app keeps: the copies in flight and
+// the last ones that ended, so a queue of a hundred files does not grow the
+// panel's state without end.
+const maxTransfers = 20
+
+// addTransfer puts a transfer at the end of the list, forgetting the oldest
+// that has ended when the list is full. The copies in flight are never
+// dropped: a cancel has to find them.
+func addTransfer(list []*ui.Transfer, tr *ui.Transfer) []*ui.Transfer {
+	list = append(list, tr)
+	for len(list) > maxTransfers {
+		dropped := false
+		for i, t := range list {
+			if t != tr && t.Ended {
+				list = append(list[:i], list[i+1:]...)
+				dropped = true
+				break
+			}
+		}
+		if !dropped {
+			break
+		}
+	}
+	return list
+}
 
 // Download takes a file of the session in front to this machine, asking
 // where to keep it.
@@ -130,13 +157,27 @@ func (a *App) copyFile(s *session.Session, remote, local string, toLocal bool) e
 			total = info.Size()
 		}
 	}
-	tr := a.startTransfer(name, toLocal, total)
-	if _, err := io.Copy(out, io.TeeReader(in, &progress{a: a, tr: tr})); err != nil {
-		a.report(name, toLocal, err)
+	tr, ctx := a.startTransfer(name, toLocal, total)
+	_, err = io.Copy(out, io.TeeReader(&stopOn{ctx: ctx, r: in}, &progress{a: a, tr: tr}))
+	a.endTransfer(s, tr, ctx.Err(), err)
+	if err != nil {
 		return err
 	}
-	a.finishTransfer(s, tr)
 	return nil
+}
+
+// stopOn is a reader that gives up when its context does, so a cancel ends
+// the copy at the next read instead of at the end of the file.
+type stopOn struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (s *stopOn) Read(b []byte) (int, error) {
+	if err := s.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return s.r.Read(b)
 }
 
 // sftpOf is the SFTP client of a session, an error when it is not a
@@ -149,30 +190,76 @@ func sftpOf(s *session.Session) (*sftp.Client, error) {
 	return c.sftpClient()
 }
 
-// startTransfer puts a transfer in the panel and hands it back for the copy
-// to fill in.
-func (a *App) startTransfer(name string, local bool, total int64) *ui.Transfer {
-	tr := &ui.Transfer{Name: name, Local: local, Total: total}
-	a.Do(func() { a.Transfer = tr })
-	return tr
+// startTransfer puts a transfer in the panel before its first byte, so that
+// a cancel can find it, and hands back the context that ends it.
+func (a *App) startTransfer(name string, local bool, total int64) (*ui.Transfer, context.Context) {
+	ctx, stop := context.WithCancel(context.Background())
+	a.trMu.Lock()
+	a.nextTransfer++
+	tr := &ui.Transfer{ID: a.nextTransfer, Name: name, Local: local, Total: total}
+	if a.trStops == nil {
+		a.trStops = make(map[int]context.CancelFunc)
+	}
+	a.trStops[tr.ID] = stop
+	a.trMu.Unlock()
+	a.Do(func() { a.Transfers = addTransfer(a.Transfers, tr) })
+	return tr, ctx
 }
 
-// finishTransfer marks a transfer done, and the panel's listing stale, since
-// an upload adds a file to it.
-func (a *App) finishTransfer(s *session.Session, tr *ui.Transfer) {
+// endTransfer marks a transfer ended, cancelled or failed, and forgets the
+// way to stop it now that there is nothing left to stop.
+func (a *App) endTransfer(s *session.Session, tr *ui.Transfer, cancelled, err error) {
+	a.trMu.Lock()
+	delete(a.trStops, tr.ID)
+	a.trMu.Unlock()
 	a.Do(func() {
-		tr.Done, tr.Ended = tr.Total, true
-		if a.Files.Key == s.Key() {
-			a.OpenPath(a.Files.Path)
+		switch {
+		case cancelled != nil:
+			tr.Cancelled = true
+		case err != nil:
+			tr.Err = err.Error()
+		default:
+			tr.Done = tr.Total
+			tr.Ended = true
+			if a.Files.Key == s.Key() {
+				a.OpenPath(a.Files.Path)
+			}
 		}
+		tr.Ended = true
 	})
 }
 
-// report puts a copy that failed in the panel, where a dialog would stop the
-// next one for no better reason.
+// CancelTransfer stops the copy with that id, if it is still going: the copy
+// ends at its next read, and the panel says it was cancelled.
+func (a *App) CancelTransfer(id int) {
+	a.trMu.Lock()
+	stop := a.trStops[id]
+	a.trMu.Unlock()
+	if stop != nil {
+		stop()
+	}
+}
+
+// report puts a copy that failed before it started in the panel, where a
+// dialog would stop the next one for no better reason.
 func (a *App) report(name string, local bool, err error) {
-	tr := &ui.Transfer{Name: name, Local: local, Err: err.Error(), Ended: true}
-	a.Do(func() { a.Transfer = tr })
+	r := &ui.Transfer{Name: name, Local: local, Err: err.Error(), Ended: true}
+	a.Do(func() {
+		a.trMu.Lock()
+		a.nextTransfer++
+		r.ID = a.nextTransfer
+		a.trMu.Unlock()
+		a.Transfers = addTransfer(a.Transfers, r)
+	})
+}
+
+// lastTransfer is the newest transfer, nil while there is none: the one
+// transfer the control interface reports under "transfer".
+func (a *App) lastTransfer() *ui.Transfer {
+	if len(a.Transfers) == 0 {
+		return nil
+	}
+	return a.Transfers[len(a.Transfers)-1]
 }
 
 // progress is the write end of a copy: it counts what it sees and tells the

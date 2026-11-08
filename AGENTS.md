@@ -52,6 +52,7 @@ internal/store, internal/i18n -> 无内部依赖
 - **历史**（`internal/app/history.go`）：`relayConn.Write` 调 `recordInput`，按 \r/\n 切行、处理退格（0x7f/0x08）、丢掉控制字符、相邻重复不记，每会话留 `historyMax = 500` 行，存 `%AppData%\sshterm\history.json`（按 `Session.ID()` 分组）。面板 `ViewHistory` 显示最新在前，双击 `SendHistory` → `Term.Send(line + "\r")`。
 - 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go:25`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP，客户端按 `sshConn` 缓存）。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
 - **未分组的 host 只能画一次**：`internal/ui/panel.go` 的 `hostTree` 先 `tree.Hosts = nil` 再 `groupRows(tree)`，因为 `groupRows` 末尾会把根节点的 host 也画一遍，而 `hostTree` 自己还要在 `Ungrouped` 标题下画它们（先前就是重复两行）。`panel_test.go` 的 `TestHostRowsAreNotDoubled` 管着这条。
+- **传输是队列**（`internal/app/transfer.go`）：`State.Transfers` 最老在前、最多 `maxTransfers = 20` 条；`addTransfer` 满了只删 `Ended` 的，在飞的永不丢（取消得找得到）。每条在拷第一个字节前就入队并登记 `App.trStops[id]`（`trMu` 保护），面板的 ✕ 与 `files.cancel` 都调 `App.CancelTransfer(id)` → `context.CancelFunc` → `stopOn` 的下一次读返回 `context.Canceled` → `endTransfer` 标 `Cancelled`、把 `Ended` 置真。`ui.state` 的 `transfer` 仍是最后一条（旧脚本兼容），`transfers` 是全队列。
 - **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。失败的那一刻 `buildTerm` 看到的是 `*failConn`（`conn.go:324`，把错误文本喂给终端后一直阻塞，所以 tab 不会关），顺手 `s.SetDead()`：tab 标 `✕`、状态读「已断开」，别让它假装已连接。
 - 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23。
 - **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
@@ -71,8 +72,8 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 工具表：`internal/app/api.go:35` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:24-32 的 `type tool`）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
 - 其余经 `a.onUI`（api.go:1101）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
-- 51 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete/move` `sessions.list/open/close/focus/input/read/clear/broadcast/colour` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort/dock` `files.open/search/download/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` **必须带 `name`**（`"connection"`，schema 里 `obj(..., "name")`），可带 `tab`（`shell|ssh|telnet|serial|tcp`），`form.fill` 认 `serial/baud/data_bits/parity/stop_bits`；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
-- `ui.state` 顶层还有 `layout`、`files`、`transfer`、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
+- 52 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete/move` `sessions.list/open/close/focus/input/read/clear/broadcast/colour` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort/dock` `files.open/search/download/cancel/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` **必须带 `name`**（`"connection"`，schema 里 `obj(..., "name")`），可带 `tab`（`shell|ssh|telnet|serial|tcp`），`form.fill` 认 `serial/baud/data_bits/parity/stop_bits`；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
+- `ui.state` 顶层还有 `layout`、`files`、`transfers`（队列，最老在前，最多 20 条）、`transfer`（最后一条，旧脚本仍能用）、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
 - `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
 - 无鉴权，只听 loopback；flag 一开，本机任何程序都能驱动窗口。
@@ -109,7 +110,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/run.go` | 109 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 179 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
 | `internal/app/actions.go` | 467 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…） |
-| `internal/app/api.go` | 1435 | 51 个控制工具的 schema 与实现 |
+| `internal/app/api.go` | 1457 | 52 个控制工具的 schema 与实现 |
 | `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 386 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
@@ -124,7 +125,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/snippets.go` | 100 | 片段：增删、`RunSnippet`、`hostForwards` |
 | `internal/app/forward.go` | 103 | 端口转发：`forwarder` 的 listener、`serve`、`pruneForwards` |
 | `internal/app/files.go` | 322 | 文件视图的数据：列目录、SFTP 客户端缓存、目录内搜索 |
-| `internal/app/transfer.go` | 195 | 上传下载：原生对话框、`copyFile`、`progress`、`UploadFiles` |
+| `internal/app/transfer.go` | 282 | 上传下载：原生对话框、`copyFile`、队列（`addTransfer` 留 20 条、在飞的永不丢）、`stopOn` 让取消停在下一次读 |
 | `internal/app/panes.go` | 191 | 本地 shell / 面板数据的桥 |
 | `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
@@ -132,7 +133,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/ui/ui.go` | 592 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
 | `internal/ui/view.go` | 373 | 一帧的全部布局（`nodeView` 递归画折分树） |
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
-| `internal/ui/transfer.go` | 63 | 传输进度条 |
+| `internal/ui/transfer.go` | 86 | 传输队列：最近四行进度、在飞的每行一个 ✕、多出来的报「还有 N 个」 |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
 | `internal/ui/dialogs.go` | 983 | 连接/管理/设置/关于/密码/主机密钥对话框、五个协议页、标签 chips |
 | `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 472/110/385/52 | 右面板（`groupRows` 递归画会话树）、左右轨、菜单栏、标题栏 |
@@ -144,15 +145,17 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 测试现状
 
-`go test ./...` 绿，79 个测试。七个测试文件：
+`go test ./...` 绿，84 个测试。九个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
+- `internal/app/transfer_test.go`（3 个）：传输队列的账本——满了删最老一条已结束的、在飞的永不删（20 条在飞再加一条得 21）、`stopOn` 在 `stop()` 之后的下一次读返回 `context.Canceled`（`io.Copy` 同样停下）。
 - `internal/session/session_test.go`（23 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
 - `internal/store/store_test.go`（18 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、串口帧格式往返（`TestSerialFramingSurvivesTheFile`：7E2 往返、缺省读出 8/None/1、乱值回落）、终端外观往返（`TestTerminalLookSurvivesTheFile`：字体/字号/行高/配色往返，空文件补成 13 与 1）、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
-- `internal/ui/ui_test.go`（11 个）：面板的过滤/排序/分组（纯函数），含按标签筛选、`GroupPath`、嵌套的 `groupTree`、`GroupChoices`、`UngroupHosts`。
+- `internal/ui/ui_test.go`（12 个）：面板的过滤/排序/分组（纯函数），含按标签筛选、`GroupPath`、嵌套的 `groupTree`、`GroupChoices`、`UngroupHosts`。
 - `internal/ui/menu_test.go`（4 个）：`myui.NewTester` 画菜单条 + 弹出菜单，覆盖「视图 → 面板」子菜单（六个视图复选框、六个位置、重置活动布局）与普通条目——**写 UI 单测的模板**（`idle` 嵌 `ui.Actions` 接口只实现用到的方法，`State` 必须带 `Tabs: session.New()` 与 `MenuOpen/MenuSub: -1`；`idle.Do(fn)` 直接 `fn()`，否则走 `st.Act.Do` 的按钮会空指针）。`internal/ui/ui_test.go` 的 `TestPanelMenuShowsTheDock` 直接查 `panelMenu()` 的条目，滑块用 `tick(it)`（复选框）与 `mark(it)`（单选）。
 - `internal/ui/panel_test.go`（3 个）：`TestHostRowsAreNotDoubled` 用 `Tester.Texts()` 数每个字符串出现次数，保证未分组的 host 只画一行（夹具里的 host 名别跟组名撞，否则文本自然出现两次）；`TestRailOpensThePanelBesideIt` 在 46 宽的 `Tester` 里 `ClickAt(23, 8+26+4+13)` 点第二个轨道按钮，断言 `PanelDock` 被锚到 `"left"`、`left-bottom` 不被搬走；`TestRailDropsAViewThatIsOff` 把 `PanelOff[ViewSessions]` 置真，点第二个槽位落到的却是 Files（按钮不画，槽位被下面的顶上）。
+- `internal/ui/transfer_test.go`（2 个）：`Tester` 里画 `transferBar`——在飞的那行有且只有一个 ✕、点了调 `Act.CancelTransfer(id)`（测试替身 `type cancelling struct { idle; stopped []int }`）；六条里只画最新四条 + `T("%d more")`。`Tester.Find` 返回 `(Rect, bool)`（`Rect` 是 `struct{ X, Y, W, H float32 }`，`element.go:530`），点它用 `tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)`——`Rect` 没有 `Click`/`CenterX` 方法。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。
 

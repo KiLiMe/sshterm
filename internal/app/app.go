@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"io"
 	"sync"
 	"time"
@@ -74,6 +75,13 @@ type App struct {
 	// command's echo and its output from firing twice.
 	fired    map[string]bool
 	lastFire map[string]time.Time
+
+	// trStops is how to stop each transfer still in flight, keyed by its
+	// id: a cancel comes from the UI thread while the copy runs elsewhere,
+	// hence trMu. The list itself (ui.Transfers) is the UI thread's.
+	trMu         sync.Mutex
+	trStops      map[int]context.CancelFunc
+	nextTransfer int
 }
 
 // Quit closes the window, which ends the program.

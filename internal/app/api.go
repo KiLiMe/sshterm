@@ -498,6 +498,17 @@ var tools = []tool{
 		},
 	},
 	{
+		name: "files.cancel",
+		desc: "Stops a transfer the panel shows, by the id ui.state gives it.",
+		schema: obj(map[string]any{
+			"id": prop("number", "The transfer's id."),
+		}, "id"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.CancelTransfer(argInt(args, "id"))
+			return map[string]any{"ok": true}, nil
+		},
+	},
+	{
 		name:      "files.upload",
 		desc:      "Copies a file of this machine to the server of the session in front, without asking which.",
 		offThread: true,
@@ -1238,9 +1249,19 @@ func transferState(t *ui.Transfer) any {
 		return nil
 	}
 	return map[string]any{
-		"name": t.Name, "local": t.Local, "done": t.Done, "total": t.Total,
-		"percent": t.Percent(), "err": t.Err, "ended": t.Ended,
+		"id": t.ID, "name": t.Name, "local": t.Local, "done": t.Done, "total": t.Total,
+		"percent": t.Percent(), "err": t.Err, "cancelled": t.Cancelled, "ended": t.Ended,
 	}
+}
+
+// transfersState is the queue: the copies in flight and the last ones that
+// ended, oldest first.
+func transfersState(ts []*ui.Transfer) []any {
+	out := make([]any, 0, len(ts))
+	for _, t := range ts {
+		out = append(out, transferState(t))
+	}
+	return out
 }
 
 // uiState is what the window shows, for the tool that answers with it.
@@ -1279,7 +1300,8 @@ func (a *App) uiState() map[string]any {
 		"split":       a.splitName(),
 		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected, "dock": a.PanelDock},
 		"files":       files,
-		"transfer":    transferState(a.Transfer),
+		"transfers":   transfersState(a.Transfers),
+		"transfer":    transferState(a.lastTransfer()),
 		"dialog":      a.DialogName(),
 		"dialog_tab":  a.NewTab,
 		"dialog_page": a.NewSection,

@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 79 个测试，全绿是底线
+go test ./...                                   # 84 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -42,7 +42,7 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 ## 2. 代码地图（行数，2026-11-08 实测）
 
 ```
-internal/app/api.go          1401   51 个控制工具（最大的文件，最该拆）
+internal/app/api.go          1457   52 个控制工具（最大的文件，最该拆）
 internal/ui/dialogs.go        944   连接/管理/设置/密码/防提示/解锁卡片 + 五个协议页
 internal/session/session.go   773   Pane/Tab/Set 模型（窗格、树、快照）
 internal/ui/ui.go            592   State/Actions/Form/面板过滤排序与分组树
@@ -117,21 +117,23 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（79 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮 |
+| 单测 | `go test ./...`（84 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕ |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |
 
 UI 布局**没有**单测，改布局必须截图核一遍。
 
-2026-11-08 08:24 按第 3 层跑过一次：`/health` 报 51、`/tools` 51 个名字、`ui.state` 的 `result` 有 17 个顶层字段（`broadcast dark dialog dialog_page dialog_tab files history lang layout menu panel panes snippets split title transfer triggers vault`）、`ui.capture` 出 28 KB PNG（空态 + 左轨七图标 + 面板「Shell 会话」三条本地 shell）。APPDATA 指到 `tmp_smoke/appdata`，跑完删掉。
+2026-11-08 08:24 按第 3 层跑过一次：`/health` 报 51、`/tools` 51 个名字、`ui.state` 的 `result` 有 18 个顶层字段（`broadcast dark dialog dialog_page dialog_tab files history lang layout menu panel panes snippets split title transfer transfers triggers vault`）、`ui.capture` 出 28 KB PNG（空态 + 左轨七图标 + 面板「Shell 会话」三条本地 shell）。APPDATA 指到 `tmp_smoke/appdata`，跑完删掉。
+
+09:32 又跑一次（`tmp_xfer/appdata`，52 工具、`ui.state` 多出 `transfers`）：本地 cmd 会话里 `files.download` 失败，面板文件视图顶上一行红字 `↓ readme.txt — this session has no server to cop…`，`ui.state` 里那条是 `{"cancelled":false,"done":0,"ended":true,"err":"this session has no server to copy from","id":1,"local":true,"name":"readme.txt","percent":0,"total":0}`。
 
 ---
 
 ## 5. 还没做（按 roadmap 的顺序）
 
 - **阶段 1 输入与搜索**：Tab 补全（**试过一次、已完整回退**，见 `docs/todo.md` 第一节的排查事实：`sessions.input` 到不了 `relayConn.Write`，键盘走 `terminal.Options.OnKey`，签名 `func(mods ui.Modifiers, key ui.Key) bool`）；终端输出内搜索（mygo Terminal 只有 `Text()` 快照）；路径补全。
-- **阶段 2 文件与传输**：Zmodem（在 `relayConn.Read` 嗅探 `**\x18B00`，先做 sz 接收）；远程→本地拖拽；双栏；传输队列（现在同时只显示一条 `Transfer`）。
+- **阶段 2 文件与传输**：Zmodem（在 `relayConn.Read` 嗅探 `**\x18B00`，先做 sz 接收）；远程→本地拖拽；双栏；传输队列已在 09:30 做完（`State.Transfers` 20 条、每行 ✕ 取消、`files.cancel`），剩下的是上传并发上限与把队列摆到面板底部。
 - **阶段 3 会话组织**：标签颜色已做（`sessions.colour`）；布局预设、标签栏、按标签分组没做。
 - **阶段 4 协议**：ssh-agent 与 passphrase 密钥（现在只有无口令密钥）；`-D` SOCKS5、跳板机密码。
 - **阶段 5 打磨**：字体与主题、快捷键、多窗口（窗口大小与位置不用做：mygo 的 `StateKey: "main"` 已记进 `%AppData%\sshterm\window-state.json`）。
@@ -159,8 +161,8 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 
 ```
 提交     75d1b68 sshterm: the todo and the roadmap point at the tree as it is
-测试     73（app 10 / ui 14 / session 23 / layout 10 / store 16）
-工具     51（internal/app/api.go）
+测试     84（app 13 / ui 20 / session 23 / layout 10 / store 18）
+工具     52（internal/app/api.go）
 规格     go 1.27.3，mygo v0.7.4，无 cgo、无 webview
 发行件   D:\Sou\sshterm\sshterm.exe（-H windowsgui）
 ```

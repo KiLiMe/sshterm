@@ -157,6 +157,8 @@ var zh = map[string]string{
 	"Theme":       "配色",
 	"Dark":        "深色",
 	"Light":       "浅色",
+	"cancelled":   "已取消",
+	"%d more":     "还有 %d 个",
 	"Size":        "字号",
 	"Line height": "行高",
 	"monospace":   "等宽",

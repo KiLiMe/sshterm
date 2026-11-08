@@ -47,11 +47,12 @@
 `git checkout` 换了树，都看不见。可在 `loadDir` 成功后起一个 5 秒的
 轮询（只在面板可见且 `ViewFiles` 时），或在 `Transfer` 结束时自动刷新。
 
-### 5. 传输只有一条
+### 5. 传输条只在文件视图里看得见
 
-`ui.Transfer` 是单槽位（`internal/ui/transfer.go`）：两个文件同时传，
-进度条互相覆盖。改成 `[]Transfer` + 每行一条进度，`files.download`
-返回 index 以便轮询。
+队列已经做了（`State.Transfers` 留 20 条、在飞的每行一个 ✕、`files.cancel`，
+`internal/app/transfer.go` 的 `addTransfer`/`stopOn`），但它画在 `filesView`
+的顶部，别的面板视图与没开面板时看不到；也没有总进度与上传并发上限。
+下一步：把队列摆到窗口底部（全视图可见），并给在飞的多份文件一个并发上限。
 
 ### 6. 搜索结果点不进去
 
@@ -79,7 +80,7 @@
 
 ## 三、技术债
 
-- `internal/app/api.go` 现在 1376 行、51 个工具挤在一个 `var tools []tool`：
+- `internal/app/api.go` 现在 1457 行、52 个工具挤在一个 `var tools []tool`：
   按域拆成 `api_hosts.go` / `api_files.go` / `api_layout.go` 很值得，
   但要在 `tool` 结构稳定之后。
 - `internal/ui/dialogs.go` 926 行，六个对话框 + 五个协议页一个文件；拆分标准同上。
@@ -110,6 +111,6 @@ go vet ./...                     # 干净
 ```
 
 - 内部依赖方向见 `AGENTS.md`，违反即循环导入。
-- 控制接口 51 个工具，`GET /tools` 列出。
+- 控制接口 52 个工具，`GET /tools` 列出。
 - 无桌面验证流程：`$env:APPDATA` 指到 `tmp_*` 目录 → 起
   `-mcp 127.0.0.1:7337` → `POST /call` → `ui.capture` 看像素。

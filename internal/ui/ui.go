@@ -96,6 +96,9 @@ type Actions interface {
 	// UploadFiles sends the files a drag dropped on the panel to the
 	// directory it lists, without asking.
 	UploadFiles(paths []string)
+	// CancelTransfer stops the copy with that id, if it is still going:
+	// the panel's ✕ beside the transfer does it, too.
+	CancelTransfer(id int)
 	// RunSnippet types a snippet into the terminal in front, and DeleteSnippet
 	// forgets it.
 	RunSnippet(i int)
@@ -222,8 +225,9 @@ type State struct {
 	SortBy    string
 	// Files is what the panel's file view lists, of the session in front.
 	Files Files
-	// Transfer is the file on its way now, or how the last one ended.
-	Transfer *Transfer
+	// Transfers are the copies in flight and the last ones that ended,
+	// oldest first: the panel shows the newest few under the file view.
+	Transfers []*Transfer
 
 	// MenuOpen is the menu of the band that shows, -1 for none, and MenuHi
 	// the item of it the pointer or the keys highlighted. MenuButtons are
