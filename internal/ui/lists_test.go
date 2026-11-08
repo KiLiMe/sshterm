@@ -86,7 +86,7 @@ func TestAFileRowOpenDownloadsOrUploads(t *testing.T) {
 		{Name: "src", Dir: true},
 	}}
 	isMenu(t, "a file", menuOf(t, st, "notes.txt"),
-		[]string{i18n.T("Open"), i18n.T("Download…"), i18n.T("Upload…")})
+		[]string{i18n.T("Open"), i18n.T("Download…"), i18n.T("Upload…"), i18n.T("Edit…")})
 }
 
 // TestNoListRowFallsBackToThePanelsMenu: right clicking a row of every view

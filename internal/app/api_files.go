@@ -4,6 +4,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"sshterm/internal/ui"
 	"time"
 )
@@ -85,6 +86,62 @@ var apiFiles = []tool{
 		fn: func(a *App, args map[string]any) (any, error) {
 			a.CancelTransfer(argInt(args, "id"))
 			return map[string]any{"ok": true}, nil
+		},
+	},
+	// files.read is the editor's reading half: the file as text, from the
+	// server the file view is of or from this machine.
+	{
+		name: "files.read",
+		desc: "Read a file of the file view's session as text.",
+		schema: obj(map[string]any{
+			"path": prop("string", "The file's full path."),
+		}, "path"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			path := argStr(args, "path")
+			s := a.Tabs.Active()
+			if s == nil {
+				return nil, errors.New("files: no session is in front")
+			}
+			text, err := a.readFile(s, path)
+			if err != nil {
+				return nil, fmt.Errorf("files: %s: %w", path, err)
+			}
+			return map[string]any{"path": path, "text": text, "bytes": len(text)}, nil
+		},
+	},
+	// files.edit opens the editor card on a file, which is what the file
+	// view's rows do when they are picked.
+	{
+		name: "files.edit",
+		desc: "Open a file in the editor card.",
+		schema: obj(map[string]any{
+			"path": prop("string", "The file's full path."),
+		}, "path"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.OpenEditor(argStr(args, "path"))
+			return map[string]any{"open": a.EditorOpen, "path": a.EditorPath}, nil
+		},
+	},
+	// files.write is the editor's saving half, and an upload of one file.
+	{
+		name: "files.write",
+		desc: "Write text to a file of the file view's session.",
+		schema: obj(map[string]any{
+			"path": prop("string", "The file's full path."),
+			"text": prop("string", "What to put in it."),
+		}, "path", "text"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			path := argStr(args, "path")
+			s := a.Tabs.Active()
+			if s == nil {
+				return nil, errors.New("files: no session is in front")
+			}
+			text := argStr(args, "text")
+			if err := a.writeFile(s, path, text); err != nil {
+				return nil, fmt.Errorf("files: %s: %w", path, err)
+			}
+			a.Invalidate()
+			return map[string]any{"path": path, "bytes": len(text)}, nil
 		},
 	},
 	{

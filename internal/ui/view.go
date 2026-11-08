@@ -64,6 +64,12 @@ func (st *State) view(c *myui.Context) {
 	// Ctrl+Tab walks the tabs of the pane in front, the shift going back, as
 	// a browser does: the strip can be long and the pointer elsewhere.
 	c.OnShortcut(myui.Ctrl, myui.KeyTab, func() { st.Act.Do(func() { st.tabBy(1) }) })
+	if st.EditorOpen {
+		c.OnShortcut(myui.Ctrl, myui.KeyS, func() { st.Act.Do(st.Act.SaveEditor) })
+	}
+	if st.EditorOpen {
+		c.OnShortcut(myui.Ctrl, myui.KeyS, func() { st.Act.Do(st.Act.SaveEditor) })
+	}
 	c.OnShortcut(myui.Ctrl|myui.Shift, myui.KeyTab, func() { st.Act.Do(func() { st.tabBy(-1) }) })
 	// Ctrl+F finds in the terminal in front: the search is the terminal's,
 	// so the bar only says what to look for.
@@ -130,6 +136,14 @@ func (st *State) body(c *myui.Context) {
 // settings are tabs of that strip, so the panel stays beside them and the
 // sessions are one click away.
 func (st *State) work(c *myui.Context) {
+	if st.EditorOpen {
+		st.editorCard(c)
+		return
+	}
+	if st.EditorOpen {
+		st.editorCard(c)
+		return
+	}
 	if !st.SettingsOpen && !st.SessionOpen {
 		st.panesView(c)
 		return

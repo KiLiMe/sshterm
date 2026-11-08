@@ -158,6 +158,9 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 			if m.Item(T("Upload…")).Disabled(!f.Remote).Chosen() {
 				st.Act.Do(st.Act.Upload)
 			}
+			if m.Item(T("Edit…")).Disabled(e.Dir).Chosen() {
+				st.Act.Do(func() { st.Act.OpenEditor(path) })
+			}
 		})
 		if row.Clicked() {
 			st.Act.Do(func() { f.Selected = i })

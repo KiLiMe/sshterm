@@ -129,6 +129,13 @@ type Actions interface {
 	// ImportSSH adds the hosts ~/.ssh/config names and hosts.json does not
 	// have yet, straight into the panel.
 	ImportSSH()
+	// OpenEditor reads the file at path into the editor card: the one on
+	// this machine, or on the server the file view is of.
+	OpenEditor(path string)
+	// SaveEditor writes what the editor holds back to its path.
+	SaveEditor()
+	// CloseEditor puts the card away without writing.
+	CloseEditor()
 	// MoveTab puts the tab at from where to is, in the same pane, and
 	// leaves the tab in front in front: dragging a tab is not opening it.
 	MoveTab(pi, from, to int)
@@ -271,6 +278,13 @@ type State struct {
 	SortBy       string
 	// Files is what the panel's file view lists, of the session in front.
 	Files Files
+	// EditorOpen is the file editor card over the panes: the text of the
+	// file at EditorPath, as it was read (EditorSaved) and as it is now.
+	EditorOpen  bool
+	EditorPath  string
+	EditorText  string
+	EditorSaved string
+	EditorErr   string
 	// Transfers are the copies in flight and the last ones that ended,
 	// oldest first: the panel shows the newest few under the file view.
 	Transfers []*Transfer
