@@ -129,6 +129,9 @@ type Actions interface {
 	// ImportSSH adds the hosts ~/.ssh/config names and hosts.json does not
 	// have yet, straight into the panel.
 	ImportSSH()
+	// MoveTab puts the tab at from where to is, in the same pane, and
+	// leaves the tab in front in front: dragging a tab is not opening it.
+	MoveTab(pi, from, to int)
 	// SaveSession keeps the local shell the window opens: its program,
 	// arguments, folder and tags; empty fields for the system's own.
 	SaveSession(s store.Session)

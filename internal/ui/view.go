@@ -312,6 +312,10 @@ func (st *State) tabBy(step int) {
 	st.Act.Invalidate()
 }
 
+// tabDrag is what a tab carries while it is dragged: which tab, in which
+// pane, so a drop anywhere else can put it there.
+type tabDrag struct{ pi, ti int }
+
 // tabStrip is a pane's tabs, the button that adds one, and the list of the
 // ones the strip is too narrow to show.
 func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
@@ -480,6 +484,17 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 		tab.Background(t.SurfaceHover).BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
 	default:
 		tab.BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
+	}
+	// A tab can be dragged along its strip: the tab it is let go on takes
+	// its place, and a line marks where it would land.
+	tab.Drag(tabDrag{pi: pi, ti: ti})
+	if d, ok := myui.DragOver[tabDrag](tab); ok && d.pi == pi && d.ti != ti {
+		tab.DrawOver(func(p *myui.Painter, r myui.Rect) {
+			p.Fill(myui.Rect{X: r.X, Y: r.Y, W: 2, H: r.H}, t.Accent, 0)
+		})
+	}
+	if d, ok := myui.Drop[tabDrag](tab); ok && d.pi == pi && d.ti != ti {
+		st.Act.Do(func() { st.Act.MoveTab(pi, d.ti, ti) })
 	}
 	tab.Children(func() {
 		if st.Count(s.ID()) > 1 {

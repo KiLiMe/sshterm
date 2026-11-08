@@ -52,3 +52,25 @@ func TestCloseRightKeepsWhatIsToTheLeft(t *testing.T) {
 		t.Errorf("kept %q, want one", got)
 	}
 }
+
+// TestMovingATabKeepsTheFrontOne drags a tab along its strip: the order
+// changes and the tab that was in front is still in front.
+func TestMovingATabKeepsTheFrontOne(t *testing.T) {
+	a := shellTabs("one", "two", "three")
+	p := a.PaneAt(0)
+	p.Current = 2
+	a.MoveTab(0, 0, 2)
+	got := ""
+	for i, s := range p.Tabs {
+		if i > 0 {
+			got += ","
+		}
+		got += s.Host.Name
+	}
+	if got != "two,three,one" {
+		t.Fatalf("after the move the tabs are %s, want two,three,one", got)
+	}
+	if p.At().Host.Name != "three" {
+		t.Fatalf("the tab in front is %q, want three", p.At().Host.Name)
+	}
+}

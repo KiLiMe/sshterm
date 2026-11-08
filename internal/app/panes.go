@@ -106,6 +106,26 @@ func (a *App) CloseAll() { a.Tabs.CloseAll(); a.afterClose() }
 
 // CloseOthers closes every tab of a pane but one: the menu offers it on the
 // tab the pointer is on, which is the one that stays.
+// MoveTab puts the tab at from where to is, in the same pane. The tab in
+// front stays in front: moving a tab is not switching to it.
+func (a *App) MoveTab(pi, from, to int) {
+	p := a.PaneAt(pi)
+	if p == nil || from == to || from < 0 || to < 0 || from >= len(p.Tabs) || to >= len(p.Tabs) {
+		return
+	}
+	front := p.At()
+	s := p.Tabs[from]
+	p.Tabs = append(p.Tabs[:from], p.Tabs[from+1:]...)
+	p.Tabs = append(p.Tabs[:to], append([]*session.Session{s}, p.Tabs[to:]...)...)
+	for i, t := range p.Tabs {
+		if t == front {
+			p.Current = i
+			break
+		}
+	}
+	a.Invalidate()
+}
+
 func (a *App) CloseOthers(pi, keep int) {
 	p := a.PaneAt(pi)
 	if p == nil || keep < 0 || keep >= len(p.Tabs) {
