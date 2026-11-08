@@ -24,6 +24,9 @@ type Settings struct {
 	// TermTheme is "light" or "dark" for the terminal's colors, whatever
 	// the window's theme is; empty follows the window.
 	TermTheme string `json:"termTheme,omitempty"`
+	// TermPalette is the palette of the terminal's colors, apart from the
+	// window's: a key of ui.PaletteNames, empty to follow the window.
+	TermPalette string `json:"termPalette,omitempty"`
 	// Palette is the name of the window's colors (see internal/ui/themes.go):
 	// empty is mygo's own light and dark looks.
 	Palette string `json:"palette,omitempty"`

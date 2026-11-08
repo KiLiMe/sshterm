@@ -119,6 +119,7 @@ func (st *State) menuItems(i int) []menuItem {
 		return []menuItem{
 			{label: T("Panel"), sub: st.panelMenu()},
 			{label: T("Theme"), sub: st.themeMenu()},
+			{label: T("Terminal theme"), sub: st.terminalMenu()},
 		}
 	default:
 		return []menuItem{

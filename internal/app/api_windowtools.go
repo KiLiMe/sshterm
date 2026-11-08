@@ -22,6 +22,7 @@ var apiWindowtools = []tool{
 				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme,
 				"palette": a.Settings.Palette, "palette_label": ui.PaletteLabel(a.Settings.Palette),
+				"term_palette": a.Settings.TermPalette, "term_palette_label": ui.PaletteLabel(a.Settings.TermPalette),
 				"palettes": ui.PaletteNames(),
 				"hosts":    path,
 			}, nil
@@ -31,14 +32,15 @@ var apiWindowtools = []tool{
 		name: "settings.set",
 		desc: "Changes a setting.",
 		schema: obj(map[string]any{
-			"lang":        prop("string", "\"en\" or \"zh\"."),
-			"remember":    prop("boolean", "Whether passwords are kept."),
-			"startup":     prop("string", "\"none\", \"last\" or \"shell\"."),
-			"font":        prop("string", "Family of the terminal's text: monospace when empty."),
-			"font_size":   prop("number", "Size of that text in DIPs, 9 to 28."),
-			"line_height": prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
-			"theme":       prop("string", "\"light\", \"dark\", or empty to follow the window."),
-			"palette":     prop("string", "Name of the window's colors, empty for mygo's own; settings.get lists them."),
+			"lang":         prop("string", "\"en\" or \"zh\"."),
+			"remember":     prop("boolean", "Whether passwords are kept."),
+			"startup":      prop("string", "\"none\", \"last\" or \"shell\"."),
+			"font":         prop("string", "Family of the terminal's text: monospace when empty."),
+			"font_size":    prop("number", "Size of that text in DIPs, 9 to 28."),
+			"line_height":  prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
+			"theme":        prop("string", "\"light\", \"dark\", or empty to follow the window."),
+			"palette":      prop("string", "Name of the window's colors, empty for mygo's own; settings.get lists them."),
+			"term_palette": prop("string", "Name of the terminal's colors, empty to follow the window's palette."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			if l := argStr(args, "lang"); l != "" {
@@ -98,11 +100,25 @@ var apiWindowtools = []tool{
 				}
 				a.Palette(name)
 			}
+			if _, ok := args["term_palette"]; ok {
+				name := argStr(args, "term_palette")
+				if name != "" {
+					known := false
+					for _, p := range ui.PaletteNames() {
+						known = known || p == name
+					}
+					if !known {
+						return nil, fmt.Errorf("settings: no palette called %q", name)
+					}
+				}
+				a.TerminalPalette(name)
+			}
 			a.SaveSettings()
 			a.Invalidate()
 			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords, "startup": a.Settings.StartupMode(),
 				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
-				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme, "palette": a.Settings.Palette}, nil
+				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme, "palette": a.Settings.Palette,
+				"term_palette": a.Settings.TermPalette}, nil
 		},
 	},
 	{

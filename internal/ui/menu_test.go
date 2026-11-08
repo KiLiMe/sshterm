@@ -14,13 +14,14 @@ import (
 // history.
 type idle struct {
 	Actions
-	lang     string
-	hist     bool
-	path     string
-	settings bool
-	local    bool
-	split    bool
-	palette  string
+	lang        string
+	hist        bool
+	path        string
+	settings    bool
+	local       bool
+	split       bool
+	palette     string
+	termPalette string
 }
 
 func (i *idle) Invalidate()                  {}
@@ -31,6 +32,7 @@ func (i *idle) OpenSettings()                { i.settings = true }
 func (i *idle) OpenLocal()                   { i.local = true }
 func (i *idle) SyncTitle(s *session.Session) {}
 func (i *idle) RememberUI()                  {}
+func (i *idle) TerminalPalette(n string)     { i.termPalette = n }
 func (i *idle) Split(sideBySide bool) {
 	i.split = true
 }

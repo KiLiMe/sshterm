@@ -125,12 +125,12 @@ func TestTerminalLookSurvivesTheFile(t *testing.T) {
 	if s := LoadSettings("en"); s.FontSize != DefaultFontSize || s.LineHeight != DefaultLineHeight {
 		t.Fatalf("settings from nowhere have a size of %v and a row height of %v", s.FontSize, s.LineHeight)
 	}
-	want := Settings{Lang: "en", Font: "Cascadia Mono", FontSize: 16, LineHeight: 1.25, TermTheme: "light"}
+	want := Settings{Lang: "en", Font: "Cascadia Mono", FontSize: 16, LineHeight: 1.25, TermTheme: "light", Palette: "nord-dark", TermPalette: "dracula-dark"}
 	if err := SaveSettings(want); err != nil {
 		t.Fatalf("SaveSettings: %v", err)
 	}
 	got := LoadSettings("zh")
-	if got.Font != want.Font || got.FontSize != want.FontSize || got.LineHeight != want.LineHeight || got.TermTheme != want.TermTheme {
+	if got.Font != want.Font || got.FontSize != want.FontSize || got.LineHeight != want.LineHeight || got.TermTheme != want.TermTheme || got.Palette != want.Palette || got.TermPalette != want.TermPalette {
 		t.Fatalf("the terminal's look came back as %+v, want %+v", got, want)
 	}
 }

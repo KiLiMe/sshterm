@@ -125,7 +125,7 @@
       自己记（`internal/app/run.go:72`），落 `%AppData%\sshterm\window-state.json`
       （`main` 与 `connection-dialog` 两条，含最大化状态）
 - [x] **字体、字号、行高、配色** — 设置→常规→终端（`settings.json` 的 `font`/`fontSize`/`lineHeight`/`termTheme`；`App.applyLook()` 对已开的终端立即生效）；窗口的字体仍是 mygo 的默认，只换了终端
-- [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外加 `Default`（跟系统）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`。**终端跟着窗口主题走**：`ui.TerminalTheme(key)` 给出同家族的背景/前景/光标与十六色（`ansi` 表），`termLook()` 里 `termTheme` 三档仍是显式覆盖
+- [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外加 `Default`（跟系统）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`。**终端默认跟着窗口主题，也可另选一套**：`ui.TerminalTheme(key)` 给出同家族的背景/前景/光标与十六色（`ansi` 表）；`视图 → 终端主题 ▸` 与设置里的「终端配色」写 `settings.json` 的 `termPalette`（首项「跟随窗口主题」= 空），`termLook()` 的优先级是 `termPalette` → `termTheme` 三档 → 窗口的 `palette`，`Act.Palette`/`Act.TerminalPalette` 都即时 `applyLook()`
       **没做**：自定义主题（用户自备 JSON）
 - [x] **界面配置保存** — 面板的位置与开关、面板的视图、轨道上关掉的按钮存进 `settings.json` 的 `ui`（`App.RememberUI()` 在每次工具调用后与关窗时写，UI 改动调 `st.rememberChrome()`），启动时 `newApp` 回灌；主题与字体本来就在 `settings.json`
 - [ ] 快捷键表与自定义（现在散在 `menu.go` 与 `view.go`）

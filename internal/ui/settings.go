@@ -182,24 +182,7 @@ func (st *State) settingsTerminal(c *myui.Context) {
 	})
 	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
 		myui.Text(c, T("Terminal theme")).Width(90)
-		// The options are the labels the select shows, so the choice is
-		// found by the label that came back, as the panel's place is.
-		labels := []string{T("Follow window"), T("Dark"), T("Light")}
-		keys := []string{"", "dark", "light"}
-		now := 0
-		for i, k := range keys {
-			if k == st.Settings.TermTheme {
-				now = i
-			}
-		}
-		pick := labels[now]
-		if myui.Select(c, &pick, labels).Width(160).Changed() {
-			for i, l := range labels {
-				if l == pick {
-					st.Settings.TermTheme = keys[i]
-				}
-			}
-		}
+		st.settingsTermPalette(c)
 	})
 	st.settingsNote(c, "The font, its size and the colors of the terminal: the open ones change at once, and the next ones start this way.")
 }

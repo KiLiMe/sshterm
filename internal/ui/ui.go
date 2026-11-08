@@ -111,9 +111,12 @@ type Actions interface {
 	// TabColor paints the tab of a host with a name of tabColors, empty for
 	// the colour of the theme.
 	TabColor(id, color string)
-	// Palette is the name of the window's colours (a themeNames entry), empty
-	// for mygo's own; it is remembered in the settings.
+	// Palette is the name of the window's colours (a palette key), empty for
+	// mygo's own; it is remembered in the settings.
 	Palette(name string)
+	// TerminalPalette is the palette of the terminal's colours, apart from
+	// the window's: empty follows the window.
+	TerminalPalette(name string)
 	// RememberUI keeps the panel's side and view, whether it is up, and the
 	// rail buttons that are off, so the next start opens the same way.
 	RememberUI()

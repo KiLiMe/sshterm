@@ -66,6 +66,20 @@ func (a *App) Palette(name string) {
 	a.Invalidate()
 }
 
+// TerminalPalette is the terminal's colors apart from the window's: the
+// palette it names, empty to follow the window.
+func (a *App) TerminalPalette(name string) {
+	if a.Settings.TermPalette == name {
+		return
+	}
+	a.Settings.TermPalette = name
+	if err := store.SaveSettings(a.Settings); err != nil {
+		log.Printf("save settings: %v", err)
+	}
+	a.applyLook()
+	a.Invalidate()
+}
+
 // RememberUI keeps the chrome the window shows now, so the next start opens
 // the same way: the panel's side and view, whether it is up, and the rail
 // buttons that are turned off.

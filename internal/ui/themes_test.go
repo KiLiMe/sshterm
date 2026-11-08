@@ -146,3 +146,45 @@ func TestTheChromeNamesRoundTrip(t *testing.T) {
 		t.Error("a view slot has a name of its own")
 	}
 }
+
+// TestTheTerminalHasAPaletteOfItsOwn is the point of the second menu: the
+// terminal can wear another family than the window, and going back to the
+// window's is one radio with an empty key.
+func TestTheTerminalHasAPaletteOfItsOwn(t *testing.T) {
+	act := &idle{}
+	st := &State{Act: act, Settings: store.Settings{Palette: "github-dark", TermPalette: "nord-dark"}}
+	items := st.terminalMenu()
+	ticked := -1
+	for i, it := range items {
+		if !it.radio {
+			t.Fatalf("item %d is not a radio", i)
+		}
+		if it.checked {
+			if ticked >= 0 {
+				t.Fatalf("two items ticked: %d and %d", ticked, i)
+			}
+			ticked = i
+		}
+	}
+	if ticked < 0 {
+		t.Fatal("nothing ticked")
+	}
+	if got, want := items[ticked].label, "Nord "+T("Dark"); got != want {
+		t.Fatalf("ticked %q, want %q", got, want)
+	}
+	// The window's row does not follow the terminal's, and the other way
+	// round: the two lists are separate.
+	ticked = -1
+	for i, it := range st.themeMenu() {
+		if it.checked {
+			ticked = i
+		}
+	}
+	if ticked < 0 || st.themeMenu()[ticked].label != "GitHub "+T("Dark") {
+		t.Errorf("the window's menu ticks %d, want GitHub dark", ticked)
+	}
+	items[0].run()
+	if act.termPalette != "" {
+		t.Errorf("following the window asked for %q, want empty", act.termPalette)
+	}
+}
