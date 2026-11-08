@@ -335,6 +335,14 @@ func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 	// A program's bell rings the machine's own sound, unless the settings
 	// say a busy build should keep quiet; it runs on the terminal's
 	// goroutine, so the settings are read on the window's.
+	opts.CopyOnSelect = terminal.CopyOnSelectNone
+	if a.Settings.CopyOnSelect {
+		opts.CopyOnSelect = terminal.CopyOnSelectClipboard
+	}
+	opts.RightClick, _ = rightClickOf(a.Settings.RightClick)
+	if mb := a.Settings.Scrollback; mb > 0 {
+		opts.Scrollback = mb << 20
+	}
 	opts.OnBell = func() {
 		a.Do(func() {
 			if a.bellEnabled() {

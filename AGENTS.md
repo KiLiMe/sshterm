@@ -74,6 +74,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 模态对话框是**独立窗口**（`internal/app/app.go:131-170` 的 `openDialog`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 - **新建会话窗口只给能用的页**（`internal/ui/dialogs.go` 的 `pages`）：左树只有「会话」「终端」「SSH」三项，`dialogPage` 按 `NewSection` 分派（`session` → 协议页，`terminal` → `terminalFields`，`ssh` → `algorithmFields`）；终端页只有 TERM 一个字段（`ptyTerm` 把它交给 `RequestPty`，空则 `xterm-256color`），`System`/`Charset` 还在 `hosts.json` 里但**不再显示**——没有任何代码读它们；终端页只对 SSH 显示（`hasTerminal`），SSH 算法页只对 SSH 显示，切到 shell/telnet/串口时 `ChooseTab` 把人送回会话页。五个协议页本身：`shellPage`（程序/参数/目录）、`sshPage`（名称/主机/端口/颜色/分组/标签/描述/SFTP/隧道/凭据，telnet 复用但只留名称/主机/端口/颜色/分组/标签/描述 + 明文提示）、`serialPage`、`tcpPage`。
 - **SSH 算法按主机给**：`Host.Kex`/`Mac`/`Cipher`/`HostKey` 是逗号分隔的算法名（`hosts.json` 的 `kex`/`mac`/`cipher`/`hostKey`），`internal/app/ssh.go` 的 `algorithmList` 切开、`dialClient` 里填进 `ssh.ClientConfig` 的 `Config.KeyExchanges`/`Ciphers`/`MACs` 与 `HostKeyAlgorithms`；**提交时用 `checkAlgorithms` 对 `ssh.SupportedAlgorithms()` 校验**，因为库对不认识的算法是静默丢弃、握手只报「没有共同算法」。校验失败走 `failForm`，它会把对话框切到字段所在的页（`sectionOf`），否则错误写在没人看的页上（踩过）。`hosts.add`/`form.fill`/`settings` 工具与 `hostView` 都认 `kex`/`mac`/`cipher`/`host_key`。
+- **指针与滚轮**（`settings.json` 的 `copyOnSelect`/`rightClick`/`scrollback`，设置→常规→终端的四行与三行）：`copyOnSelect` 让选中即复制（`Options.CopyOnSelect = CopyOnSelectClipboard`）；`rightClick` 是 `menu`（缺省）、`paste`、`copy`、`copyOrPaste`，由 `internal/app/termclick.go` 的 `rightClickOf` 翻成 `terminal.RightClick*`；`scrollback` 是保留多少 MB 输出（0 用库自己的 10 MB，`opts.Scrollback = mb << 20`）。三者都在 `buildTerm` 里落到新终端，**已经开着的不会换**（`applyLook` 只换字体与配色）。工具 `settings.get/set` 的 `copy_on_select`/`right_click`/`scrollback`（右键名与 0–100 MB 都校验）。
 - **会话日志**：`Settings.Log`/`LogDir`（`settings.json` 的 `log`/`logDir`，目录空则 `%AppData%\sshterm\logs`）开着时，`buildTerm` 把 `opts.Conn` 再包一层 `internal/app/log.go` 的 `logConn`（在 relay 外面，广播写出去的不再记进来），`Read` 把读到的东西原样追加进文件，`Close` 关文件；文件名是 `logFileName(session.Key())`——非字母数字换成 `-`、后面接 `yyyymmdd-hhmmss.log`，同一主机的第二个会话不会覆盖第一个。**本地 shell 不记**：它的程序没有可读的管道（`Options.Command`），只有 `Conn` 才有字节可看。设置页的「日志」卡与 `settings.get/set` 的 `log`/`log_dir` 是入口。
 
 ## 控制接口（自检主力）
@@ -174,7 +175,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 测试现状
 
-`go test ./...` 绿，161 个测试。二十三个测试文件：
+`go test ./...` 绿，163 个测试。二十三个测试文件：
 
 - `internal/ui/find_test.go`（1 个）：`TestTheFindFieldOutlivesThePass`——连续画三帧并每帧问 `SearchField.FocusWithin(c)`，守的是「`State` 里存 `Element` 会 panic、必须用 `Handle`」。
 - **文件搜索窗**：文件视图标题右边的放大镜（或工具 `files.find`）打开一张卡（`internal/ui/searchPanel.go` 的 `searchPanelView`）：两行——查询、要走的目录、类型、✕；「区分大小写 / 包含隐藏 / 搜索」。`Act.RunSearch()`（`internal/app/search.go`）在窗口线程外走目录，把 `[]store.SearchHit{Path,Line,Text}` 交回来；`searchContents` 复用名字搜索的预算（4 层、3000 个文件）并只读 4 MB 以内的文件，`filterTypes` 认 `*`、`*.go`、`*.log`、`*/*.log`、`go`。上限 200 行；点一行用编辑器卡打开那个文件。工具：`files.grep {path,query,case,hidden,types}` 直接答结果，`files.find {open,text,path,types,run}` 摆好这张卡。
@@ -183,6 +184,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - **标签名与窗口名都跟着程序走**：程序用 OSC 0/2 起的标题（vim、tmux、ssh、报目录的 shell）经 `opts.OnTitle` 进 `Session.SetTitle`，`TabLabel()` 优先用它（`shortTitle` 截到 40 字，否则一条长标题会把标签条撑开），`Label()` 与 `internal/ui/chrome.go` 的 `TitleText()` 也用它——标签说一套、标题栏说另一套是最像卡死的状态。
 - `internal/ui/editor_test.go`（1 个）：编辑器卡写出路径、刚读进来时不说「未保存」、改过才说。
 - `internal/app/editor_test.go`（2 个）：`OpenEditor`/`SaveEditor`/`CloseEditor` 对本地临时文件往返；读不到的文件也开卡并带错误。
+- `internal/app/termclick_test.go`（1 个）：`rightClickOf` 的四个名字与未知名字。
 - `internal/app/search_test.go`（2 个）：`filterTypes` 的写法表；在临时目录里走一遍内容搜索（类型过滤、隐藏文件开关、行号与内容）。
 - `internal/ui/search_test.go`（2 个）：搜索卡画出它的框、按钮触发 `Act.RunSearch`；结果行点一下让 `Act.OpenEditor` 收到那个路径。
 - `internal/ui/tab_pin_test.go`（1 个）：标签页右键菜单里有「固定标签页」，点了会到 `Act.TogglePin`。

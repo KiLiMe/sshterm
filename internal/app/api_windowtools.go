@@ -23,12 +23,15 @@ var apiWindowtools = []tool{
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme,
 				"palette": a.Settings.Palette, "palette_label": ui.PaletteLabel(a.Settings.Palette),
 				"term_palette": a.Settings.TermPalette, "term_palette_label": ui.PaletteLabel(a.Settings.TermPalette),
-				"bell":     a.Settings.Bell,
-				"log":      a.Settings.Log,
-				"log_dir":  a.Settings.LogDir,
-				"session":  a.sessionState(),
-				"palettes": ui.PaletteNames(),
-				"hosts":    path,
+				"bell":           a.Settings.Bell,
+				"copy_on_select": a.Settings.CopyOnSelect,
+				"right_click":    a.Settings.RightClick,
+				"scrollback":     a.Settings.Scrollback,
+				"log":            a.Settings.Log,
+				"log_dir":        a.Settings.LogDir,
+				"session":        a.sessionState(),
+				"palettes":       ui.PaletteNames(),
+				"hosts":          path,
 			}, nil
 		},
 	},
@@ -70,19 +73,22 @@ var apiWindowtools = []tool{
 		name: "settings.set",
 		desc: "Changes a setting.",
 		schema: obj(map[string]any{
-			"lang":         prop("string", "\"en\" or \"zh\"."),
-			"remember":     prop("boolean", "Whether passwords are kept."),
-			"startup":      prop("string", "\"none\", \"last\" or \"shell\"."),
-			"font":         prop("string", "Family of the terminal's text: monospace when empty."),
-			"font_size":    prop("number", "Size of that text in DIPs, 9 to 28."),
-			"line_height":  prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
-			"theme":        prop("string", "\"light\", \"dark\", or empty to follow the window."),
-			"bell":         prop("string", "\"sound\" (the default) or \"none\"."),
-			"log":          prop("boolean", "Whether each session's screen is kept in a file."),
-			"log_dir":      prop("string", "Where those files go; the app's logs folder when empty."),
-			"palette":      prop("string", "Name of the window's colors, empty for mygo's own; settings.get lists them."),
-			"term_palette": prop("string", "Name of the terminal's colors, empty to follow the window's palette."),
-			"session":      prop("object", "The local shell: program, args, dir and tags; settings.get shows the shape."),
+			"lang":           prop("string", "\"en\" or \"zh\"."),
+			"remember":       prop("boolean", "Whether passwords are kept."),
+			"startup":        prop("string", "\"none\", \"last\" or \"shell\"."),
+			"font":           prop("string", "Family of the terminal's text: monospace when empty."),
+			"font_size":      prop("number", "Size of that text in DIPs, 9 to 28."),
+			"line_height":    prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
+			"theme":          prop("string", "\"light\", \"dark\", or empty to follow the window."),
+			"bell":           prop("string", "\"sound\" (the default) or \"none\"."),
+			"copy_on_select": prop("boolean", "Copy what the pointer selects."),
+			"right_click":    prop("string", "menu, paste, copy or copyOrPaste."),
+			"scrollback":     prop("number", "Megabytes of output kept above; 0 for the library's ten."),
+			"log":            prop("boolean", "Whether each session's screen is kept in a file."),
+			"log_dir":        prop("string", "Where those files go; the app's logs folder when empty."),
+			"palette":        prop("string", "Name of the window's colors, empty for mygo's own; settings.get lists them."),
+			"term_palette":   prop("string", "Name of the terminal's colors, empty to follow the window's palette."),
+			"session":        prop("object", "The local shell: program, args, dir and tags; settings.get shows the shape."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			if l := argStr(args, "lang"); l != "" {
@@ -166,6 +172,28 @@ var apiWindowtools = []tool{
 					return nil, fmt.Errorf("settings: the bell is sound or none, not %q", s)
 				}
 			}
+			if _, ok := args["copy_on_select"]; ok {
+				a.Settings.CopyOnSelect = argBool(args, "copy_on_select")
+			}
+			if r, ok := args["right_click"]; ok {
+				name, _ := r.(string)
+				switch name {
+				case "", "menu", "paste", "copy", "copyOrPaste":
+					if name == "" {
+						name = "menu"
+					}
+					a.Settings.RightClick = name
+				default:
+					return nil, fmt.Errorf("settings: a right click is menu, paste, copy or copyOrPaste, not %q", name)
+				}
+			}
+			if _, ok := args["scrollback"]; ok {
+				n := argInt(args, "scrollback")
+				if n < 0 || n > 100 {
+					return nil, fmt.Errorf("settings: the scrollback is 0 to 100 megabytes, not %d", n)
+				}
+				a.Settings.Scrollback = n
+			}
 			if _, ok := args["log"]; ok {
 				a.Settings.Log = argBool(args, "log")
 			}
@@ -185,7 +213,9 @@ var apiWindowtools = []tool{
 				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme, "palette": a.Settings.Palette,
 				"term_palette": a.Settings.TermPalette, "session": a.sessionState(),
-				"bell": a.Settings.Bell, "log": a.Settings.Log, "log_dir": a.Settings.LogDir}, nil
+				"bell": a.Settings.Bell, "log": a.Settings.Log, "log_dir": a.Settings.LogDir,
+				"copy_on_select": a.Settings.CopyOnSelect, "right_click": a.Settings.RightClick,
+				"scrollback": a.Settings.Scrollback}, nil
 		},
 	},
 	{

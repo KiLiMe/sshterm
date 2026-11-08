@@ -495,3 +495,18 @@ func TestTheSessionSurvivesTheFile(t *testing.T) {
 		t.Fatalf("the session came back as %+v, want %+v", *got.Session, *want.Session)
 	}
 }
+
+// TestTheTerminalChoicesSurviveTheFile: the pointer's and the wheel's
+// settings travel with the font.
+func TestTheTerminalChoicesSurviveTheFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("APPDATA", dir)
+	s := Settings{Font: "Consolas", CopyOnSelect: true, RightClick: "copyOrPaste", Scrollback: 25}
+	if err := SaveSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	got := LoadSettings("en")
+	if !got.CopyOnSelect || got.RightClick != "copyOrPaste" || got.Scrollback != 25 {
+		t.Fatalf("got %+v", got)
+	}
+}

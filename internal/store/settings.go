@@ -37,6 +37,14 @@ type Settings struct {
 	// Bell is what a program's bell does: "sound" (the same, and the
 	// default, when empty) or "none".
 	Bell string `json:"bell,omitempty"`
+	// CopyOnSelect copies what the pointer selects as the selection ends.
+	CopyOnSelect bool `json:"copyOnSelect,omitempty"`
+	// RightClick is what a secondary click does in the terminal: empty for
+	// the menu, "paste", "copy" or "copyOrPaste".
+	RightClick string `json:"rightClick,omitempty"`
+	// Scrollback is how many megabytes of output stay above the terminal;
+	// 0 keeps the library's own ten.
+	Scrollback int `json:"scrollback,omitempty"`
 	// Log keeps what a session puts on its screen in a file, one per
 	// session; LogDir is the folder, the logs folder of the app's data
 	// directory when empty. Local shells are not kept: their program has

@@ -223,6 +223,37 @@ func (st *State) settingsTerminal(c *myui.Context) {
 		st.settingsTermPalette(c)
 	})
 	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Copy on select")).Width(90)
+		myui.Checkbox(c, &st.Settings.CopyOnSelect, T("Copy what the pointer selects"))
+	})
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Right click")).Width(90)
+		labels := []string{T("Menu"), T("Paste"), T("Copy"), T("Copy or paste")}
+		keys := []string{"menu", "paste", "copy", "copyOrPaste"}
+		at := 0
+		for i, k := range keys {
+			if k == st.Settings.RightClick {
+				at = i
+			}
+		}
+		pick := labels[at]
+		if myui.Select(c, &pick, labels).Width(180).Changed() {
+			for i, l := range labels {
+				if l == pick {
+					st.Settings.RightClick = keys[i]
+				}
+			}
+		}
+	})
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Scrollback")).Width(90)
+		mb := float64(st.Settings.Scrollback)
+		if myui.NumberInput(c, &mb, 0, 100, 1).Width(90).Changed() {
+			st.Settings.Scrollback = int(mb + 0.5)
+		}
+		myui.Text(c, T("MB of output kept above")).FontSize(12).TextColor(c.Theme().TextMuted)
+	})
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
 		myui.Text(c, T("Bell")).Width(90)
 		labels := []string{T("Sound"), T("Off")}
 		keys := []string{"sound", "none"}
