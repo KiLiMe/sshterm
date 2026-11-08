@@ -161,6 +161,7 @@ var zh = map[string]string{
 	"Terminal":       "终端",
 	"Terminal theme": "终端配色",
 	"Default":        "默认",
+	"Follow window":  "跟随主题",
 	"Font":           "字体",
 	"Theme":          "主题",
 	"Dark":           "深色",

@@ -13,6 +13,7 @@ import (
 func (a *App) onClosed() {
 	a.rememberTabs()
 	a.SaveWorkspace()
+	a.RememberUI()
 	a.CloseAll()
 }
 

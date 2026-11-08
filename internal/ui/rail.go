@@ -41,6 +41,13 @@ func (st *State) railOpens(view int) {
 	if !strings.HasPrefix(st.PanelDock, "left") {
 		st.PanelDock = "left"
 	}
+	st.rememberChrome()
+}
+
+// rememberChrome tells the window to keep the panel and the rail as they are
+// now, so the next start opens the same way.
+func (st *State) rememberChrome() {
+	st.Act.RememberUI()
 }
 
 // viewButton is one rail button that opens a view of the panel: it is not
@@ -118,6 +125,7 @@ func (st *State) railView(c *myui.Context, view int, label string, off, on *icon
 	st.viewButton(c, view, label, off, on, func() {
 		if st.PanelOpen && st.PanelView == view {
 			st.PanelOpen = false
+			st.rememberChrome()
 			return
 		}
 		st.railOpens(view)

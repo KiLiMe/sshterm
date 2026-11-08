@@ -444,3 +444,33 @@ func TestVaultRefusesTheWrongPassword(t *testing.T) {
 		t.Fatal("SealVault with no password did not fail")
 	}
 }
+
+// TestTheChromeSurvivesTheFile keeps the panel's side and view, whether it
+// was up, and the rail buttons that were off across a save and a load: the
+// window opens the way it was left.
+func TestTheChromeSurvivesTheFile(t *testing.T) {
+	configDir(t)
+	if s := LoadSettings("en"); s.UI != nil {
+		t.Fatalf("settings from nowhere remember a chrome: %+v", s.UI)
+	}
+	closed := false
+	want := Settings{Lang: "en", UI: &UI{
+		Dock:      "left-bottom",
+		PanelOpen: &closed,
+		PanelView: "files",
+		Rail:      []string{"local-shell", "settings"},
+	}}
+	if err := SaveSettings(want); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	got := LoadSettings("en")
+	if got.UI == nil || got.UI.Dock != "left-bottom" || got.UI.PanelView != "files" {
+		t.Fatalf("the chrome came back as %+v, want %+v", got.UI, want.UI)
+	}
+	if got.UI.PanelOpen == nil || *got.UI.PanelOpen {
+		t.Fatalf("the panel's openness came back as %v, want false", got.UI.PanelOpen)
+	}
+	if !slices.Equal(got.UI.Rail, want.UI.Rail) {
+		t.Fatalf("the rail buttons that were off came back as %v, want %v", got.UI.Rail, want.UI.Rail)
+	}
+}

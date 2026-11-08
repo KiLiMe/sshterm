@@ -327,21 +327,27 @@ func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 
 // termLook is the font and the colors of a new terminal, from the settings:
 // the system's font at 13 DIPs when they name none, and the window's colors
-// unless the terminal has a theme of its own.
+// unless the terminal has a theme of its own. A named window palette brings
+// its own terminal colors, so a dark window no longer sits beside a light
+// terminal.
 func (a *App) termLook() (terminal.Font, *terminal.Theme) {
 	s := a.Settings
-	dark := a.Dark
+	theme := terminal.DarkTheme()
+	if !a.Dark {
+		theme = terminal.LightTheme()
+	}
 	switch s.TermTheme {
 	case "dark":
-		dark = true
+		theme = terminal.DarkTheme()
 	case "light":
-		dark = false
+		theme = terminal.LightTheme()
+	default:
+		if th := ui.TerminalTheme(s.Palette); th != nil {
+			theme = th
+		}
 	}
 	font := terminal.Font{Family: s.Font, Size: float32(s.FontSize), LineHeight: float32(s.LineHeight)}
-	if dark {
-		return font, terminal.DarkTheme()
-	}
-	return font, terminal.LightTheme()
+	return font, theme
 }
 
 // errorConn shows a dial error in the terminal instead of a window that

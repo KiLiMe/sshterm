@@ -62,7 +62,58 @@ func (a *App) Palette(name string) {
 	if err := store.SaveSettings(a.Settings); err != nil {
 		log.Printf("save settings: %v", err)
 	}
+	a.applyLook()
 	a.Invalidate()
+}
+
+// RememberUI keeps the chrome the window shows now, so the next start opens
+// the same way: the panel's side and view, whether it is up, and the rail
+// buttons that are turned off.
+func (a *App) RememberUI() {
+	open := a.PanelOpen
+	u := store.UI{
+		Dock:      a.PanelDock,
+		PanelOpen: &open,
+		PanelView: ui.ViewName(a.PanelView),
+	}
+	for slot, off := range a.RailOff {
+		if name := ui.RailSlotName(slot); off && name != "" {
+			u.Rail = append(u.Rail, name)
+		}
+	}
+	if sameChrome(&u, a.Settings.UI) {
+		return
+	}
+	a.Settings.UI = &u
+	if err := store.SaveSettings(a.Settings); err != nil {
+		log.Printf("save settings: %v", err)
+	}
+}
+
+// sameOpen compares two remembered panel states, where nil is yes.
+func sameOpen(x, y *bool) bool {
+	v := func(b *bool) bool { return b == nil || *b }
+	return v(x) == v(y)
+}
+
+// sameChrome compares two remembered chromes, so that a frame that changes
+// nothing does not write the settings again.
+func sameChrome(x, y *store.UI) bool {
+	if x == nil || y == nil {
+		return x == y
+	}
+	if x.Dock != y.Dock || x.PanelView != y.PanelView || !sameOpen(x.PanelOpen, y.PanelOpen) {
+		return false
+	}
+	if len(x.Rail) != len(y.Rail) {
+		return false
+	}
+	for i := range x.Rail {
+		if x.Rail[i] != y.Rail[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *App) TabColor(id, color string) {

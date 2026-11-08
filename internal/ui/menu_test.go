@@ -30,6 +30,7 @@ func (i *idle) OpenPath(p string)            { i.path = p }
 func (i *idle) OpenSettings()                { i.settings = true }
 func (i *idle) OpenLocal()                   { i.local = true }
 func (i *idle) SyncTitle(s *session.Session) {}
+func (i *idle) RememberUI()                  {}
 func (i *idle) Split(sideBySide bool) {
 	i.split = true
 }

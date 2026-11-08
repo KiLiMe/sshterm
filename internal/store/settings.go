@@ -27,6 +27,26 @@ type Settings struct {
 	// Palette is the name of the window's colors (see internal/ui/themes.go):
 	// empty is mygo's own light and dark looks.
 	Palette string `json:"palette,omitempty"`
+	// UI is the chrome the window last showed, so the next start opens the
+	// same way.
+	UI *UI `json:"ui,omitempty"`
+}
+
+// UI is the window's furniture as it was left: the side and the view of the
+// panel, whether it was up, and the rail buttons that were turned off. It is
+// kept in the settings rather than the workspace because it is about the
+// window, not about any session.
+type UI struct {
+	// Dock is the side of the panel, as ui.DockName names it; empty is the
+	// rail's side.
+	Dock string `json:"dock,omitempty"`
+	// PanelOpen is whether the panel was showing; unset means yes.
+	PanelOpen *bool `json:"panelOpen,omitempty"`
+	// PanelView is the view the panel listed, as ui.ViewName names it.
+	PanelView string `json:"panelView,omitempty"`
+	// Rail are the rail buttons that were turned off, as ui.RailSlotName
+	// names them.
+	Rail []string `json:"rail,omitempty"`
 }
 
 // The size and the row height of the terminal's text when the settings name

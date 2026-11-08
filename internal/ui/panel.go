@@ -118,7 +118,10 @@ func (st *State) panelMenus(c *myui.Context) {
 			for _, d := range panelDocks {
 				d := d
 				if s.Item(T(d.label)).Radio(st.PanelDock == d.key).Chosen() {
-					st.Act.Do(func() { st.PanelDock = d.key })
+					st.Act.Do(func() {
+						st.PanelDock = d.key
+						st.rememberChrome()
+					})
 				}
 			}
 		})

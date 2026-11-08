@@ -90,6 +90,8 @@ func (a *App) onUI(fn func() (any, error)) (any, error) {
 	ch := make(chan answer, 1)
 	a.Win.Update(func() {
 		value, err := fn()
+		// A tool may have moved the panel or the rail: keep what it left.
+		a.RememberUI()
 		ch <- answer{value, err}
 	})
 	select {

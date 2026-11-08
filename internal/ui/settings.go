@@ -184,7 +184,7 @@ func (st *State) settingsTerminal(c *myui.Context) {
 		myui.Text(c, T("Terminal theme")).Width(90)
 		// The options are the labels the select shows, so the choice is
 		// found by the label that came back, as the panel's place is.
-		labels := []string{T("Window"), T("Dark"), T("Light")}
+		labels := []string{T("Follow window"), T("Dark"), T("Light")}
 		keys := []string{"", "dark", "light"}
 		now := 0
 		for i, k := range keys {
@@ -220,6 +220,7 @@ func (st *State) settingsPanelSection(c *myui.Context) {
 			for i, l := range labels {
 				if l == pick {
 					st.PanelDock = panelDocks[i].key
+					st.Act.Do(st.rememberChrome)
 				}
 			}
 		}

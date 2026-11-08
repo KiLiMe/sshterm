@@ -355,6 +355,7 @@ func (st *State) panelMenu() []menuItem {
 					if st.PanelOpen && st.PanelView == view {
 						st.PanelOpen = false
 					}
+					st.rememberChrome()
 					return
 				}
 				st.RailOff[view] = false
@@ -365,6 +366,7 @@ func (st *State) panelMenu() []menuItem {
 				case ViewHistory:
 					st.Act.RefreshHistory()
 				}
+				st.rememberChrome()
 			},
 		})
 	}
@@ -381,13 +383,17 @@ func (st *State) panelMenu() []menuItem {
 		out = append(out, menuItem{
 			label:   T(b.label),
 			checked: !st.RailOff[slot],
-			run:     func() { st.RailOff[slot] = !st.RailOff[slot] },
+			run: func() {
+				st.RailOff[slot] = !st.RailOff[slot]
+				st.rememberChrome()
+			},
 		})
 	}
 	out = append(out, menuItem{sep: true})
 	out = append(out, menuItem{label: T("Reset active layout"), run: func() {
 		st.RailOff = [railButtonCount]bool{}
 		st.PanelOpen, st.PanelView, st.PanelDock = true, ViewHosts, "left"
+		st.rememberChrome()
 	}})
 	return out
 }

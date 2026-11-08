@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	myui "github.com/egoist/mygo/ui"
+
 	"sshterm/internal/store"
 )
 
@@ -86,5 +88,61 @@ func TestTheThemeMenuTicksTheOneInUse(t *testing.T) {
 	items[0].run()
 	if act.palette != "" {
 		t.Errorf("default picked %q", act.palette)
+	}
+}
+
+// TestTheTerminalWearsTheWindowPalette is the rule that keeps a dark window
+// from sitting beside a light terminal: a named palette brings its own
+// background, text, cursor and 16 colors, and none leaves mygo's own.
+func TestTheTerminalWearsTheWindowPalette(t *testing.T) {
+	if TerminalTheme("") != nil {
+		t.Fatal("the default palette has a terminal theme")
+	}
+	dark := TerminalTheme("dracula-dark")
+	if dark == nil {
+		t.Fatal("dracula-dark has no terminal theme")
+	}
+	if got, want := dark.Background, myui.Hex("#282a36"); got != want {
+		t.Errorf("the dark background is %v, want %v", got, want)
+	}
+	if got, want := dark.Palette[1], myui.Hex("#ff5555"); got != want {
+		t.Errorf("the dark red is %v, want %v", got, want)
+	}
+	light := TerminalTheme("dracula-light")
+	if light == nil || light.Background != myui.Hex("#f8f8f2") {
+		t.Errorf("the light background is %v", light)
+	}
+	if TerminalTheme("nobody-knows") != nil {
+		t.Error("an unknown palette has a terminal theme")
+	}
+	for _, name := range PaletteNames()[1:] {
+		if th := TerminalTheme(name); th == nil {
+			t.Errorf("%s has no terminal theme", name)
+		}
+	}
+}
+
+// TestTheChromeNamesRoundTrip is what the settings keep of the panel: a
+// view and a rail slot by name, and back, with unknown names landing where
+// the window starts.
+func TestTheChromeNamesRoundTrip(t *testing.T) {
+	for view := 0; view < panelViewCount; view++ {
+		if got := ParseView(ViewName(view)); got != view {
+			t.Errorf("view %d came back as %d", view, got)
+		}
+	}
+	if got := ParseView("nobody-knows"); got != ViewHosts {
+		t.Errorf("an unknown view is %d, want the hosts", got)
+	}
+	for _, slot := range []int{railNewConnection, railLocalShell, railSettings} {
+		if got := RailSlotFromName(RailSlotName(slot)); got != slot {
+			t.Errorf("slot %d came back as %d", slot, got)
+		}
+	}
+	if got := RailSlotFromName("nobody-knows"); got != -1 {
+		t.Errorf("an unknown slot is %d, want -1", got)
+	}
+	if RailSlotName(ViewHosts) != "" {
+		t.Error("a view slot has a name of its own")
 	}
 }

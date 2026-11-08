@@ -114,6 +114,9 @@ type Actions interface {
 	// Palette is the name of the window's colours (a themeNames entry), empty
 	// for mygo's own; it is remembered in the settings.
 	Palette(name string)
+	// RememberUI keeps the panel's side and view, whether it is up, and the
+	// rail buttons that are off, so the next start opens the same way.
+	RememberUI()
 	// RefreshHistory fills the history view for the session in front, with
 	// the query the panel is showing; SendHistory types a line into that
 	// session and ClearHistory forgets the lines it has.
@@ -468,6 +471,52 @@ func DockName(name string) string {
 		}
 	}
 	return "left"
+}
+
+// viewNames are the names the settings keep of the panel's views, by the
+// order of the View constants.
+var viewNames = []string{"hosts", "sessions", "files", "snippets", "triggers", "history"}
+
+// ViewName is the name a panel view is saved as; unknown ones are the hosts.
+func ViewName(view int) string {
+	if view < 0 || view >= len(viewNames) {
+		return viewNames[0]
+	}
+	return viewNames[view]
+}
+
+// ParseView reads a saved view name: unknown ones are the hosts, which is
+// what the panel shows when nothing was saved.
+func ParseView(name string) int {
+	for i, n := range viewNames {
+		if n == name {
+			return i
+		}
+	}
+	return ViewHosts
+}
+
+// railNames are the names the settings keep of the rail buttons that open
+// no view; the views are saved with the view itself.
+var railNames = map[int]string{
+	railNewConnection: "new-connection",
+	railLocalShell:    "local-shell",
+	railSettings:      "settings",
+}
+
+// RailSlotName is the name a rail slot is saved as: empty for a view's slot.
+func RailSlotName(slot int) string {
+	return railNames[slot]
+}
+
+// RailSlotFromName reads a saved rail slot name: -1 when it names nothing.
+func RailSlotFromName(name string) int {
+	for slot, n := range railNames {
+		if n == name {
+			return slot
+		}
+	}
+	return -1
 }
 
 // GroupChoices is every group these hosts are in, by full path and in tree

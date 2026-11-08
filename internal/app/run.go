@@ -72,6 +72,24 @@ func newApp(o Options) *App {
 	// A vault that sealed something is asked for once the window is up: it
 	// is what opens the saved passwords, and the run starts without them.
 	st.VaultPrompt = set.Vault && a.VaultCountSealed() > 0
+	// The chrome the last window showed: the panel's side and view, whether
+	// it was up, and the rail buttons that were turned off.
+	if u := set.UI; u != nil {
+		if u.Dock != "" {
+			st.PanelDock = ui.DockName(u.Dock)
+		}
+		if u.PanelView != "" {
+			st.PanelView = ui.ParseView(u.PanelView)
+		}
+		if u.PanelOpen != nil {
+			st.PanelOpen = *u.PanelOpen
+		}
+		for _, name := range u.Rail {
+			if slot := ui.RailSlotFromName(name); slot >= 0 {
+				st.RailOff[slot] = true
+			}
+		}
+	}
 	return a
 }
 
@@ -104,6 +122,12 @@ func (a *App) up(o Options) {
 		a.Connect(host{Host: o.Host, Port: o.Port, User: o.User, Key: o.Key}, o.Password)
 	} else {
 		a.startup()
+	}
+	// A files view restored from the settings lists the session's own
+	// directory, the way opening it from the rail does; without a session
+	// there is nothing to list yet.
+	if a.PanelView == ui.ViewFiles && a.Files.Path == "" && a.Tabs.Active() != nil {
+		a.OpenPath("")
 	}
 }
 
