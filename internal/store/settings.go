@@ -37,6 +37,12 @@ type Settings struct {
 	// Bell is what a program's bell does: "sound" (the same, and the
 	// default, when empty) or "none".
 	Bell string `json:"bell,omitempty"`
+	// Log keeps what a session puts on its screen in a file, one per
+	// session; LogDir is the folder, the logs folder of the app's data
+	// directory when empty. Local shells are not kept: their program has
+	// no pipe this window can read.
+	Log    bool   `json:"log,omitempty"`
+	LogDir string `json:"logDir,omitempty"`
 	// Session is 会话设置: the local shell the window opens for + and for
 	// Startup → shell.
 	Session *Session `json:"session,omitempty"`

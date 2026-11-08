@@ -31,3 +31,16 @@ func TestSettingsPagePicksASection(t *testing.T) {
 		t.Fatalf("Security is section %d, clicking it picked %d", 2, st.SettingsSection)
 	}
 }
+
+// TestTheSettingsPageKeepsLogs: the General page offers the log folder and
+// the switch that keeps sessions in it.
+func TestTheSettingsPageKeepsLogs(t *testing.T) {
+	st := &State{Act: &idle{}, Tabs: session.New()}
+	tt := myui.NewTester(func(c *myui.Context) { st.settingsPage(c) }, 900, 700)
+	if !tt.HasText(T("Logging")) || !tt.HasText(T("Log folder")) {
+		t.Fatal("the settings page has no logging card")
+	}
+	if !tt.HasText(T("Keep what each session shows in a file")) {
+		t.Fatal("the logging card has no switch")
+	}
+}

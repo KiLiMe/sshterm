@@ -334,6 +334,11 @@ func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 			}
 		})
 	}
+	// What the terminal reads is kept in a file when the settings say so,
+	// outside the relay: a broadcast writes to the others, not here.
+	if f := a.sessionLog(s); f != nil {
+		opts.Conn = &logConn{ReadWriteCloser: opts.Conn, f: f}
+	}
 	term, err := terminal.New(opts)
 	if err != nil {
 		term, err = terminal.New(terminal.Options{Conn: errorConn(err), Font: font, Theme: theme})

@@ -160,6 +160,7 @@ func (st *State) settingsGeneral(c *myui.Context) {
 		st.settingsNote(c, "A session whose connection drops dials again, three times, before it stays dead.")
 	})
 	st.settingsCard(c, "Terminal", func() { st.settingsTerminal(c) })
+	st.settingsCard(c, "Logging", func() { st.settingsLogging(c) })
 }
 
 // settingsTerminal is the font, its size and line height, and the colours of
@@ -201,6 +202,17 @@ func (st *State) settingsTerminal(c *myui.Context) {
 		}
 	})
 	st.settingsNote(c, "The font, its size and the colors of the terminal: the open ones change at once, and the next ones start this way.")
+}
+
+// settingsLogging is the folder sessions are kept in, and whether they are.
+func (st *State) settingsLogging(c *myui.Context) {
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Log folder")).Width(90)
+		myui.TextInput(c.Key("settings-log-dir"), &st.Settings.LogDir).
+			Placeholder(T("The app's logs folder")).Width(320)
+	})
+	myui.Checkbox(c, &st.Settings.Log, T("Keep what each session shows in a file"))
+	st.settingsNote(c, "One file per session, named after it and the time it started. A local shell has no pipe to read, so it is not kept.")
 }
 
 // settingsPanelSection is where the panel sits and what it lists.

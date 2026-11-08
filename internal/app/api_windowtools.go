@@ -24,6 +24,8 @@ var apiWindowtools = []tool{
 				"palette": a.Settings.Palette, "palette_label": ui.PaletteLabel(a.Settings.Palette),
 				"term_palette": a.Settings.TermPalette, "term_palette_label": ui.PaletteLabel(a.Settings.TermPalette),
 				"bell":     a.Settings.Bell,
+				"log":      a.Settings.Log,
+				"log_dir":  a.Settings.LogDir,
 				"session":  a.sessionState(),
 				"palettes": ui.PaletteNames(),
 				"hosts":    path,
@@ -42,6 +44,8 @@ var apiWindowtools = []tool{
 			"line_height":  prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
 			"theme":        prop("string", "\"light\", \"dark\", or empty to follow the window."),
 			"bell":         prop("string", "\"sound\" (the default) or \"none\"."),
+			"log":          prop("boolean", "Whether each session's screen is kept in a file."),
+			"log_dir":      prop("string", "Where those files go; the app's logs folder when empty."),
 			"palette":      prop("string", "Name of the window's colors, empty for mygo's own; settings.get lists them."),
 			"term_palette": prop("string", "Name of the terminal's colors, empty to follow the window's palette."),
 			"session":      prop("object", "The local shell: program, args, dir and tags; settings.get shows the shape."),
@@ -128,6 +132,12 @@ var apiWindowtools = []tool{
 					return nil, fmt.Errorf("settings: the bell is sound or none, not %q", s)
 				}
 			}
+			if _, ok := args["log"]; ok {
+				a.Settings.Log = argBool(args, "log")
+			}
+			if _, ok := args["log_dir"]; ok {
+				a.Settings.LogDir = strings.TrimSpace(argStr(args, "log_dir"))
+			}
 			if raw, ok := args["session"]; ok {
 				s, err := sessionArg(raw)
 				if err != nil {
@@ -141,7 +151,7 @@ var apiWindowtools = []tool{
 				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme, "palette": a.Settings.Palette,
 				"term_palette": a.Settings.TermPalette, "session": a.sessionState(),
-				"bell": a.Settings.Bell}, nil
+				"bell": a.Settings.Bell, "log": a.Settings.Log, "log_dir": a.Settings.LogDir}, nil
 		},
 	},
 	{
