@@ -52,6 +52,19 @@ func (a *App) MoveHost(id, group string) bool {
 
 // TabColor paints the tab of a host, and remembers the colour with it: the
 // empty name takes the colour of the theme back.
+// Palette paints the window with a named theme, or with mygo's own when the
+// name is empty, and remembers it for the next start.
+func (a *App) Palette(name string) {
+	if a.Settings.Palette == name {
+		return
+	}
+	a.Settings.Palette = name
+	if err := store.SaveSettings(a.Settings); err != nil {
+		log.Printf("save settings: %v", err)
+	}
+	a.Invalidate()
+}
+
 func (a *App) TabColor(id, color string) {
 	i := a.HostIndex(id)
 	if i < 0 {

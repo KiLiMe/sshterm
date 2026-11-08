@@ -125,6 +125,8 @@
       自己记（`internal/app/run.go:72`），落 `%AppData%\sshterm\window-state.json`
       （`main` 与 `connection-dialog` 两条，含最大化状态）
 - [x] **字体、字号、行高、配色** — 设置→常规→终端（`settings.json` 的 `font`/`fontSize`/`lineHeight`/`termTheme`；`App.applyLook()` 对已开的终端立即生效）；窗口的字体仍是 mygo 的默认，只换了终端
+- [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外�� `Default`（跟系统）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`
+      **没做**：终端调色板跟着窗口主题走（现在终端只有 `termTheme` 的跟随/深/浅三档）；自定义主题（用户自备 JSON）
 - [ ] 快捷键表与自定义（现在散在 `menu.go` 与 `view.go`）
 - [ ] 多窗口（现在是单实例单窗口，`State` 全局单例）
 - [ ] 首次启动的引导（现在直接空窗口）

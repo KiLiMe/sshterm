@@ -74,6 +74,7 @@
 | 历史 500 行上限、文件搜索深度 4 / 300 命中 / 3000 次访问 | 硬编码，够用但不可调 | `history.go` `historyMax`、`files.go` `searchMax`/`searchDepth`/`searchVisit` |
 | 中文漏翻会显示英文 | 故意的：`i18n.go` 查不到就返回原文 | `internal/i18n/i18n.go` |
 | 命令面板的搜索框在真窗口里要点击后才过滤（不是 bug，是输入法的合成文字） | 键盘打字时屏幕上显示的是 IME 的 marked text，绑定值要等合成提交（空格/回车）或粘贴才更新：`Set-Clipboard "设置后台"` + Ctrl+V 立刻写进 `panel.query`，打 `a`/`b` 再按空格则一次性得到「设置后台阿布」。`myui.Tester` 的 `tt.Type` 直接改绑定值，所以单测看不出这件事。结论：绑定与过滤逻辑没问题，真窗口里用粘贴或提交后的合成文字即可；写 UI 自动化时别用 `keybd_event` 打字母去断言 `query` | `internal/ui/palette.go` 的 `palette`、`internal/ui/ui.go` 的 `takeKeys` |
+| 终端调色板不跟窗口主题走 | `themes.go` 的 `ink` 只喂窗口的 `myui.Theme`；终端仍只有 `termTheme`（空/深/浅）三档，`conn.go` 的 `termLook()` 按 `a.Dark` 取值 | `internal/ui/themes.go`、`internal/app/conn.go` 的 `termLook` |
 | 面板一次只能看一个视图 | `PanelView` 是单值 | `internal/ui/ui.go` |
 
 ---

@@ -20,6 +20,7 @@ type idle struct {
 	settings bool
 	local    bool
 	split    bool
+	palette  string
 }
 
 func (i *idle) Invalidate()                  {}
@@ -39,6 +40,9 @@ func (i *idle) Do(fn func()) {
 // VaultLocked is what the security card asks to know whether to offer the
 // unlock button; these tests never seal anything.
 func (i *idle) VaultLocked() bool { return false }
+
+// Palette notes the window theme the menu picked.
+func (i *idle) Palette(n string) { i.palette = n }
 
 // band draws a window of the band's menus and notes, for the tests.
 func band(act *idle, st *State) *myui.Tester {

@@ -152,6 +152,9 @@ func (st *State) settingsGeneral(c *myui.Context) {
 			st.Act.Do(func() { st.Act.SetLang(st.LangOf(st.LangLabel)) })
 		}
 	})
+	st.settingsCard(c, "Theme", func() {
+		st.settingsPalette(c)
+	})
 	st.settingsCard(c, "Reconnect", func() {
 		myui.Checkbox(c, &st.Reconnect, T("Reconnect automatically"))
 		st.settingsNote(c, "A session whose connection drops dials again, three times, before it stays dead.")
@@ -178,7 +181,7 @@ func (st *State) settingsTerminal(c *myui.Context) {
 		myui.NumberInput(c, &st.Settings.LineHeight, 0.8, 2, 0.05).Width(90)
 	})
 	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
-		myui.Text(c, T("Theme")).Width(90)
+		myui.Text(c, T("Terminal theme")).Width(90)
 		// The options are the labels the select shows, so the choice is
 		// found by the label that came back, as the panel's place is.
 		labels := []string{T("Window"), T("Dark"), T("Light")}

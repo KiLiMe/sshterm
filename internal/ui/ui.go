@@ -111,6 +111,9 @@ type Actions interface {
 	// TabColor paints the tab of a host with a name of tabColors, empty for
 	// the colour of the theme.
 	TabColor(id, color string)
+	// Palette is the name of the window's colours (a themeNames entry), empty
+	// for mygo's own; it is remembered in the settings.
+	Palette(name string)
 	// RefreshHistory fills the history view for the session in front, with
 	// the query the panel is showing; SendHistory types a line into that
 	// session and ClearHistory forgets the lines it has.

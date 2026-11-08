@@ -21,7 +21,9 @@ var apiWindowtools = []tool{
 				"startup": a.Settings.StartupMode(), "last": a.lastSessions(),
 				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme,
-				"hosts": path,
+				"palette": a.Settings.Palette, "palette_label": ui.PaletteLabel(a.Settings.Palette),
+				"palettes": ui.PaletteNames(),
+				"hosts":    path,
 			}, nil
 		},
 	},
@@ -36,6 +38,7 @@ var apiWindowtools = []tool{
 			"font_size":   prop("number", "Size of that text in DIPs, 9 to 28."),
 			"line_height": prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
 			"theme":       prop("string", "\"light\", \"dark\", or empty to follow the window."),
+			"palette":     prop("string", "Name of the window's colors, empty for mygo's own; settings.get lists them."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			if l := argStr(args, "lang"); l != "" {
@@ -82,11 +85,24 @@ var apiWindowtools = []tool{
 					return nil, fmt.Errorf("settings: the theme is light, dark or empty, not %q", s)
 				}
 			}
+			if _, ok := args["palette"]; ok {
+				name := argStr(args, "palette")
+				if name != "" {
+					known := false
+					for _, p := range ui.PaletteNames() {
+						known = known || p == name
+					}
+					if !known {
+						return nil, fmt.Errorf("settings: no palette called %q", name)
+					}
+				}
+				a.Palette(name)
+			}
 			a.SaveSettings()
 			a.Invalidate()
 			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords, "startup": a.Settings.StartupMode(),
 				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
-				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme}, nil
+				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme, "palette": a.Settings.Palette}, nil
 		},
 	},
 	{

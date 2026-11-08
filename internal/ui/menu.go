@@ -112,11 +112,13 @@ func (st *State) menuItems(i int) []menuItem {
 			{label: T("Quit"), run: func() { st.Act.Quit() }},
 		}
 	case 1:
-		// The view menu is about the panel: what it lists and where it sits.
-		// Splitting is in the tab's own menu, the language and the passwords
-		// in Settings, the broadcast in the tab's menu too.
+		// The view menu is about how the window looks: what the panel lists,
+		// where it sits, and the colours of everything. Splitting is in the
+		// tab's own menu, the language and the passwords in Settings, the
+		// broadcast in the tab's menu too.
 		return []menuItem{
 			{label: T("Panel"), sub: st.panelMenu()},
+			{label: T("Theme"), sub: st.themeMenu()},
 		}
 	default:
 		return []menuItem{

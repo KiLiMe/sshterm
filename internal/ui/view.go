@@ -15,6 +15,11 @@ import (
 
 // view builds a frame of the window.
 func (st *State) view(c *myui.Context) {
+	// The palette rides on the theme the system hands out, so this has to
+	// come first: the widgets below ask c.Theme() for their colors.
+	if th := st.windowTheme(); th != nil {
+		c.SetTheme(th)
+	}
 	st.Dark = c.Theme().Dark
 	st.WindowW, st.WindowH = c.Size()
 	st.HasTermFocus = false
@@ -224,16 +229,17 @@ func (st *State) paneView(c *myui.Context, i int) {
 	})
 }
 
-// tabStrip is a pane's tabs and the button that adds one.
+// tabStrip is a pane's tabs, the button that adds one, and the list of the
+// ones the strip is too narrow to show.
 func (st *State) tabStrip(c *myui.Context, i int) {
 	p := st.PaneAt(i)
 	t := c.Theme()
 	ts := st.tabScrollOf(p)
-	myui.Row(c).Height(36).Shrink(0).FillWidth().Padding(6, 8, 0, 8).Gap(2).
-		AlignItems(myui.Center).Background(t.Surface).
+	myui.Row(c).Height(34).Shrink(0).FillWidth().Padding(0, 8, 0, 6).Gap(4).
+		AlignItems(myui.Stretch).Background(t.Surface).
 		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-		tabs := myui.ScrollHorizontal(c).Grow(1).Height(26).Gap(2).
-			AlignItems(myui.Center).Scrollbars(false).TrackScroll(&ts.scroll)
+		tabs := myui.ScrollHorizontal(c).Grow(1).Height(34).Gap(0).
+			AlignItems(myui.Stretch).Scrollbars(false).TrackScroll(&ts.scroll)
 		// A tab bar scrolls sideways with the wheel, without asking for
 		// Shift as a scroll view would.
 		tabs.HandleInput(func(ev myui.InputEvent) bool {
@@ -259,7 +265,7 @@ func (st *State) tabStrip(c *myui.Context, i int) {
 			}
 			ts.current = p.Current
 		})
-		plus := myui.Box(c).Size(24, 24).Shrink(0).Radius(6).Cursor(myui.CursorPointer).
+		plus := myui.Box(c).Size(24, 34).Shrink(0).Cursor(myui.CursorPointer).
 			AlignItems(myui.Center).Justify(myui.Center).Label(T("New connection…")).
 			Tooltip(T("New connection…"))
 		switch {
@@ -274,6 +280,29 @@ func (st *State) tabStrip(c *myui.Context, i int) {
 		if plus.Clicked() {
 			st.Act.Do(st.Act.OpenForm)
 		}
+		// The strip scrolls, so a tab can be out of sight; the list names
+		// them all and goes to the one picked, as the window this bar is
+		// copied from does.
+		list := myui.Box(c).Size(24, 34).Shrink(0).Cursor(myui.CursorPointer).
+			AlignItems(myui.Center).Justify(myui.Center).Label(T("All tabs"))
+		switch {
+		case list.Hovered():
+			list.Background(t.SurfaceHover)
+		}
+		list.Children(func() {
+			myui.Icon(c, iconDown.svg).Size(16, 16).TextColor(t.TextMuted)
+		})
+		list.Menu(func(m *myui.Menu) {
+			for j, s := range p.Tabs {
+				j, s := j, s
+				if m.Item(s.TabLabel()).Radio(j == p.Current).Chosen() {
+					st.Act.Do(func() {
+						st.Tabs.Focus = i
+						p.Current = j
+					})
+				}
+			}
+		})
 	})
 }
 
@@ -329,17 +358,23 @@ func (st *State) tabMenu(c *myui.Context, m *myui.Menu, pi, ti int, s *session.S
 	}
 }
 
-// tab is one tab of a pane, with the button that closes it.
+// tab is one tab of a pane, with the button that closes it: a segment of the
+// strip, square, the one in front lifted onto the terminal's own colour with
+// the accent drawn over its top edge.
 func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Element {
 	t := c.Theme()
 	sel := pi == st.Tabs.Focus && ti == st.PaneAt(pi).Current
-	tab := myui.Row(c).Key(s.Key()).Height(26).Shrink(0).Padding(0, 6, 0, 10).Gap(6).
-		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
+	tab := myui.Row(c).Key(s.Key()).Height(34).Shrink(0).Padding(0, 12).Gap(6).
+		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
 	switch {
 	case sel:
-		tab.Background(t.Background).Border(1, t.Border)
+		// The line over the top edge is the accent, the body is the colour
+		// of what the tab shows, so the two look like one surface.
+		tab.Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
 	case tab.Hovered():
-		tab.Background(t.SurfaceHover)
+		tab.Background(t.SurfaceHover).BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
+	default:
+		tab.BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
 	}
 	tab.Children(func() {
 		if st.Count(s.ID()) > 1 {
@@ -349,7 +384,16 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 			myui.Box(c).Size(6, 6).Shrink(0).Radius(3).Background(ink)
 		}
 		myui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(12, 12).TextColor(t.TextMuted)
-		myui.Text(c, s.TabLabel()).FontSize(12).SingleLine().TextColor(t.Text)
+		ink := t.TextMuted
+		if sel {
+			ink = t.Text
+		}
+		myui.Text(c, s.TabLabel()).FontSize(12).SingleLine().TextColor(ink)
+		// Only the tab in front carries the close button: the strip is a row
+		// of what is open, not of buttons.
+		if !sel && !tab.Hovered() {
+			return
+		}
 		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
 			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
 		if x.Hovered() {
