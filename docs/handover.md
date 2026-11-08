@@ -27,7 +27,11 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 | 可保存的本地 shell（程序/参数/目录/标签） | 本地终端页 + 浏览按钮 | `internal/app/conn.go` 的 `shellCommandOf`/`splitArgs`、`ui/dialogs.go:431` 的 `shellPage`、`internal/app/actions.go:86` 的 `PickPath` |
 | 最多四窗格，树状排布，比例随工作区保存 | 标签页右键 → 分屏 | `internal/layout`、`session.Split/PrunePanes` |
 | 分屏会**复制**前台会话来开新窗格 | 同上 | `App.Split/SplitOf/cloneInto`（`internal/app/panes.go`） |
-| 面板六个视图 + 六种停靠位 | 左轨 / 视图 → 面板（复选框：取消勾选连轨道按钮一起消失，九个全关时整条轨道也消失；另有三项非视图按钮：新建连接/本地终端/设置；最后一条重置活动布局；停靠位只在面板 `…` 的「移动至」与 `panel.dock`） | `panel.go`、`view.go` 的 `dockRow`、`menu.go` 的 `panelMenu`、`rail.go` 的 `viewButton`/`railSlot` |
+| 面板六个视图，每个停靠位一份（左侧顶部/左侧底部/右侧顶部/右侧底部） | 左轨与右轨的按钮 / 视图 → 面板（复选框：取消勾选连轨道按钮一起消失，九个全关时整条轨道也消失；另有三项非视图按钮：新建连接/本地终端/设置；最后一条重置活动布局） | `internal/ui/panels.go` 的 `Panels`/`putPanel`、`view.go` 的 `panelsSide`、`panel.go` 的 `panel(c, view, dock, height)`、`rail.go` 的 `railSideOf`/`railView` |
+| 每颗轨道按钮自己选停靠位，按钮与面板永远同处；左、右可同时显示，同一侧还能上下各一个 | 轨道右键「移动至 ▸」/ `panel.icons {view, side}` | `internal/ui/rail.go` 的 `railSides`/`setRailSide`/`PutRail`、`ui.DockName` |
+| 标签条：方角分段、✕ 常驻淡出、中键关页、拖动换位、固定、重命名、Ctrl+Tab | 标签条与标签页右键菜单 | `internal/ui/view.go` 的 `tabStrip`/`tab`/`tabMenu`、`internal/app/panes.go` 的 `MoveTab`/`TogglePin`/`Rename` |
+| 文件视图：按内容搜索（两行搜索卡 + 结果行）、内置编辑器 | 文件标题右侧放大镜 / 文件行「编辑…」 | `internal/ui/searchPanel.go`、`internal/app/search.go` 的 `searchContents`/`filterTypes`、`internal/app/editor.go` |
+| 设置与会话设置是标签条里的卡（面板不被挤掉） | 会话 → 首选项 / `settings.open`、`session.settings` | `internal/ui/view.go` 的 `work`、`settings.go` 的 `settingsTab`、`session.go` 的 `sessionTab` |
 | 从 `~/.ssh/config` 导入主机（面板空白右键；`hosts.import`） | 面板下方的空白 | `internal/app/ssh.go` 的 `sshAliases`/`sshImport` |
 | 本地与 SFTP 文件浏览、搜索、上传下载、拖入上传 | 面板「文件」 | `internal/app/files.go`、`transfer.go` |
 | 终端里查找（`Ctrl+F`，高亮 + 上/下一个 + 计数） | 终端上方查找条 | `internal/ui/view.go` 的 `findBar`、`sessions.find` |
@@ -51,36 +55,49 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 ## 2. 代码地图（行数，2026-11-08 实测）
 
 ```
-internal/ui/dialogs.go        820   连接/管理/密码/防提示/解锁卡片 + 五个协议页（左树只有「会话/终端」）
-internal/session/session.go   773   Pane/Tab/Set 模型（窗格、树、快照）
-internal/ui/settings.go       275   设置页（左标分区、六张卡、取消/应用/确定）
-internal/ui/ui.go             684   State/Actions/Form/面板过滤排序与分组树
-internal/ui/panel.go          489   会话树（递归画组）、文件/片段/触发器/历史视图外壳
-internal/app/actions.go       671   ui.Actions 的实现
-internal/app/ssh.go           466   ~/.ssh/config、拨号、host key、ProxyJump
-internal/ui/menu.go           413   菜单栏（会话/视图/帮助）、弹出菜单、子菜单（menuBeside）
-internal/ui/view.go           435   一帧的布局（nodeView 递归画树、dockRow、tabStrip + tab + tabMenu）
-internal/ui/palette.go        174   命令面板（commands/paletteHits/palette、分组、8 行 listRow、跟随选中项滚动）
-internal/ui/session.go          99   会话设置对话框（路径/参数/目录/标签）
-internal/ui/themes.go         408   窗口与终端主题（families/palettes/recolor/windowTheme/themeMenu/terminalMenu/settingsPalette/TerminalTheme）
-internal/app/conn.go          432   start/buildTerm + 五种协议的 connect 分支
-internal/app/files.go         337   目录清单、搜索、SFTP 客户端缓存
+internal/session/session.go   864   Pane/Tab/Set 模型（窗格、树、快照、pin/name）
+internal/ui/dialogs.go        820   连接/管理/密码/解锁卡片 + 四个协议页（左树只有「会话/终端/SSH」）
+internal/ui/ui.go             772   State/Actions/Form/面板过滤排序与分组树
+internal/app/actions.go       702   ui.Actions 的实现
+internal/app/ssh.go           529   ~/.ssh/config、拨号、host key、ProxyJump、算法校验
+internal/ui/settings.go       340   设置页（左栏分区、六张卡、取消/应用/确定）
+internal/ui/view.go           585   一帧的布局（railAndBody/panelsSide、nodeView、tabStrip + tab + tabMenu、findBar）
+internal/ui/menu.go           439   菜单栏、弹出菜单、子菜单（menuBeside）、panelMenu
+internal/app/api_windowtools.go 445 settings/menu/dialog/form/session 的工具
+internal/app/conn.go          448   start/buildTerm + 五种协议的 connect 分支
+internal/ui/panel.go          408   会话树（递归画组）、文件/片段/触发器/历史视图外壳
+internal/ui/themes.go         408   窗口与终端主题（families/palettes/recolor/themeMenu/terminalMenu）
 internal/app/api.go           380   工具注册表（joinTools）、findTool/call/onUI、uiState/hostView
-internal/app/api_windowtools.go 381 settings/menu/dialog/form 四个域的工具
-internal/app/api_sessions.go  166   会话域的工具
+internal/app/files.go         337   目录清单、名字搜索、SFTP 客户端缓存
+internal/ui/rail.go           303   左右轨（viewButton/railSlot/railMenu/railHas、四停靠位）
+internal/app/transfer.go      277   上传下载、传输队列、CancelTransfer
+internal/app/api_sessions.go  252   会话域的工具（含 sessions.find/pin/rename）
 internal/layout/layout.go     232   折分树（JSON 即存盘格式）
+internal/app/forward.go       217   -L 隧道与 -D 的 SOCKS5
+internal/ui/files.go          211   文件视图（路径条、搜索框、行）
+internal/app/startup.go       210   启动方式、上次的 tab、seedShellHosts、工作区
 internal/app/triggers.go      210   输出模式 → 自动输入
-internal/app/forward.go       217   -L 隧道与 -D 的 SOCKS5（direct/socks/carry）
-internal/store/dark_windows.go  61   系统明暗（advapi32，缓存 2 秒）
-internal/store/config.go      256   hosts.json
-internal/store/settings.go    155   settings.json（含 palette/font/termTheme）
+internal/app/search.go        180   内容搜索（searchContents/filterTypes/200 条上限）
+internal/ui/palette.go        174   命令面板（分组、8 行、跟随选中项）
+internal/store/settings.go    171   settings.json（palette/termPalette/font/bell/log/session/ui）
+internal/app/run.go            168   组装 State/App、开主窗口、-capture
+internal/ui/panels.go         133   每个停靠位的面板：Panels/putPanel/dropPanel/togglePanel/Shown
+internal/ui/session.go        120   会话设置（标签条里的一张卡 + 页面）
+internal/ui/chrome.go          98   标题栏（主题按钮、TitleText）
+internal/app/log.go            94   会话日志（logConn）
+internal/ui/transfer.go        86   传输队列行（✕ 取消）
+internal/ui/searchPanel.go     77   文件内容搜索卡与结果行
+internal/store/dark_windows.go 61   系统明暗（advapi32，缓存 2 秒）
+internal/store/config.go      256   hosts.json（含串口帧格式、算法、隧道、tags）
 internal/store/file.go         50   dataPath/readJSON/writeJSON
-internal/app/bell.go            23   响铃（MessageBeep）
-internal/app/log.go             94   会话日志（logConn）
+internal/ui/editor.go          41   编辑器卡（路径条、未保存、保存/关闭、TextArea）
+internal/ui/rename.go          34   重命名标签的小对话框
+internal/app/bell.go           23   响铃（MessageBeep）
+internal/app/termclick.go      20   右键动作名 → terminal.RightClickAction
 internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设置分区）
 ```
 
-全仓 Go 代码 16592 行、89 个文件（含测试，不含 `tmp_*`）；控制工具 55 个（新增 `settings.open`/`settings.close`/`session.settings`），分布在 11 个 `internal/app/api_*.go` 里。
+全仓 Go 代码 **19350 行、109 个文件**（含测试，不含 `tmp_*`）；控制工具 **66 个**，分布在 11 个 `internal/app/api_*.go` 里。
 
 ---
 
@@ -121,6 +138,12 @@ internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设
 8. **面板树的根节点 host 只能画一次**：`hostTree` 先 `tree.Hosts = nil` 再 `groupRows`，否则未分组的 host 在树里画一次、又在「Ungrouped」下画一次（一个 host 两行）。`internal/ui/panel_test.go` 的 `TestHostRowsAreNotDoubled` 守着。另外每一行都自带右键菜单，且**所有能打开的行都是同五项**（打开 / 新建标签页 / 编辑… / 移动至 ▸ / 删除，办不到的灰着），面板自己的「新建会话」只属于行下方的空白；三台壳主机由 `seedShellHosts` 落进 `hosts.json`，所以它们与服务器是同一行（`TestEveryRowBringsTheSameMenu`）。新建会话窗口的左树只列真页（`pages`：会话/终端），终端页只有一个 TERM（`ptyTerm` 交给 `RequestPty`），换页签时端口跟着走（`ChooseTab`/`TabPort`：telnet 23、TCP 空）。
 9. **`myui.Select` 直接显示选项原串**（`ui/api_gen.go:1849` + `ui/widgets.go:662`），校验位/停止位这种给 `SerialParity`、`SerialStop` 存的英文（`Even`、`1.5`）不会进翻译表；翻反而会变成死键。
 
+- **面板是每个停靠位一份**：`State.Panels`（边 → 视图）是唯一的真相，`PanelOpen`/`PanelView`/`PanelDock` 只是给旧代码与工具看的摘要。改面板一律走 `putPanel`/`togglePanel`/`dropPanel`（它们会顺手同步摘要），**不要直接写那三个字段**，否则同一视图会在两个停靠位同时出现。
+- **`ui.Modal` 写的是传进去那个变量的副本**，而且 Escape 会自己把它置假：收尾必须 `if !open { st.SettingsOpen = false }`，编辑状态时用 `before := st.X; Modal(&before, …); st.X = before` 再判断。
+- **`Tester.Find` 返回 `(Rect, bool)`**（`Rect{X,Y,W,H float32}`），点它要 `ClickAt(r.X+r.W/2, r.Y+r.H/2)`；`Texts()` 看不到 `TextInput` 的内容（只能数旁边的文字）；同一个 `Tester` 连开两个右键菜单会拿到上一个，边界用例要各开一个；`ChooseMenuItem` 返回 `error`。
+- **跨帧不能存 `Element`**：存了下一帧就是 `element from pass N used in pass N+1` 的 panic，改成 `ui.Handle` + `Bind`（`State.SearchField` 就是这么修的，`find_test.go` 看着它）。
+- **标签的 ✕ 要 `Opacity(0)`，不能 `return` 不画**：不画的话指针滑过时整条标签变宽、后面的被推开。
+
 ### 3.4 验证与工具链
 
 1. **PowerShell 发中文 JSON 必须转字节**：`-Body ([Text.Encoding]::UTF8.GetBytes($json))` + `-ContentType "application/json; charset=utf-8"`，否则服务端收到乱码。
@@ -137,6 +160,10 @@ internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设
 11. **`net.Pipe` 是同步的**：写要等对方读。写 SOCKS5 测试时若在拒绝路径的请求里带上完整地址（`{5,2,0,1,…}`），服务端读完 4 字节就回 `{5,7}` 而不再读地址，客户端还卡在写地址上、也不去读回包 → 双向死锁（`go test` 卡到超时）。拒绝路径的请求只写 `ver/cmd/rsv/atyp` 四个字节。
 
 ---
+
+- **每次 `powershell` 工具调用都是新 shell**：`$env:APPDATA` 不保留，重启实例后会写回真实的 `%AppData%\sshterm`——先 `Get-Content` 确认读的是哪个文件。
+- **这台机器上合成鼠标不生效**（`mouse_event`、`PostMessage(WM_LBUTTONDOWN)` 在 0.7.4 与 0.8.3 上都不会触发点击；`Hovered()` 只在窗口 `pointerIn` 时成立，后台窗口的 `SetCursorPos` 没用）。可点的东西用 `myui.NewTester` 验，别依赖真窗口点击；截图核对用 `-mcp` 的 `ui.capture`。
+- **往 Go 文件尾巴追加测试**时 `Add-Content` 会把 `package …` 再写一遍（`expected declaration, found 'package'`）；按行裁剪测试文件又会吃掉上一个函数的收尾 `}`——追加后先 `gofmt -l` + `go build` 再说。
 
 ## 4. 怎么验（四层，缺一层就会漏 bug）
 
@@ -185,10 +212,9 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 ## 7. 当前基线
 
 ```
-提交     75d1b68 sshterm: the todo and the roadmap point at the tree as it is
-测试     84（app 13 / ui 20 / session 23 / layout 10 / store 18）
-工具     52（internal/app/api_*.go 十一个文件）
+提交     见 git log（本轮最后一条是四停靠位那次）
+测试     172（app 37 / ui 77 / session 27 / layout 10 / store 21）
+工具     66（internal/app/api_*.go 十一个文件）
 规格     go 1.27.3，mygo v0.8.3，无 cgo、无 webview
 发行件   D:\Sou\sshterm\sshterm.exe（-H windowsgui）
 ```
-
