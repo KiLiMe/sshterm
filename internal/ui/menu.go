@@ -6,8 +6,6 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-
-	"sshterm/internal/i18n"
 )
 
 // menuID names a label of the band, item -1, the panel of its menu, item
@@ -116,31 +114,11 @@ func (st *State) menuItems(i int) []menuItem {
 			{label: T("Quit"), run: func() { st.Act.Quit() }},
 		}
 	case 1:
+		// The view menu is about the panel: what it lists and where it sits.
+		// Splitting is in the tab's own menu, the language and the passwords
+		// in Settings, the broadcast in the tab's menu too.
 		return []menuItem{
-			{label: T("Saved connections"), checked: st.PanelOpen && st.PanelView == ViewHosts,
-				run: func() { st.PanelOpen, st.PanelView = true, ViewHosts }},
-			{label: T("Sessions"), checked: st.PanelOpen && st.PanelView == ViewSessions,
-				run: func() { st.PanelOpen, st.PanelView = true, ViewSessions }},
-			{label: T("Files"), checked: st.PanelOpen && st.PanelView == ViewFiles,
-				run: func() { st.PanelOpen, st.PanelView = true, ViewFiles; st.Act.OpenPath(st.Files.Path) }},
-			{label: T("Snippets"), checked: st.PanelOpen && st.PanelView == ViewSnippets,
-				run: func() { st.PanelOpen, st.PanelView = true, ViewSnippets }},
-			{label: T("Triggers"), checked: st.PanelOpen && st.PanelView == ViewTriggers,
-				run: func() { st.PanelOpen, st.PanelView = true, ViewTriggers }},
-			{label: T("History"), checked: st.PanelOpen && st.PanelView == ViewHistory,
-				run: func() { st.PanelOpen, st.PanelView = true, ViewHistory; st.Act.RefreshHistory() }},
 			{label: T("Panel"), sub: st.panelMenu()},
-			{sep: true},
-			{label: T("Split down"), run: func() { st.Act.Split(false) }},
-			{label: T("Split right"), run: func() { st.Act.Split(true) }},
-			{label: T("Unsplit"), off: len(st.Tabs.Panes) < 2, run: st.Act.Unsplit},
-			{sep: true},
-			{label: T("Broadcast input"), checked: st.Broadcast, run: func() { st.Broadcast = !st.Broadcast }},
-			{sep: true},
-			{label: "English", radio: true, checked: i18n.Lang() != "zh", run: func() { st.Act.SetLang("en") }},
-			{label: "中文", radio: true, checked: i18n.Lang() == "zh", run: func() { st.Act.SetLang("zh") }},
-			{sep: true},
-			{label: T("Remember passwords"), checked: st.Settings.SavePasswords, run: st.toggleRemember},
 		}
 	default:
 		return []menuItem{
@@ -333,21 +311,54 @@ func (st *State) besideRow(c *myui.Context, k int, it menuItem) {
 	}
 }
 
-// panelMenu is the View menu's Panel item: whether the panel shows at all,
-// and which of the six places it takes when it does.
+// panelViews is what the panel can list, in the order the menu shows it.
+var panelViews = []struct {
+	key   int
+	label string
+}{
+	{ViewHosts, "Saved connections"},
+	{ViewSessions, "Sessions"},
+	{ViewFiles, "Files"},
+	{ViewSnippets, "Snippets"},
+	{ViewTriggers, "Triggers"},
+	{ViewHistory, "History"},
+}
+
+// panelMenu is the panel submenu: the views as checkboxes, one ticked, a
+// tick means it shows and choosing it again hides the panel, the way the
+// rail button does; then the places it can sit, then the way back to the
+// one the rail means.
 func (st *State) panelMenu() []menuItem {
-	out := []menuItem{
-		{label: T("Show"), radio: true, checked: st.PanelOpen,
-			run: func() { st.PanelOpen = true }},
-		{label: T("Hide"), radio: true, checked: !st.PanelOpen,
-			run: func() { st.PanelOpen = false }},
-		{sep: true},
+	out := make([]menuItem, 0, len(panelViews)+len(panelDocks)+3)
+	for _, v := range panelViews {
+		view := v.key
+		out = append(out, menuItem{
+			label:   T(v.label),
+			checked: st.PanelOpen && st.PanelView == view,
+			run: func() {
+				if st.PanelOpen && st.PanelView == view {
+					st.PanelOpen = false
+					return
+				}
+				st.railOpens(view)
+				switch view {
+				case ViewFiles:
+					st.Act.OpenPath(st.Files.Path)
+				case ViewHistory:
+					st.Act.RefreshHistory()
+				}
+			},
+		})
 	}
+	out = append(out, menuItem{sep: true})
 	for _, d := range panelDocks {
 		dock := d.key
 		out = append(out, menuItem{label: T(d.label), radio: true, checked: st.PanelOpen && st.PanelDock == dock,
 			run: func() { st.PanelOpen, st.PanelDock = true, dock }})
 	}
+	out = append(out, menuItem{sep: true})
+	out = append(out, menuItem{label: T("Reset active layout"),
+		run: func() { st.PanelOpen, st.PanelDock = true, "left" }})
 	return out
 }
 
@@ -369,12 +380,4 @@ func (st *State) moveHi(items []menuItem, step int) {
 			return
 		}
 	}
-}
-
-// toggleRemember flips the setting the menus show, and the checkbox of
-// the prompt with it.
-func (st *State) toggleRemember() {
-	st.Settings.SavePasswords = !st.Settings.SavePasswords
-	st.Remember = st.Settings.SavePasswords
-	st.Act.SaveSettings()
 }

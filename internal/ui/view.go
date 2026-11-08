@@ -342,6 +342,12 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 			st.Act.Do(st.Act.Unsplit)
 		}
 		m.Separator()
+		// The broadcast is about the panes open, which is what this menu
+		// knows about, so it lives here and not in the view menu.
+		if m.Item(T("Broadcast input")).Checked(st.Broadcast).Chosen() {
+			st.Broadcast = !st.Broadcast
+		}
+		m.Separator()
 		if m.Item(T("Close tab")).Chosen() {
 			st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
 		}

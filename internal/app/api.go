@@ -417,7 +417,7 @@ var tools = []tool{
 		name: "panel.dock",
 		desc: "Puts the panel on a side of the window, the whole height or half of it.",
 		schema: obj(map[string]any{
-			"dock": prop("string", "right (the default), left, left-top, left-bottom, right-top or right-bottom."),
+			"dock": prop("string", "left (the default), left-top, left-bottom, right, right-top or right-bottom."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			dock := ui.DockName(argStr(args, "dock"))

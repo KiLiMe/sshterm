@@ -56,9 +56,9 @@ internal/store, internal/i18n -> 无内部依赖
 - 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23。
 - **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
 - **会话树是嵌套的**：`Host.Group` 用 `>` 分层（`prod>web`）。`ui.GroupPath` 切开、`ui.groupTree` 建树、`internal/ui/panel.go` 的 `groupRows` 递归画；组行的 key 是完整路径（`group:prod>web`），`State.Collapsed` 也按这个 key 记，组右侧的数字是子树里的 host 总数（`groupNode.Count`）。深度只影响缩进（组行 `PaddingStart(8+14*depth)`、host 行再 +4）。
-- **右键一个会话标签页**（`tab.ContextMenu`，不是 `Menu`）弹出那份菜单：重连 / 清屏 / 复制地址 / 标签页颜色（`tabColors` 子菜单，写回 hosts.json，`Act.TabColor`）/ 分屏（左右、上下）/ 取消分屏 / 关闭标签页 / 关闭所有标签页。**右边的动作栏已删除**（`internal/ui/rail.go` 的 `actions` 只剩一行注释）：它只知道"前台那个"，而菜单知道自己点在哪个 tab 上——菜单回调先 `focusTab()` 把 `Tabs.Focus` 与 `pane.Current` 设过去，再调只认前台会话的 `Act.Reconnect/ClearScreen/Split`。**「视图 → 面板」子菜单**的画法（`internal/ui/menu.go` 的 `menuBeside`）：子菜单是**主面板的兄弟**，用 `Absolute().Left/Top` 按 `beside.Bounds()`（上一帧的窗口 DIP 坐标）摆到条目右侧。**不能**把它放进主面板的 `Children`，也不能用 `AttachTo`：嵌套的 overlay 只在自己那个矩形里收按下事件，子菜单的行走不到，点了没反应（踩过）。代价是按下时它"在面板外"，所以 `PressedOutside()` 的判断要带上 `&& !st.MenuSubHover`（上一帧指针在子菜单里就不算外面）；`st.MenuSub` 是子菜单属于哪个条目、`st.MenuSubHover` 是上一帧指针在不在里面，**别在子菜单行里复用 `MenuSub` 存高亮**（会互相覆盖，踩过）。
+- **右键一个会话标签页**（`tab.ContextMenu`，不是 `Menu`）弹出那份菜单：重连 / 清屏 / 复制地址 / 标签页颜色（`tabColors` 子菜单，写回 hosts.json，`Act.TabColor`）/ 分屏（左右、上下）/ 取消分屏 / 广播输入（`State.Broadcast` 的复选框）/ 关闭标签页 / 关闭所有标签页。**右边的动作栏已删除**（`internal/ui/rail.go` 的 `actions` 只剩一行注释）：它只知道"前台那个"，而菜单知道自己点在哪个 tab 上——菜单回调先 `focusTab()` 把 `Tabs.Focus` 与 `pane.Current` 设过去，再调只认前台会话的 `Act.Reconnect/ClearScreen/Split`。**「视图」菜单只有一条**：`{label: T("Panel"), sub: st.panelMenu()}`（`internal/ui/menu.go:115`）。子菜单由 `panelMenu()`（menu.go:345）生成，三段：`panelViews`（menu.go:333，六项 `ViewHosts…ViewHistory` 的**复选框**，`checked: PanelOpen && PanelView == view`；勾着再点 = 隐藏，其余 = `railOpens(view)` 并顺带 `Act.OpenPath`/`Act.RefreshHistory`）、`panelDocks` 的六个**单选**、最后一条 `Reset active layout` → `PanelOpen, PanelDock = true, "left"`。旧的 显示/隐藏 两条已删（复选框自己就表达显示状态），原视图菜单里的分屏/广播/语言/记住密码也搬走了（分屏与广播在标签页右键菜单，语言与密码在设置页）。**子菜单的画法**（`internal/ui/menu.go` 的 `menuBeside`）：它是**主面板的兄弟**，用 `Absolute().Left/Top` 按 `beside.Bounds()`（上一帧的窗口 DIP 坐标）摆到条目右侧。**不能**把它放进主面板的 `Children`，也不能用 `AttachTo`：嵌套的 overlay 只在自己那个矩形里收按下事件，子菜单的行走不到，点了没反应（踩过）。代价是按下时它"在面板外"，所以 `PressedOutside()` 的判断要带上 `&& !st.MenuSubHover`（上一帧指针在子菜单里就不算外面）；`st.MenuSub` 是子菜单属于哪个条目、`st.MenuSubHover` 是上一帧指针在不在里面，**别在子菜单行里复用 `MenuSub` 存高亮**（会互相覆盖，踩过）。
 
-mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 `SetProcessDPIAware` 后全屏抓图，或用 `myui.NewTester(...).RightClick(...)` + `Menu()` 验标签）。**左轨只剩视图按钮 + 新建 + 本地 shell + 齿轮**：分屏与广播都从轨道上删掉了（分屏只在标签页菜单，广播只在「视图」菜单与 `sessions.broadcast`），因为它们作用于"前台那个"而不是面板。
+mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 `SetProcessDPIAware` 后全屏抓图，或用 `myui.NewTester(...).RightClick(...)` + `Menu()` 验标签）。**左轨只剩视图按钮 + 新建 + 本地 shell + 齿轮**：分屏与广播都从轨道上删掉了（分屏与广播都在标签页右键菜单，`sessions.broadcast` 也还在），因为它们作用于"前台那个"而不是面板。
 - **面板的位置是 `State.PanelDock`**：缺省与未知值都是 `"left"`（`ui.DockName` 把空串/乱值折成 `"left"`，老 workspace 里没有 `dock` 也落到左边），因为左轨在左边，面板就该贴着它；`"right"`、`"left-top"`/`"right-bottom"` 之类占半高。**左轨的视图按钮走 `st.railOpens(view)`**（`internal/ui/rail.go`）：打开/切换面板时把停靠锚到轨道那一侧（左边；已经是 `left*` 的半高停靠不动），所以「移动至右侧」之后点一下左轨又会回来——这是用户要的「面板跟着按钮走」。`view.go` 的 `body()` 按它把 `panel(c)` 摆在 `panesView(c)` 旁边或上/下；半高的行必须给**明确高度** `(WindowH-40)/2`（`dockRow`），用 `Fill()`/`Grow(1)` 会被主机树的自然高度撑满整窗——踩过，面板把终端挤成 0 高。位置存进 `workspace.json` 的 `dock`，`panel.dock` 工具与面板 `…` 菜单的「移动至」都改它。
 - **设置是一个标签页，不是卡片**：`State.SettingsOpen` 时 `view.go` 的 `body()` 直接交给 `settingsView`——36 高的标签条（一个「⚙ 设置 ✕」）+ `settingsPage`，**整宽，面板不画**。页面左栏是 `settingsSections`（General/Panel/Security/About），右边是卡片 + 底部「取消/应用/确定」。页面边用边写 `State.Settings`，所以打开时把副本存进 `State.SettingsBefore`，**取消 = 把副本放回去**（语言变了还要 `SetLang` 回退）；标签的 ✕ 与页头「关闭」都是保留（`CloseSettings(true)`），`dialog.close` 走还原路径。管理/关于仍是主窗口里的 Modal 卡片。
 - **主机行的标签（tags）和 shell 命令**属于 `store.Host`，面板筛选与对话框的 chips 共用 `hostMatches`/`tagsField`；shell 会话的 `Host.Protocol == "shell"`，`IsLocal()` 必须把它和串口一起排除，否则 `ID()` 会退化成 `local`。
@@ -109,7 +109,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/run.go` | 109 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 179 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
 | `internal/app/actions.go` | 419 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…） |
-| `internal/app/api.go` | 1376 | 51 个控制工具的 schema 与实现 |
+| `internal/app/api.go` | 1401 | 51 个控制工具的 schema 与实现 |
 | `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 364 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
@@ -129,29 +129,29 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 589 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
-| `internal/ui/view.go` | 367 | 一帧的全部布局（`nodeView` 递归画折分树） |
+| `internal/ui/ui.go` | 592 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
+| `internal/ui/view.go` | 373 | 一帧的全部布局（`nodeView` 递归画折分树） |
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
 | `internal/ui/transfer.go` | 63 | 传输进度条 |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
 | `internal/ui/dialogs.go` | 926 | 连接/管理/设置/关于/密码/主机密钥对话框、五个协议页、标签 chips |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 468/98/380/52 | 右面板（`groupRows` 递归画会话树）、左右轨、菜单栏、标题栏 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 472/110/385/52 | 右面板（`groupRows` 递归画会话树）、左右轨、菜单栏、标题栏 |
 | `internal/session/session.go` | 773 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
 | `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 219/98/78/66 | hosts.json（含 shell host 与 tags）、settings.json、workspace.json、DPAPI |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 65/72/62 | snippets.json、triggers.json、history.json |
 | `internal/store/vault.go` | 95 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |
-| `internal/i18n/i18n.go` + `lang_*.go` | 248/16/19 | 英文字面量 → 中文 map，系统语言探测 |
+| `internal/i18n/i18n.go` + `lang_*.go` | 252/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
-`go test ./...` 绿，75 个测试。七个测试文件：
+`go test ./...` 绿，77 个测试。七个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
 - `internal/session/session_test.go`（23 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
 - `internal/store/store_test.go`（17 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、串口帧格式往返（`TestSerialFramingSurvivesTheFile`：7E2 往返、缺省读出 8/None/1、乱值回落）、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
 - `internal/ui/ui_test.go`（11 个）：面板的过滤/排序/分组（纯函数），含按标签筛选、`GroupPath`、嵌套的 `groupTree`、`GroupChoices`、`UngroupHosts`。
-- `internal/ui/menu_test.go`（3 个）：`myui.NewTester` 画菜单条 + 弹出菜单，覆盖「视图 → 面板」子菜单（显示/隐藏/六个位置）与普通条目——**写 UI 单测的模板**（`idle` 嵌 `ui.Actions` 接口只实现用到的方法，`State` 必须带 `Tabs: session.New()` 与 `MenuOpen/MenuSub: -1`；`idle.Do(fn)` 直接 `fn()`，否则走 `st.Act.Do` 的按钮会空指针）。
+- `internal/ui/menu_test.go`（4 个）：`myui.NewTester` 画菜单条 + 弹出菜单，覆盖「视图 → 面板」子菜单（六个视图复选框、六个位置、重置活动布局）与普通条目——**写 UI 单测的模板**（`idle` 嵌 `ui.Actions` 接口只实现用到的方法，`State` 必须带 `Tabs: session.New()` 与 `MenuOpen/MenuSub: -1`；`idle.Do(fn)` 直接 `fn()`，否则走 `st.Act.Do` 的按钮会空指针）。`internal/ui/ui_test.go` 的 `TestPanelMenuShowsTheDock` 直接查 `panelMenu()` 的条目，滑块用 `tick(it)`（复选框）与 `mark(it)`（单选）。
 - `internal/ui/panel_test.go`（2 个）：`TestHostRowsAreNotDoubled` 用 `Tester.Texts()` 数每个字符串出现次数，保证未分组的 host 只画一行（夹具里的 host 名别跟组名撞，否则文本自然出现两次）；`TestRailOpensThePanelBesideIt` 在 46 宽的 `Tester` 里 `ClickAt(23, 8+26+4+13)` 点第二个轨道按钮，断言 `PanelDock` 被锚到 `"left"`、`left-bottom` 不被搬走。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。

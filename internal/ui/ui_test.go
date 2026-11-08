@@ -116,34 +116,53 @@ func TestHostsInSkipsNothing(t *testing.T) {
 }
 
 func TestPanelMenuShowsTheDock(t *testing.T) {
-	st := &State{PanelOpen: true, PanelDock: "left-top"}
+	st := &State{PanelOpen: true, PanelDock: "left-top", PanelView: ViewSessions}
 	items := st.panelMenu()
-	var shown, hidden, at string
+	var view, other, at, reset string
 	for _, it := range items {
 		switch {
-		case it.label == "Show":
-			shown = mark(it)
-		case it.label == "Hide":
-			hidden = mark(it)
+		case it.label == "Sessions":
+			view = tick(it)
+		case it.label == "Saved connections":
+			other = tick(it)
 		case it.label == "Left top":
 			at = mark(it)
+		case it.label == "Reset active layout":
+			reset = it.label
 		}
 	}
-	if shown != "on" {
-		t.Errorf("Show is %q with the panel open", shown)
+	if view != "on" {
+		t.Errorf("Sessions is %q while it shows", view)
 	}
-	if hidden != "off" {
-		t.Errorf("Hide is %q with the panel open", hidden)
+	if other != "off" {
+		t.Errorf("Saved connections is %q while Sessions shows", other)
 	}
 	if at != "on" {
 		t.Errorf("Left top is %q with the panel there", at)
+	}
+	if reset == "" {
+		t.Error("the submenu has no Reset active layout")
+	}
+	if last := items[len(items)-1]; last.label != "Reset active layout" {
+		t.Errorf("the submenu ends on %q, want Reset active layout", last.label)
 	}
 	st.PanelOpen = false
 	for _, it := range st.panelMenu() {
 		if it.label == "Left top" && mark(it) != "off" {
 			t.Error("a dock is checked while the panel is hidden")
 		}
+		if it.label == "Sessions" && tick(it) != "off" {
+			t.Error("a view is ticked while the panel is hidden")
+		}
 	}
+}
+
+// tick is how a checkbox reads: on when ticked, off when not.
+func tick(it menuItem) string {
+	if it.checked {
+		return "on"
+	}
+	return "off"
 }
 
 // mark is how a radio item reads: on while it shows what is the case.
