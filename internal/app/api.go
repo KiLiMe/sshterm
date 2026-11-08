@@ -245,6 +245,7 @@ func (a *App) hostView(h host) map[string]any {
 		"user": h.User, "group": h.Group,
 		"color": h.Color, "terminal": h.Terminal, "system": h.System,
 		"charset": h.Charset, "description": h.Description, "sftp": h.SFTP,
+		"kex": h.Kex, "mac": h.Mac, "cipher": h.Cipher, "host_key": h.HostKey,
 		"protocol": h.Protocol, "serial": h.Serial, "baud": h.Baud,
 		"data_bits": h.SerialDataBits(), "parity": h.SerialParityName(),
 		"stop_bits": h.SerialStopName(),

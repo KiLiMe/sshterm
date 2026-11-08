@@ -228,6 +228,10 @@ var apiWindowtools = []tool{
 			"group": prop("string", "The group."), "color": prop("string", "The tab colour."),
 			"terminal": prop("string", "The TERM."), "system": prop("string", "The system."),
 			"charset": prop("string", "The charset."), "description": prop("string", "The note."),
+			"kex":       prop("string", "The key exchanges, comma separated; all when empty."),
+			"mac":       prop("string", "The MACs, comma separated; all when empty."),
+			"cipher":    prop("string", "The ciphers, comma separated; all when empty."),
+			"host_key":  prop("string", "The host key algorithms, comma separated; all when empty."),
 			"sftp":      prop("boolean", "Whether the host wants a file browser."),
 			"forwards":  prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]."),
 			"command":   prop("string", "The program of a shell session."),
@@ -248,6 +252,8 @@ var apiWindowtools = []tool{
 				"system": &a.Form.System, "charset": &a.Form.Charset,
 				"description": &a.Form.Description, "command": &a.Form.Command,
 				"args": &a.Form.Args, "dir": &a.Form.Dir,
+				"kex": &a.Form.Kex, "mac": &a.Form.Mac,
+				"cipher": &a.Form.Cipher, "host_key": &a.Form.HostKey,
 			} {
 				if v, ok := args[key]; ok {
 					*field, _ = v.(string)
@@ -294,6 +300,8 @@ var apiWindowtools = []tool{
 				"charset": a.Form.Charset, "description": a.Form.Description,
 				"sftp": a.Form.SFTP, "command": a.Form.Command, "args": a.Form.Args,
 				"dir": a.Form.Dir, "tags": a.Form.Tags,
+				"kex": a.Form.Kex, "mac": a.Form.Mac,
+				"cipher": a.Form.Cipher, "host_key": a.Form.HostKey,
 				"serial": a.Form.Serial, "baud": a.Form.Baud,
 				"data_bits": a.Form.DataBits, "parity": a.Form.Parity,
 				"stop_bits": a.Form.StopBits,

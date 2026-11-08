@@ -254,6 +254,10 @@ func (a *App) EditHost(i int) {
 		Charset:     h.Charset,
 		Description: h.Description,
 		SFTP:        h.SFTP,
+		Kex:         h.Kex,
+		Mac:         h.Mac,
+		Cipher:      h.Cipher,
+		HostKey:     h.HostKey,
 		Forwards:    append([]store.Forward(nil), h.Forwards...),
 		Command:     h.Command,
 		Args:        h.Args,
@@ -338,10 +342,24 @@ func (a *App) clearFormErr() {
 	a.FormErrOn = ""
 }
 
-// failForm names the field the form complains about.
+// failForm names the field the form complains about, and turns the dialog
+// to the page that field lives on: an error under a box nobody is looking
+// at is no error at all.
 func (a *App) failForm(field, msg string) {
 	a.FormErr = msg
 	a.FormErrOn = field
+	a.NewSection = sectionOf(field)
+}
+
+// sectionOf is the dialog page a field is on.
+func sectionOf(field string) string {
+	switch field {
+	case "kex", "mac", "cipher", "host_key":
+		return "ssh"
+	case "terminal":
+		return "terminal"
+	}
+	return "session"
 }
 
 // submit saves the form's host and connects to it, keeping the dialog up
@@ -385,6 +403,10 @@ func (a *App) formBasics() host {
 		Charset:     strings.TrimSpace(a.Form.Charset),
 		Description: strings.TrimSpace(a.Form.Description),
 		SFTP:        a.Form.SFTP,
+		Kex:         strings.TrimSpace(a.Form.Kex),
+		Mac:         strings.TrimSpace(a.Form.Mac),
+		Cipher:      strings.TrimSpace(a.Form.Cipher),
+		HostKey:     strings.TrimSpace(a.Form.HostKey),
 		Forwards:    a.hostForwards(),
 		Tags:        append([]string(nil), a.Form.Tags...),
 	}
@@ -439,7 +461,26 @@ func (a *App) formKind(h *host) bool {
 			return false
 		}
 	}
+	// The algorithms are the SSH ones; telnet, a socket, a device and a
+	// program here have no handshake to choose them for.
+	if a.NewTab != ui.TabSSH {
+		h.Kex, h.Mac, h.Cipher, h.HostKey = "", "", "", ""
+	}
+	h.Kex, h.Mac, h.Cipher, h.HostKey = algorithmListLine(h.Kex), algorithmListLine(h.Mac),
+		algorithmListLine(h.Cipher), algorithmListLine(h.HostKey)
+	kex, mac, cipher, hostKey := algorithmList(h.Kex), algorithmList(h.Mac),
+		algorithmList(h.Cipher), algorithmList(h.HostKey)
+	if err := checkAlgorithms(kex, cipher, mac, hostKey); err != nil {
+		a.failForm("kex", err.Error())
+		return false
+	}
 	return true
+}
+
+// algorithmListLine says a list the way a field keeps it: comma separated,
+// no room around the names.
+func algorithmListLine(field string) string {
+	return strings.Join(algorithmList(field), ",")
 }
 
 // formAddress keeps the port of the protocols that have one and checks the

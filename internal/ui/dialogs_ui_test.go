@@ -97,3 +97,29 @@ func TestTelnetTakesItsOwnPort(t *testing.T) {
 		t.Fatalf("a plain socket dropped the port: %q", st.Form.Port)
 	}
 }
+
+// TestTheAlgorithmPageBelongsToSSH: the SSH algorithms are a handshake's,
+// so the page is listed for SSH alone and shows the four lists when picked.
+func TestTheAlgorithmPageBelongsToSSH(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH}
+	tt := ui.NewTester(func(c *ui.Context) { st.dialogTree(c) }, 220, 500)
+	if !tt.HasText(i18n.T("SSH")) {
+		t.Fatal("the tree does not offer the SSH page")
+	}
+	st.NewTab = TabTelnet
+	tt.Frame()
+	if tt.HasText(i18n.T("SSH")) {
+		t.Fatal("telnet is offered SSH algorithms, which it never uses")
+	}
+
+	st.NewTab, st.NewSection = TabSSH, "ssh"
+	page := ui.NewTester(func(c *ui.Context) { st.dialogPage(c) }, 760, 700)
+	for _, s := range []string{"Key exchanges", "MACs", "Ciphers", "Host keys"} {
+		if !page.HasText(i18n.T(s)) {
+			t.Fatalf("the algorithm page has no %q", s)
+		}
+	}
+}

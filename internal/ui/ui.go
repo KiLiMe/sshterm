@@ -153,6 +153,9 @@ type Form struct {
 	// session asks for, Description is a note, SFTP a toggle.
 	Color, Terminal, System, Charset, Description string
 	SFTP                                          bool
+	// Kex, Mac, Cipher and HostKey are the algorithms an SSH session may
+	// use, comma separated as typed; empty for what the library prefers.
+	Kex, Mac, Cipher, HostKey string
 	// Serial is the device a serial session opens and Baud its speed, as
 	// they were typed; DataBits, Parity and StopBits are the framing of the
 	// line, which a terminal changes for equipment older than 8N1.

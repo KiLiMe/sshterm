@@ -237,6 +237,7 @@ type page struct {
 var pages = []page{
 	{key: "session", label: "Session"},
 	{key: "terminal", label: "Terminal"},
+	{key: "ssh", label: "SSH"},
 }
 
 // dialogTree is the left side of the dialog: the pages of the session.
@@ -252,6 +253,11 @@ func (st *State) dialogTree(c *myui.Context) {
 					// shell runs here, a device answers, a socket speaks no
 					// protocol, and telnet is told nothing but the size.
 					if p.key == "terminal" && !st.hasTerminal() {
+						continue
+					}
+					// The algorithms are the SSH ones: telnet speaks none of
+					// them, and the other kinds do not speak SSH.
+					if p.key == "ssh" && st.NewTab != TabSSH {
 						continue
 					}
 					row := myui.Row(c).Key("page:"+p.key).Height(26).Shrink(0).Gap(6).Radius(5).
@@ -335,10 +341,31 @@ func (st *State) descriptionField(c *myui.Context) {
 // terminalFields is what the server is told the terminal is. System and
 // charset are remembered on the host but nothing acts on them, so they are
 // not offered until something does.
+// terminalFields is the TERM the server is told, and nothing else: the
+// terminal is this window's, and its font and colours are the window's too.
 func (st *State) terminalFields(c *myui.Context) {
 	myui.Field(c, T("Terminal"), func() {
 		myui.TextInput(c.Key("form-terminal"), &st.Form.Terminal).Placeholder("xterm-256color")
 	}).Description(T("What the server is told TERM is."))
+}
+
+// algorithmFields are the algorithms the handshake may use, as lists: the
+// names a server has and this library does not are turned down when the
+// dialog is saved, rather than left for a handshake that cannot agree.
+func (st *State) algorithmFields(c *myui.Context) {
+	list := func(key, label string, value *string, placeholder, desc string) {
+		myui.Field(c, T(label), func() {
+			myui.TextInput(c.Key(key), value).Placeholder(placeholder)
+		}).Description(T(desc)).Error(st.fieldErr(strings.TrimPrefix(key, "form-")))
+	}
+	list("form-kex", "Key exchanges", &st.Form.Kex, "curve25519-sha256,mlkem768x25519-sha256",
+		"Comma separated, most wanted first; empty for all of them.")
+	list("form-mac", "MACs", &st.Form.Mac, "hmac-sha2-256-etm@openssh.com",
+		"Comma separated; empty for all of them.")
+	list("form-cipher", "Ciphers", &st.Form.Cipher, "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com",
+		"Comma separated; empty for all of them.")
+	list("form-hostkey", "Host keys", &st.Form.HostKey, "ssh-ed25519,rsa-sha2-512",
+		"Comma separated: what the server may prove itself with.")
 }
 
 // sftpField is the switch that half-promises a file browser.
@@ -421,6 +448,10 @@ func (st *State) dialogPage(c *myui.Context) {
 	}
 	if st.NewSection == "terminal" && st.hasTerminal() {
 		st.terminalFields(c)
+		return
+	}
+	if st.NewSection == "ssh" && st.NewTab == TabSSH {
+		st.algorithmFields(c)
 		return
 	}
 	if st.NewSection != "" && st.NewSection != "session" {

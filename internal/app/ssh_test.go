@@ -4,7 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"golang.org/x/crypto/ssh"
 )
 
 // fakeSSH answers for ~/.ssh/config, so a test does not need the file.
@@ -118,7 +121,8 @@ func TestJumpHost(t *testing.T) {
 		{"[::1]:22", config{Host: "::1", Port: 22}},
 	}
 	for _, c := range cases {
-		if got := jumpHost(c.spec); got != c.want {
+		got := jumpHost(c.spec)
+		if got.Host != c.want.Host || got.User != c.want.User || got.Port != c.want.Port {
 			t.Errorf("jumpHost(%q) = %+v, want %+v", c.spec, got, c.want)
 		}
 	}
@@ -175,5 +179,37 @@ func TestThePTYTakesTheHostsTerm(t *testing.T) {
 	}
 	if got := ptyTerm("  screen-256color "); got != "screen-256color" {
 		t.Fatalf("the host's TERM was not kept: %q", got)
+	}
+}
+
+// TestAlgorithmListTrimsAndSplits checks the comma separated fields the
+// dialog keeps, which are sloppier than a config file's.
+func TestAlgorithmListTrimsAndSplits(t *testing.T) {
+	got := algorithmList(" curve25519-sha256 , ,ssh-ed25519,")
+	if len(got) != 2 || got[0] != "curve25519-sha256" || got[1] != "ssh-ed25519" {
+		t.Fatalf("algorithmList = %q, want the two names in order", got)
+	}
+	if algorithmList("  ") != nil {
+		t.Fatalf("blank field gave %q, want nothing", algorithmList("  "))
+	}
+}
+
+// TestAlgorithmsAreCheckedBeforeTheHandshake checks that a name the library
+// does not have is turned down with a message, not dropped in silence.
+func TestAlgorithmsAreCheckedBeforeTheHandshake(t *testing.T) {
+	if err := checkAlgorithms(nil, nil, nil, nil); err != nil {
+		t.Fatalf("empty lists said %v", err)
+	}
+	good := ssh.SupportedAlgorithms()
+	if len(good.KeyExchanges) == 0 || len(good.HostKeys) == 0 || len(good.MACs) == 0 || len(good.Ciphers) == 0 {
+		t.Fatal("the library has no algorithms at all")
+	}
+	err := checkAlgorithms([]string{"made-up-kex"}, nil, nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "made-up-kex") {
+		t.Fatalf("bad key exchange said %v, want its name", err)
+	}
+	if err := checkAlgorithms([]string{good.KeyExchanges[0]}, []string{good.Ciphers[0]},
+		[]string{good.MACs[0]}, []string{good.HostKeys[0]}); err != nil {
+		t.Fatalf("the library's own names said %v", err)
 	}
 }

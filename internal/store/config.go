@@ -47,13 +47,22 @@ type Host struct {
 	// Terminal is the TERM the session asks for, empty for
 	// xterm-256color.
 	Terminal string `json:"terminal,omitempty"`
+	// Kex, Mac, Cipher and HostKey are the algorithms the SSH session is
+	// negotiated with, comma separated in the order they are tried; empty
+	// for what golang.org/x/crypto/ssh prefers. Nothing is read on a
+	// telnet, socket, serial or shell session.
+	Kex     string `json:"kex,omitempty"`
+	Mac     string `json:"mac,omitempty"`
+	Cipher  string `json:"cipher,omitempty"`
+	HostKey string `json:"hostKey,omitempty"`
 	// System is the kind of system the session is for, empty for linux.
 	System string `json:"system,omitempty"`
 	// Charset is the encoding the terminal reads, empty for UTF-8.
 	Charset string `json:"charset,omitempty"`
 	// Description is what the panel says about the host.
 	Description string `json:"description,omitempty"`
-	// SFTP is remembered for a file browser that is not written yet.
+	// SFTP says whether the file view opens this host; the browser is
+	// there for every host that speaks SSH.
 	SFTP bool `json:"sftp,omitempty"`
 	// Forwards are the tunnels that open while the session lives: a port
 	// on this machine that reaches an address through the server.

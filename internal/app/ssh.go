@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +33,9 @@ type config struct {
 	// Term is the TERM the server is told it is talking to; empty means
 	// the terminal this window is.
 	Term string
+	// The algorithms the host is negotiated with, in the order it tries
+	// them; empty lists leave the library's own.
+	Kex, Mac, Cipher, HostKey []string
 }
 
 // sshConn adapts an SSH session to what the terminal plugin reads and
@@ -121,6 +125,42 @@ func ptyTerm(want string) string {
 	return "xterm-256color"
 }
 
+// algorithmList is a field of algorithms, comma separated, in the order it
+// was written. Blank entries go.
+func algorithmList(field string) []string {
+	var out []string
+	for _, name := range strings.Split(field, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// checkAlgorithms turns down a name the SSH library does not have: given to
+// it, an unknown name is dropped without a word, and the handshake then
+// says only that no common algorithm was found.
+func checkAlgorithms(kex, cipher, mac, hostKey []string) error {
+	known := ssh.SupportedAlgorithms()
+	for _, group := range []struct {
+		what  string
+		names []string
+		known []string
+	}{
+		{"key exchange", kex, known.KeyExchanges},
+		{"cipher", cipher, known.Ciphers},
+		{"MAC", mac, known.MACs},
+		{"host key", hostKey, known.HostKeys},
+	} {
+		for _, name := range group.names {
+			if !slices.Contains(group.known, name) {
+				return fmt.Errorf("the %s %q is not one this SSH library has", group.what, name)
+			}
+		}
+	}
+	return nil
+}
+
 // dialClient connects, through the jump host when ~/.ssh/config names a
 // ProxyJump, which is how ssh reaches a host behind another.
 func dialClient(cfg config) (client, jump *ssh.Client, err error) {
@@ -138,6 +178,13 @@ func dialClient(cfg config) (client, jump *ssh.Client, err error) {
 		HostKeyCallback: hostKey,
 		Timeout:         20 * time.Second,
 	}
+	// What the host asks for, in the order it wrote it: the library keeps
+	// the preference among its own, and turns down a name it does not
+	// have before the handshake rather than silently after it.
+	clientCfg.Config.KeyExchanges = cfg.Kex
+	clientCfg.Config.Ciphers = cfg.Cipher
+	clientCfg.Config.MACs = cfg.Mac
+	clientCfg.HostKeyAlgorithms = cfg.HostKey
 	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	if cfg.Jump == "" {
 		client, err := ssh.Dial("tcp", addr, clientCfg)
