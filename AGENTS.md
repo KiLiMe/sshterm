@@ -166,7 +166,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 注释解释 why，不复述代码；每个包的头注释写职责边界。
 - 换行 LF：`.gitattributes` 是 `* text=auto eol=lf`。
 - 提交信息风格：`sshterm: <小写描述短语>`，空行后分段讲行为变化与修掉的 bug（`git log` 前几条就是模板）。
-- 落盘：`%AppData%\sshterm\hosts.json`（config.go:182）、`settings.json`（settings.go:57）、`workspace.json`（workspace.go）、`snippets.json`、`triggers.json`、`history.json`；密码走 DPAPI（secret_windows.go），文件 0600。
+- 落盘：`%AppData%\sshterm\hosts.json`（config.go:182）、`settings.json`（settings.go:57）、`workspace.json`（workspace.go）、`snippets.json`、`triggers.json`、`history.json`、`window-state.json`（mygo 的窗口位置/大小）；密码走 DPAPI（secret_windows.go），文件 0600。
 - **保管库**（`internal/app/vault.go` + `internal/store/vault.go`）：`settings.Vault` 开着时密码用 scrypt(1<<15,8,1) + AES-GCM 封装成 `vault1:<base64 salt|nonce|ct>`，主密码只在内存（`App.vault`，`vaultMu` 保护）且从不落盘；读密码一律走 `a.secretOf(h)`（锁定时返回空 → 连接会问密码），写密码走 `a.sealSecret`/`KeepPassword`。**换主密码必须先把所有密码用旧密码读进内存再换**（`SetVault` 里的 `plain []string`），否则新密码解不开旧封装、静默保留旧 seal。
 
 ## 第三种协议：串口
@@ -198,5 +198,5 @@ README 的 "Not done yet"（都是真的没做）：
 - 命令补全：历史视图能搜到并重放，终端里没有内联补全（`docs/todo.md` 第一节有那次排查的事实：`sessions.input` 到不了 `relayConn.Write`，键盘走 `terminal.Options.OnKey`）
 - 端口转发只有本地 `-L`：没有 `-R`/`-D`、没有跳板机上的转发
 - 标签（`Host.Tags`）只参与筛选：没有按标签分组、没有标签栏、没有自动补全
-- 记住窗口大小、字体与主题（split 比例已经随工作区保存）
+- 字体与主题不可配（窗口大小与位置不必做：mygo 的 `StateKey: "main"` 自己记进 `%AppData%\sshterm\window-state.json`；split 比例随工作区保存）
 - 本地 shell 的临时入口（左轨 `</>` 与面板的 cmd/powershell）仍然是硬编码三条，不落盘

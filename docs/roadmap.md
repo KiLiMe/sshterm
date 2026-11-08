@@ -112,7 +112,9 @@
 
 ## 阶段 5：打磨
 
-- [ ] 记住窗口大小与位置（`%AppData%\sshterm\window.json`）
+- [x] 记住窗口大小与位置 — 不用写：mygo 的 `WindowOptions.StateKey: "main"`
+      自己记（`internal/app/run.go:72`），落 `%AppData%\sshterm\window-state.json`
+      （`main` 与 `connection-dialog` 两条，含最大化状态）
 - [ ] 字体、字号、主题（mygo 已有 `terminal.Font` 与 `Theme`，只差设置项）
 - [ ] 快捷键表与自定义（现在散在 `menu.go` 与 `view.go`）
 - [ ] 多窗口（现在是单实例单窗口，`State` 全局单例）

@@ -131,7 +131,7 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 - **阶段 2 文件与传输**：Zmodem（在 `relayConn.Read` 嗅探 `**\x18B00`，先做 sz 接收）；远程→本地拖拽；双栏；传输队列（现在同时只显示一条 `Transfer`）。
 - **阶段 3 会话组织**：标签颜色已做（`sessions.colour`）；布局预设、标签栏、按标签分组没做。
 - **阶段 4 协议**：ssh-agent 与 passphrase 密钥（现在只有无口令密钥）；`-D` SOCKS5、跳板机密码。
-- **阶段 5 打磨**：记住窗口大小、字体与主题、快捷键、多窗口。
+- **阶段 5 打磨**：字体与主题、快捷键、多窗口（窗口大小与位置不用做：mygo 的 `StateKey: "main"` 已记进 `%AppData%\sshterm\window-state.json`）。
 
 细节与验收标准在 `docs/roadmap.md`；现在的痛点、已知问题的**原因**、技术债（api.go 1376 行、dialogs.go 926 行、UI 无布局单测、i18n 手工 map、App 与 State 双份状态）在 `docs/todo.md`。
 
