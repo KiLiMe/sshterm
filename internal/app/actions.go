@@ -142,15 +142,6 @@ func (a *App) TerminalPalette(name string) {
 	a.Invalidate()
 }
 
-// setRailDock is the UI's rule kept where the tools can use it too: the
-// strip on a side takes the panel to that side.
-func (a *App) setRailDock(edge string) {
-	a.RailDock = edge
-	if edge == "left" || edge == "right" {
-		a.PanelDock = edge
-	}
-}
-
 // RememberUI keeps the chrome the window shows now, so the next start opens
 // the same way: the panel's side and view, whether it is up, and the rail
 // buttons that are turned off.
@@ -162,8 +153,13 @@ func (a *App) RememberUI() {
 		PanelView: ui.ViewName(a.PanelView),
 		Labels:    &labels,
 	}
-	if side := a.RailDockName(); side != "left" {
-		u.RailDock = side
+	for slot := ui.ViewHosts; slot <= ui.ViewHistory; slot++ {
+		if side := a.SideOf(slot); side == "right" {
+			if u.RailSides == nil {
+				u.RailSides = map[string]string{}
+			}
+			u.RailSides[ui.ViewName(slot)] = side
+		}
 	}
 	for slot, off := range a.RailOff {
 		if name := ui.RailSlotName(slot); off && name != "" {

@@ -87,7 +87,9 @@ func newApp(o Options) *App {
 		if u.Dock != "" {
 			st.PanelDock = ui.DockName(u.Dock)
 		}
-		st.RailDock = u.RailDock
+		for name, side := range u.RailSides {
+			st.RailSide[ui.ParseView(name)] = side
+		}
 		if u.PanelView != "" {
 			st.PanelView = ui.ParseView(u.PanelView)
 		}

@@ -42,7 +42,7 @@ internal/store, internal/i18n -> 无内部依赖
 - 一个 `*terminal.Terminal` 只能挂到**一个** `terminal.View` 上（`internal/ui/view.go:200`）；切 pane/tab 时别复用同一个 Terminal 实例。
 - `internal/session` 是纯模型（`Set`/`Pane`，session.go 的 `Set` 段起于 `type Set struct`），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
 - **窗格最多 4 个**（`session.MaxPanes`），排布是 `layout.Node` 树：叶子是窗格 id（`p1`、`p2`…），折分带方向（`Row` 左右 / `Col` 上下）与第一侧的百分比（`layout.MinRatio 10`–`MaxRatio 90`，默认 50）。`Set.Panes` 的顺序就是树的叶子顺序，`Set.Layout` 是唯一排布来源；分割、关闭窗格都同时改两者。
-- **轨道在哪条边**：`State.RailDock`（`""`/`"left"`/`"right"`/`"top"`/`"bottom"`，`RailDockName()` 把未知折回 left）+ `setRailDock(edge)`：选左/右时**面板一起搬过去**（视图与它的按钮必须在同一侧），选顶/底时只动条子、面板留在原侧；`view.go` 的 `railAndBody` 按这条边把条子放上/下（`Row`，高 46 或 92）或左/右（`Column`），条子里侧那条 1px 分隔线跟着翻。轨道右键菜单有「图标位置 ▸ 左侧/右侧/顶部/底部」，工具 `panel.icons {dock}`，随 `settings.json` 的 `ui.railDock` 落盘；「重置活动布局」把它也拨回左侧。
+- **每颗轨道按钮自己选边**：`State.RailSide [railButtonCount]string`（空 = 左，`"right"` = 右），`railSideOf(slot)` 读、`setRailSide(slot, side)` 写、`PutRail(view, side)` 给工具用；**一条设置同时管按钮和它打开的面板**——`railOpens(view)` 把 `PanelDock` 设成那颗按钮的边，所以视图和它的按钮永远在同一侧（两个独立的旋钮正是「图标在左下、面板在左」那类错位的来源）。`view.go` 的 `railAndBody` 在左右各画一条 `rail(c, side)`（各自只画本侧的按钮，左侧额外有新建连接/本地终端/设置），面板按 `panelSide()` 插在对应侧、页面居中。轨道右键「移动至 ▸ 左侧/右侧」改的是这一条设置；工具 `panel.icons {view, side}`；右侧的按钮随 `settings.json` 的 `ui.railSides`（`{视图名: "right"}`）落盘，「重置活动布局」清空它。
 - **轨道按钮的右键**：`internal/ui/rail.go` 的 `railButtonOf` → `railMenu(m, slot, view, name)`：视图按钮有「移动至 ▸」（四个半高位置，`panelDocks` 里的 `left-top`/`left-bottom`/`right-top`/`right-bottom`）与「隐藏 \"名称\"」（置 `RailOff[slot]`，若面板正显示它就连面板一起收），所有按钮最后一条是「显示工具名称」（勾上 `State.RailLabels`：按钮下方写名字、整条轨道 46 → 116 宽；落在 `settings.json` 的 `ui.railLabels`）。工具 `panel.labels {on}`。
 - **每个窗格都有 1px 的框**（`internal/ui/view.go` 的 `paneView`）：边框是 `t.Border`，多于一个窗格时聚焦的那格用 `t.Accent`，否则两格并排看着像一格宽的终端。
 - 窗格矩形由 `SplitPercent(&node.Ratio, …)` 画（`internal/ui/view.go` 的 `nodeView`），**比率指针就是存盘值**：拖动分隔线等于改工作区。
@@ -126,9 +126,9 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
 | `internal/app/run.go` | 149 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
-| `internal/app/actions.go` | 705 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
+| `internal/app/actions.go` | 701 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
 | `internal/app/api.go` | 380 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
-| `internal/app/api_*.go` | 55/163/252/173/223/113/85/66/40/48/461 | 66 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
+| `internal/app/api_*.go` | 55/163/252/170/223/113/85/66/40/48/461 | 66 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 529 | `~/.ssh/config`（`sshAliases`/`sshImport` 供导入用）、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 440 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
@@ -152,7 +152,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
 | `internal/ui/ui.go` | 726 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
-| `internal/ui/view.go` | 624 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip(c, i, extra...)`/`tab` 画方角分段标签（设置的卡是 `extra`），`tab` 与 `tabMenu` 分开；`findBar`/`closeFind` 是终端的查找条 |
+| `internal/ui/view.go` | 583 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip(c, i, extra...)`/`tab` 画方角分段标签（设置的卡是 `extra`），`tab` 与 `tabMenu` 分开；`findBar`/`closeFind` 是终端的查找条 |
 | `internal/ui/palette.go` | 174 | 命令面板：`commands()` 一张带 `group` 的表、`paletteHits()` 按小写子串过滤、`palette()` 用 `Modal` 画 8 行 `listRow`（跟随选中项滚动、每组一条组名），`openPalette`/`runPalette` |
 | `internal/app/search.go` | 180 | 内容搜索的走目录与 `filterTypes` |
 | `internal/ui/searchPanel.go` | 77 | 搜索卡与结果行 |

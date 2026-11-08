@@ -100,68 +100,27 @@ func (st *State) view(c *myui.Context) {
 	}
 }
 
-// railAndBody puts the strip of buttons and the page together: the strip on
-// whichever edge it was told to sit on — the right one being where the panel
-// is by default — and the page in what is left.
+// railAndBody lays the window out: a strip on each edge that has buttons,
+// the panel on the side of the view it shows, and the page in what is left.
 func (st *State) railAndBody(c *myui.Context) {
-	switch st.RailDockName() {
-	case "top":
-		myui.Column(c).Fill().Children(func() {
-			st.rail(c)
-			st.body(c)
-		})
-	case "bottom":
-		myui.Column(c).Fill().Children(func() {
-			st.body(c)
-			st.rail(c)
-		})
-	case "right":
-		myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
-			st.body(c)
-			st.rail(c)
-		})
-	default:
-		myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
-			st.rail(c)
-			st.body(c)
-		})
-	}
-}
-
-// railRight says whether the strip belongs on the window's right edge.
-func (st *State) railRight() bool {
-	return st.RailDockName() == "right"
-}
-
-// body is what sits between the rails: the panes, and the panel beside them
-// or in a corner of the window, as the dock says.
-func (st *State) body(c *myui.Context) {
-	dock := st.PanelDock
-	if !st.PanelOpen {
-		dock = ""
-	}
-	left := strings.HasPrefix(dock, "left")
-	if strings.HasSuffix(dock, "top") || strings.HasSuffix(dock, "bottom") {
-		myui.Column(c).Fill().Children(func() {
-			if strings.HasSuffix(dock, "top") {
-				st.dockRow(c, left)
-			}
-			st.work(c)
-			if strings.HasSuffix(dock, "bottom") {
-				st.dockRow(c, left)
-			}
-		})
-		return
-	}
+	left := st.PanelOpen && st.panelSide() == "left"
+	right := st.PanelOpen && st.panelSide() == "right"
 	myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
+		st.rail(c, "left")
 		if left {
 			st.panel(c)
 		}
 		st.work(c)
-		if !left {
+		if right {
 			st.panel(c)
 		}
+		st.rail(c, "right")
 	})
+}
+
+// panelSide is where the panel is: beside the button of the view it lists.
+func (st *State) panelSide() string {
+	return st.railSideOf(st.PanelView)
 }
 
 // work is what the panes' room holds: the terminals, or the card that a

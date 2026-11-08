@@ -310,10 +310,10 @@ type State struct {
 	// oldest first: the panel shows the newest few under the file view.
 	Transfers []*Transfer
 
-	// RailDock is the edge the strip of buttons sits on: "left" (the
-	// default), "right", "top" or "bottom". The panel stays a whole side;
-	// the strip alone can lie along any of the four.
-	RailDock string
+	// RailSide is the edge each button sits on, by slot: empty is the left.
+	// A view's button and the panel it opens are on the same side, which is
+	// why this is one array rather than two settings.
+	RailSide [railButtonCount]string
 
 	// RailLabels is whether the rail writes the name of each button under
 	// its icon: the buttons are the same, the strip is wider.

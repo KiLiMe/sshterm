@@ -4,7 +4,6 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 
 	myui "github.com/egoist/mygo/ui"
 )
@@ -34,50 +33,32 @@ func railButton(c *myui.Context, ic *icon, label string, on bool, fn func()) {
 	}
 }
 
-// railMenu is what a secondary click on a rail button offers: where the
-// panel of that view goes, whether the button stays on the rail at all, and
-// whether the rail writes the names under the icons.
+// railMenu is what a secondary click on a rail button offers: the side the
+// view and its panel sit on, whether the button stays at all, and whether the
+// rail writes the names under the icons.
 
-// railDocks are the edges the strip can sit on, in the order the menu
-// offers them.
-var railDocks = []struct{ key, label string }{
+// railSides are the edges a view can sit on: its button and its panel go
+// together, so this one setting is both.
+var railSides = []struct{ key, label string }{
 	{"left", "Left"},
 	{"right", "Right"},
-	{"top", "Top"},
-	{"bottom", "Bottom"},
 }
 
 func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
 	if view >= 0 {
 		m.Submenu(T("Move to"), func(s *myui.Menu) {
-			for _, d := range panelDocks {
+			for _, d := range railSides {
 				d := d
-				// The rail is a strip on the window's own edge; the panel
-				// takes a whole side of the window, never half of one.
-				if d.key != "left" && d.key != "right" {
-					continue
-				}
-				if s.Item(T(d.label)).Radio(st.PanelDock == d.key).Chosen() {
+				if s.Item(T(d.label)).Radio(st.railSideOf(view) == d.key).Chosen() {
 					st.Act.Do(func() {
+						st.setRailSide(view, d.key)
 						st.railOpens(view)
-						st.PanelDock = d.key
 						st.rememberChrome()
 					})
 				}
 			}
 		})
 	}
-	m.Submenu(T("Icon position"), func(s *myui.Menu) {
-		for _, d := range railDocks {
-			d := d
-			if s.Item(T(d.label)).Radio(st.RailDockName() == d.key).Chosen() {
-				st.Act.Do(func() {
-					st.setRailDock(d.key)
-					st.rememberChrome()
-				})
-			}
-		}
-	})
 	if m.Item(fmt.Sprintf(T(`Hide "%s"`), name)).Chosen() {
 		st.Act.Do(func() {
 			st.RailOff[slot] = true
@@ -132,9 +113,7 @@ func (st *State) railLabel(c *myui.Context, label string, on bool, draw func() m
 // halves) stays, anything on the right comes over.
 func (st *State) railOpens(view int) {
 	st.PanelOpen, st.PanelView = true, view
-	if !strings.HasPrefix(st.PanelDock, "left") {
-		st.PanelDock = "left"
-	}
+	st.PanelDock = st.railSideOf(view)
 	st.rememberChrome()
 }
 
@@ -176,13 +155,11 @@ func (st *State) railEmpty() bool {
 	return true
 }
 
-// rail is the left side: what the panel shows, the ways to open a session,
-// and the settings. Splitting is not here: it is about the tab in front, so
-// it lives in that tab's menu, which knows which tab it was opened on.
-func (st *State) rail(c *myui.Context) {
-	if st.railEmpty() {
-		// A 46 wide strip of nothing is in the way: the views come back
-		// from the View menu.
+// rail is one side of the strip. The views sit on the left unless they were
+// moved; the ways to open a session and the settings stay on the left, where
+// they have always been.
+func (st *State) rail(c *myui.Context, side string) {
+	if !st.railHas(side) {
 		return
 	}
 	t := c.Theme()
@@ -190,78 +167,103 @@ func (st *State) rail(c *myui.Context) {
 	if st.RailLabels {
 		width = 92
 	}
-	// Along the top or the bottom the same buttons lie in a row: an icon
-	// with its name under it reads in both directions.
-	if d := st.RailDockName(); d == "top" || d == "bottom" {
-		edges := [4]float32{0, 0, 1, 0}
-		if d == "bottom" {
-			edges = [4]float32{1, 0, 0, 0}
-		}
-		myui.Row(c).Key("rail").Height(width).FillWidth().Shrink(0).Padding(0, 8).
-			Gap(4).AlignItems(myui.Center).Background(t.Background).
-			BorderWidth(edges[0], edges[1], edges[2], edges[3]).BorderColor(t.Border).Children(func() {
-			st.railButtons(c)
-		})
-		return
-	}
-
-	// The line that parts the strip from the page is on its inner side, so
-	// it stays between the two when the strip moves to the right edge.
+	// The line that parts the strip from the page is on its inner side.
 	border := [4]float32{0, 1, 0, 0}
-	if st.railRight() {
+	if side == "right" {
 		border = [4]float32{0, 0, 0, 1}
 	}
-	b := myui.Column(c).Key("rail").Width(width).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
+	b := myui.Column(c).Key("rail-"+side).Width(width).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
 		Gap(4).AlignItems(myui.Center).Background(t.Background).
 		BorderWidth(border[0], border[1], border[2], border[3]).BorderColor(t.Border)
 	b.Children(func() {
-		st.railButtons(c)
+		st.railButtons(c, side)
 	})
 }
 
-// setRailDock puts the strip on an edge, and takes the panel with it when
-// the edge is one of the two a panel can take: a view and its button on
-// different sides is the thing this is here to stop.
-func (st *State) setRailDock(edge string) {
-	st.RailDock = edge
-	if edge == "left" || edge == "right" {
-		st.PanelDock = edge
-	}
-}
-
-// RailDockName is the edge the strip is on: anything unknown is the left.
-func (st *State) RailDockName() string {
-	switch st.RailDock {
-	case "right", "top", "bottom":
-		return st.RailDock
-	}
-	return "left"
-}
-
-// railButtons draws the buttons themselves, in the order they always had.
-func (st *State) railButtons(c *myui.Context) {
-	{
+// railButtons draws the buttons that belong to one side, in the order they
+// always had.
+func (st *State) railButtons(c *myui.Context, side string) {
+	here := func(slot int) bool { return st.railSideOf(slot) == side }
+	if here(ViewHosts) {
 		st.railView(c, ViewHosts, T("Saved connections"), iconFolder, iconFolderOn, nil)
+	}
+	if here(ViewSessions) {
 		st.railView(c, ViewSessions, T("Sessions"), iconTerminal, iconTermOn, nil)
+	}
+	if here(ViewFiles) {
 		st.railView(c, ViewFiles, T("Files"), iconCopy, iconCopy, func() {
 			st.Act.OpenPath(st.Files.Path)
 		})
+	}
+	if side == "left" {
 		st.railSlot(c, railNewConnection, T("New connection…"), iconAdd, iconAdd, false, func() {
 			st.Act.OpenForm()
 		})
 		st.railSlot(c, railLocalShell, T("Local shell"), iconCode, iconCode, false, func() {
 			st.Act.OpenLocal()
 		})
+	}
+	if here(ViewSnippets) {
 		st.railView(c, ViewSnippets, T("Snippets"), iconBooklet, iconBooklet, nil)
+	}
+	if here(ViewTriggers) {
 		st.railView(c, ViewTriggers, T("Triggers"), iconTrigger, iconTrigger, nil)
+	}
+	if here(ViewHistory) {
 		st.railView(c, ViewHistory, T("History"), iconHistory, iconHistory, func() {
 			st.Act.RefreshHistory()
 		})
-		myui.Spacer(c)
-		st.railSlot(c, railSettings, T("Settings…"), pick(st.SettingsOpen, iconGearOn, iconSettings), iconSettings, st.SettingsOpen, func() {
-			st.Act.OpenSettings()
-		})
 	}
+	if side != "left" {
+		return
+	}
+	myui.Spacer(c)
+	st.railSlot(c, railSettings, T("Settings…"), pick(st.SettingsOpen, iconGearOn, iconSettings), iconSettings, st.SettingsOpen, func() {
+		st.Act.OpenSettings()
+	})
+}
+
+// railSideOf is the edge a button sits on: the left, unless it was moved.
+func (st *State) railSideOf(slot int) string {
+	if st.RailSide[slot] == "right" {
+		return "right"
+	}
+	return "left"
+}
+
+// setRailSide puts one button on an edge. The panel follows the view it is
+// showing, so a view and its button never end up on different sides.
+func (st *State) setRailSide(slot int, side string) {
+	if side == "right" {
+		st.RailSide[slot] = "right"
+	} else {
+		st.RailSide[slot] = ""
+	}
+	if st.PanelOpen && st.PanelView == slot {
+		st.PanelDock = st.railSideOf(slot)
+	}
+}
+
+// SideOf is the edge a view's button and panel sit on, for the tools.
+func (st *State) SideOf(view int) string {
+	return st.railSideOf(view)
+}
+
+// PutRail moves a view — its button and the panel it opens — to a side.
+func (st *State) PutRail(view int, side string) {
+	st.setRailSide(view, side)
+	st.railOpens(view)
+}
+
+// railHas is whether any button is drawn on that side.
+func (st *State) railHas(side string) bool {
+	for slot := range st.RailOff {
+		if st.RailOff[slot] || st.railSideOf(slot) != side {
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 // railView draws the button of one panel view: the press opens it, or puts

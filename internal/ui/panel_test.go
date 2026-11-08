@@ -18,18 +18,19 @@ func TestRailOpensThePanelBesideIt(t *testing.T) {
 	i18n.Set("en")
 	defer i18n.Set(was)
 	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelDock: "right", PanelView: ViewHosts}
-	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
+	tt := myui.NewTester(func(c *myui.Context) { st.rail(c, "left") }, 46, 700)
 	tt.Frame()
 	// The rail runs from the top: 8 of padding, 26 for a button, 4 between.
 	tt.ClickAt(23, 8+26+4+13)
 	if !st.PanelOpen || st.PanelView != ViewSessions || st.PanelDock != "left" {
 		t.Fatalf("the rail left the panel open=%v view=%d dock=%q", st.PanelOpen, st.PanelView, st.PanelDock)
 	}
-	// A half dock the user picked on that side stays where it is.
-	st.PanelDock = "left-bottom"
+	// The panel is on the side of the view it shows: the strip and the view
+	// are one setting, so opening a view never leaves them apart.
+	st.PutRail(ViewFiles, "right")
 	st.railOpens(ViewFiles)
-	if st.PanelDock != "left-bottom" {
-		t.Fatalf("a half dock on the left was moved to %q", st.PanelDock)
+	if st.PanelDock != "right" {
+		t.Fatalf("the panel is at %q with Files on the right", st.PanelDock)
 	}
 }
 
@@ -41,7 +42,7 @@ func TestRailDropsAViewThatIsOff(t *testing.T) {
 	defer i18n.Set(was)
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New(), RailOff: [railButtonCount]bool{ViewSessions: true}}
-	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
+	tt := myui.NewTester(func(c *myui.Context) { st.rail(c, "left") }, 46, 700)
 	tt.Frame()
 	tt.ClickAt(23, 8+26+4+13)
 	if st.PanelView != ViewFiles || !st.PanelOpen {
@@ -98,7 +99,7 @@ func TestRailGoesWhenEveryButtonIsOff(t *testing.T) {
 		allOff[i] = true
 	}
 	st := &State{Act: act, Tabs: session.New(), RailOff: allOff}
-	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
+	tt := myui.NewTester(func(c *myui.Context) { st.rail(c, "left") }, 46, 700)
 	tt.Frame()
 	if n := len(tt.Texts()); n != 0 {
 		t.Fatalf("the rail still draws %d labels", n)
@@ -113,7 +114,7 @@ func TestRailDropsAPlainButtonThatIsOff(t *testing.T) {
 	defer i18n.Set(was)
 	act := &opening{}
 	st := &State{Act: act, Tabs: session.New(), RailOff: [railButtonCount]bool{railNewConnection: true}}
-	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
+	tt := myui.NewTester(func(c *myui.Context) { st.rail(c, "left") }, 46, 700)
 	tt.Frame()
 	// Three view buttons, then the slot the new connection used to fill.
 	tt.ClickAt(23, 8+3*(26+4)+13)

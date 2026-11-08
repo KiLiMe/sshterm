@@ -82,9 +82,9 @@ type UI struct {
 	Rail []string `json:"rail,omitempty"`
 	// Labels writes the name of each rail button under its icon.
 	Labels *bool `json:"railLabels,omitempty"`
-	// RailDock is the edge the strip sits on: empty is the left, which is
-	// where it has always been.
-	RailDock string `json:"railDock,omitempty"`
+	// RailSides says which views sit on the right: the rest are on the
+	// left, and a view's panel opens on the side its button is on.
+	RailSides map[string]string `json:"railSides,omitempty"`
 }
 
 // The size and the row height of the terminal's text when the settings name

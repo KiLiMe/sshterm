@@ -11,7 +11,7 @@ import (
 
 // railOf draws the rail alone, 116 wide enough for the names too.
 func railOf(st *State) *myui.Tester {
-	return myui.NewTester(func(c *myui.Context) { st.rail(c) }, 140, 560)
+	return myui.NewTester(func(c *myui.Context) { st.rail(c, "left") }, 140, 560)
 }
 
 // TestTheRailButtonMovesThePanel: a secondary click on a rail button offers
@@ -25,7 +25,7 @@ func TestTheRailButtonMovesThePanel(t *testing.T) {
 	tt := railOf(st)
 	tt.RightClick(i18n.T("Saved connections"))
 	items := tt.Menu()
-	for _, want := range []string{i18n.T("Move to"), i18n.T("Icon position"), `Hide "Saved connections"`, i18n.T("Show tool names")} {
+	for _, want := range []string{i18n.T("Move to"), `Hide "Saved connections"`, i18n.T("Show tool names")} {
 		found := false
 		for _, it := range items {
 			if it == want {
@@ -78,37 +78,39 @@ func TestShowingTheNamesWidensTheRail(t *testing.T) {
 	if !act.remembered {
 		t.Fatal("the chrome was not kept")
 	}
-	// A side takes the panel with it; the top and the bottom do not.
-	st.PanelDock = "left"
-	tt.RightClick(i18n.T("Saved connections"))
-	if err := tt.ChooseMenuItem(i18n.T("Icon position"), i18n.T("Right")); err != nil {
-		t.Fatalf("the menu has no Right: %v", err)
-	}
-	if st.RailDockName() != "right" || st.PanelDock != "right" {
-		t.Fatalf("the strip is %q and the panel %q", st.RailDockName(), st.PanelDock)
-	}
 }
 
-// TestTheIconsMoveToAnyEdge: the strip can sit on any of the four edges, and
-// the choice is kept with the chrome.
-func TestTheIconsMoveToAnyEdge(t *testing.T) {
+// TestTheSideIsOneSettingForTheButtonAndThePanel: moving a view to the right
+// takes its button and the panel it opens, and putting it back undoes both.
+func TestTheSideIsOneSettingForTheButtonAndThePanel(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
 	act := &idle{}
-	st := &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, MenuOpen: -1}
-	if st.RailDockName() != "left" {
-		t.Fatalf("the strip starts at %q", st.RailDockName())
+	st := &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, MenuOpen: -1, PanelDock: "left"}
+	if st.SideOf(ViewHosts) != "left" {
+		t.Fatalf("the view starts on the %q", st.SideOf(ViewHosts))
 	}
 	tt := railOf(st)
 	tt.RightClick(i18n.T("Saved connections"))
-	if err := tt.ChooseMenuItem(i18n.T("Icon position"), i18n.T("Bottom")); err != nil {
-		t.Fatalf("the menu has no Icon position: %v", err)
+	if err := tt.ChooseMenuItem(i18n.T("Move to"), i18n.T("Right")); err != nil {
+		t.Fatalf("the menu has no Move to: %v", err)
 	}
-	if st.RailDockName() != "bottom" {
-		t.Fatalf("the strip sits at %q", st.RailDockName())
+	if st.SideOf(ViewHosts) != "right" || st.PanelDock != "right" || !st.PanelOpen {
+		t.Fatalf("view %q, panel %q, open %v", st.SideOf(ViewHosts), st.PanelDock, st.PanelOpen)
 	}
 	if !act.remembered {
 		t.Fatal("the chrome was not kept")
+	}
+
+	// Another view keeps its own side: one setting per view, not one for all.
+	if st.SideOf(ViewSessions) != "left" {
+		t.Fatalf("sessions moved too: %q", st.SideOf(ViewSessions))
+	}
+
+	// And back: one call moves the button and the panel together.
+	st.PutRail(ViewHosts, "left")
+	if st.SideOf(ViewHosts) != "left" || st.PanelDock != "left" {
+		t.Fatalf("back: view %q, panel %q", st.SideOf(ViewHosts), st.PanelDock)
 	}
 }
