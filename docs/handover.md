@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 89 个测试，全绿是底线
+go test ./...                                   # 94 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -29,7 +29,7 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 | 分屏会**复制**前台会话来开新窗格 | 同上 | `App.Split/SplitOf/cloneInto`（`internal/app/panes.go`） |
 | 面板六个视图 + 六种停靠位 | 左轨 / 视图 → 面板（复选框：取消勾选连轨道按钮一起消失，九个全关时整条轨道也消失；另有三项非视图按钮：新建连接/本地终端/设置；最后一条重置活动布局；停靠位只在面板 `…` 的「移动至」与 `panel.dock`） | `panel.go`、`view.go` 的 `dockRow`、`menu.go` 的 `panelMenu`、`rail.go` 的 `viewButton`/`railSlot` |
 | 本地与 SFTP 文件浏览、搜索、上传下载、拖入上传 | 面板「文件」 | `internal/app/files.go`、`transfer.go` |
-| 端口转发（本地 `-L`），随会话开、随会话关、重连后重开 | 主机表单 / `forwards.*` | `internal/app/forward.go` |
+| 端口转发（本地 `-L` 与动态 `-D` 的 SOCKS5），随会话开、随会话关、重连后重开 | 主机表单（`+ Add tunnel` / `+ Add SOCKS proxy`）/ `forwards.*` | `internal/app/forward.go`（`serve` 分 `direct`/`socks`，`socksTarget` 无认证、只 CONNECT） |
 | 断线重连（2s/5s/10s，三次） | 设置里可关 | `internal/app/redial.go` |
 | 广播输入、片段、触发器、输入历史 | 标签页右键 / 视图 → 面板 / 面板 | `relay.go`、`snippets.go`、`triggers.go`、`history.go` |
 | 主密码保管库（scrypt + AES-GCM，启动即问） | 设置 → 安全认证 | `store/vault.go`、`app/vault.go` |
@@ -42,7 +42,7 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 ## 2. 代码地图（行数，2026-11-08 实测）
 
 ```
-internal/ui/dialogs.go        789   连接/管理/密码/防提示/解锁卡片 + 五个协议页
+internal/ui/dialogs.go        800   连接/管理/密码/防提示/解锁卡片 + 五个协议页
 internal/session/session.go   773   Pane/Tab/Set 模型（窗格、树、快照）
 internal/ui/settings.go       260   设置页（左标分区、四张卡、取消/应用/确定）
 internal/ui/ui.go             601   State/Actions/Form/面板过滤排序与分组树
@@ -58,12 +58,13 @@ internal/app/api_windowtools.go 277 settings/menu/dialog/form 四个域的工具
 internal/app/api_sessions.go  166   会话域的工具
 internal/layout/layout.go     232   折分树（JSON 即存盘格式）
 internal/app/triggers.go      210   输出模式 → 自动输入
-internal/store/config.go      234   hosts.json
+internal/app/forward.go       217   -L 隧道与 -D 的 SOCKS5（direct/socks/carry）
+internal/store/config.go      247   hosts.json
 internal/store/file.go         50   dataPath/readJSON/writeJSON
 internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设置分区）
 ```
 
-全仓 Go 代码 13538 行、74 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
+全仓 Go 代码 13687 行、74 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
 
 ---
 
@@ -117,6 +118,7 @@ internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设
 8. **数行数别用 `Get-Content x.go | Measure-Object -Line`**：它跳过空行（`api.go` 量出 1351，实为 1376），要用 `(Get-Content x.go).Count` 或 `rg -c ''`。这一轮的代码地图差点被它误判成整张都旧。
 9. `POST /call` 的回包是外壳 `{"ok":true,"result":…}`（`internal/app/mcp.go:133`）：`Invoke-RestMethod` 拿到的是外面这层，状态在 `.result` 里。按顶层读会把 `panel`/`panes` 看成全空，误以为界面没画。
 10. **别按「命令行包含某串」杀进程**：`Get-CimInstance Win32_Process | Where-Object CommandLine -like '*127.0.0.1:7337*'` 会匹配到自己那条 pwsh（它正在执行这段字面量），`Stop-Process` 把自己的 shell 杀掉（退出码 4294967295）。排除 `$_.ProcessId -ne $PID`，或按监听端口找 pid。
+11. **`net.Pipe` 是同步的**：写要等对方读。写 SOCKS5 测试时若在拒绝路径的请求里带上完整地址（`{5,2,0,1,…}`），服务端读完 4 字节就回 `{5,7}` 而不再读地址，客户端还卡在写地址上、也不去读回包 → 双向死锁（`go test` 卡到超时）。拒绝路径的请求只写 `ver/cmd/rsv/atyp` 四个字节。
 
 ---
 
@@ -124,7 +126,7 @@ internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（89 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕、`Tester` 点设置左标 |
+| 单测 | `go test ./...`（94 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕、`Tester` 点设置左标、`net.Pipe` 演 SOCKS5 客户端 |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |

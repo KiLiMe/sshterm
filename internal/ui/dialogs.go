@@ -404,16 +404,27 @@ func (st *State) forwardsField(c *myui.Context) {
 				myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
 					myui.TextInput(c.Key(fmt.Sprintf("form-fwd-listen-%d", i)),
 						&st.Form.Forwards[i].Listen).Placeholder("127.0.0.1:8080").Width(190)
-					myui.Text(c, "→").FontSize(12).TextColor(c.Theme().TextMuted)
-					myui.TextInput(c.Key(fmt.Sprintf("form-fwd-to-%d", i)),
-						&st.Form.Forwards[i].To).Placeholder("localhost:80").Width(190)
+					if st.Form.Forwards[i].SOCKS {
+						// A proxy reaches wherever each client asks, so it has no
+						// address of its own to write down.
+						myui.Text(c, T("SOCKS5")).FontSize(12).TextColor(c.Theme().TextMuted).Width(240)
+					} else {
+						myui.Text(c, "→").FontSize(12).TextColor(c.Theme().TextMuted)
+						myui.TextInput(c.Key(fmt.Sprintf("form-fwd-to-%d", i)),
+							&st.Form.Forwards[i].To).Placeholder("localhost:80").Width(190)
+					}
 					myui.Button(c, "×").OnClick(func() {
 						st.Form.Forwards = append(st.Form.Forwards[:i:i], st.Form.Forwards[i+1:]...)
 					})
 				})
 			}
-			myui.Button(c, T("+ Add tunnel")).Width(150).OnClick(func() {
-				st.Form.Forwards = append(st.Form.Forwards, store.Forward{})
+			myui.Row(c).Gap(6).Children(func() {
+				myui.Button(c, T("+ Add tunnel")).Width(150).OnClick(func() {
+					st.Form.Forwards = append(st.Form.Forwards, store.Forward{})
+				})
+				myui.Button(c, T("+ Add SOCKS proxy")).Width(170).OnClick(func() {
+					st.Form.Forwards = append(st.Form.Forwards, store.Forward{SOCKS: true})
+				})
 			})
 		})
 	}).Description(T("A port on this machine that reaches an address through the server."))

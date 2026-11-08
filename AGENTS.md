@@ -124,7 +124,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/vault.go` | 172 | 主密码：`secretOf`/`sealSecret`/`SetVault`（读旧密码再换新）/`UnlockVault` |
 | `internal/app/history.go` | 177 | 每会话的输入行：`recordInput`、`HistoryView`、`SendLine`、`historyState` |
 | `internal/app/snippets.go` | 100 | 片段：增删、`RunSnippet`、`hostForwards` |
-| `internal/app/forward.go` | 103 | 端口转发：`forwarder` 的 listener、`serve`、`pruneForwards` |
+| `internal/app/forward.go` | 217 | 端口转发：`forwarder` 的 listener、`serve` 分流 `direct`（到固定地址）与 `socks`（每连接读 SOCKS5 请求：`socksTarget`/`socksAddr`，无认证、只 CONNECT）、`carry` 双向拷贝、`pruneForwards` |
 | `internal/app/files.go` | 337 | 文件视图的数据：列目录、SFTP 客户端缓存、目录内搜索 |
 | `internal/app/transfer.go` | 277 | 上传下载：原生对话框、`copyFile`、队列（`addTransfer` 留 20 条、在飞的永不丢）、`stopOn` 让取消停在下一次读 |
 | `internal/app/panes.go` | 191 | 本地 shell / 面板数据的桥 |
@@ -145,14 +145,15 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/store/file.go` | 50 | `dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 37/44/37 | snippets.json、triggers.json、history.json |
 | `internal/store/vault.go` | 95 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |
-| `internal/i18n/i18n.go` + `lang_*.go` | 260/16/19 | 英文字面量 → 中文 map，系统语言探测 |
+| `internal/i18n/i18n.go` + `lang_*.go` | 264/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
-`go test ./...` 绿，89 个测试。十个测试文件：
+`go test ./...` 绿，94 个测试。十二个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
 - `internal/app/transfer_test.go`（3 个）：传输队列的账本——满了删最老一条已结束的、在飞的永不删（20 条在飞再加一条得 21）、`stopOn` 在 `stop()` 之后的下一次读返回 `context.Canceled`（`io.Copy` 同样停下）。
+- `internal/app/forward_test.go`（4 个）：SOCKS5 代理——`socksTarget` 从 `net.Pipe` 的请求里读出 IPv4/域名/IPv6 三种地址的 `host:port`、BIND（命令 2）回 `{5,7}` 并列拒、SOCKS4 的 hello 被拒，以及 `TestSocksForwardGoesWhereTheClientAsks`：真 listener + 假 `pipeDial`（记录被要求的地址、给出管道一端）连上后握手、双向 `ping`/`pong` 都通。
 - `internal/session/session_test.go`（23 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
 - `internal/store/store_test.go`（18 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、串口帧格式往返（`TestSerialFramingSurvivesTheFile`：7E2 往返、缺省读出 8/None/1、乱值回落）、终端外观往返（`TestTerminalLookSurvivesTheFile`：字体/字号/行高/配色往返，空文件补成 13 与 1）、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
@@ -161,6 +162,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - `internal/ui/panel_test.go`（5 个）：`TestHostRowsAreNotDoubled` 用 `Tester.Texts()` 数每个字符串出现次数，保证未分组的 host 只画一行（夹具里的 host 名别跟组名撞，否则文本自然出现两次）；`TestRailOpensThePanelBesideIt` 在 46 宽的 `Tester` 里 `ClickAt(23, 8+26+4+13)` 点第二个轨道按钮，断言 `PanelDock` 被锚到 `"left"`、`left-bottom` 不被搬走；`TestRailDropsAViewThatIsOff` 把 `RailOff[ViewSessions]` 置真，点第二个槽位落到的却是 Files（按钮不画，槽位被下面的顶上）；`TestRailDropsAPlainButtonThatIsOff` 把 `RailOff[railNewConnection]` 置真，第四个槽位（`8+3*(26+4)+13`）归了本地 shell（测试替身 `type opening struct { idle; opened string }` 记下 `OpenLocal/OpenForm/OpenSettings` 哪一个跑了）；`TestRailGoesWhenEveryButtonIsOff` 把 `RailOff` 全置真，`rail(c)` 一个标签都不画（开头 `railEmpty()` 就返回）。
 - `internal/ui/transfer_test.go`（2 个）：`Tester` 里画 `transferBar`——在飞的那行有且只有一个 ✕、点了调 `Act.CancelTransfer(id)`（测试替身 `type cancelling struct { idle; stopped []int }`）；六条里只画最新四条 + `T("%d more")`。`Tester.Find` 返回 `(Rect, bool)`（`Rect` 是 `struct{ X, Y, W, H float32 }`，`element.go:530`），点它用 `tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)`——`Rect` 没有 `Click`/`CenterX` 方法。
 - `internal/ui/settings_ui_test.go`（1 个）：`TestSettingsPagePicksASection` 在 860×560 的 `Tester` 里画 `settingsPage`，点 `Security` 那一行使 `SettingsSection` 从 0 变 2；`idle` 因此多实现一个 `VaultLocked() bool`（安全页会问它，否则空指针）。
+- `internal/ui/dialogs_ui_test.go`（1 个）：`TestSSHPageShowsAProxyAsAProxy` 把 `st.Form.Forwards` 设成一条隧道加一条 SOCKS 代理，画 `sshPage`，断言有 `SOCKS5` 且 `→` 只出现一次（代理行没有目标地址可写）。`Tester.Texts()` 看不到 `TextInput` 的内容，只能数旁边的文本。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。设置页也有一个：`internal/ui/settings_ui_test.go` 的 `TestSettingsPagePicksASection`（`idle` 需要 `VaultLocked()`，安全页会问它）在 860×560 的 `Tester` 里点 `Security` 那一行，验 `SettingsSection` 跟着变。
 
@@ -206,7 +208,7 @@ README 的 "Not done yet"（都是真的没做）：
 - passphrase 保护的密钥、ssh-agent（因此 `ProxyJump` 需要无口令密钥，或跳板机密码）
 - Zmodem；终端输出内的搜索（mygo 的 Terminal 没有搜索 API，只有 `Text()` 快照）
 - 命令补全：历史视图能搜到并重放，终端里没有内联补全（`docs/todo.md` 第一节有那次排查的事实：`sessions.input` 到不了 `relayConn.Write`，键盘走 `terminal.Options.OnKey`）
-- 端口转发只有本地 `-L`：没有 `-R`/`-D`、没有跳板机上的转发
+- 端口转发只有本地 `-L` 与动态 `-D`（SOCKS5，无认证、只 CONNECT）：没有 `-R`、没有跳板机上的转发
 - 标签（`Host.Tags`）只参与筛选：没有按标签分组、没有标签栏、没有自动补全
 - 字体与主题不可配（窗口大小与位置不必做：mygo 的 `StateKey: "main"` 自己记进 `%AppData%\sshterm\window-state.json`；split 比例随工作区保存）
 - 本地 shell 的临时入口（左轨 `</>` 与面板的 cmd/powershell）仍然是硬编码三条，不落盘

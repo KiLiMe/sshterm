@@ -302,6 +302,7 @@ func TestForwardsSurviveTheFile(t *testing.T) {
 		Forwards: []Forward{
 			{Listen: "127.0.0.1:8080", To: "localhost:80"},
 			{Listen: "127.0.0.1:5432", To: "db.internal:5432"},
+			{Listen: "127.0.0.1:1080", SOCKS: true},
 		},
 	}}}
 	if err := SaveHosts(f); err != nil {
@@ -311,11 +312,14 @@ func TestForwardsSurviveTheFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadHosts: %v", err)
 	}
-	if len(got.Hosts) != 1 || len(got.Hosts[0].Forwards) != 2 {
+	if len(got.Hosts) != 1 || len(got.Hosts[0].Forwards) != 3 {
 		t.Fatalf("forwards came back as %+v", got.Hosts)
 	}
 	if got.Hosts[0].Forwards[1].To != "db.internal:5432" {
 		t.Fatalf("second forward is %+v", got.Hosts[0].Forwards[1])
+	}
+	if proxy := got.Hosts[0].Forwards[2]; !proxy.SOCKS || proxy.To != "" {
+		t.Fatalf("the proxy came back as %+v", proxy)
 	}
 	_ = dir
 }

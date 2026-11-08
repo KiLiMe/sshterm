@@ -67,7 +67,7 @@
 | 症状 | 原因 | 位置 |
 | --- | --- | --- |
 | telnet / tcp / 串口断线不重连 | 无 host key、无密码可重试，重拨没有意义 | `internal/app/redial.go` 的 `dropped` |
-| 端口转发只能本地（`-L`） | 远程与动态转发未实现 | `internal/app/forward.go` |
+| 端口转发只能本地（`-L`）与动态（`-D`） | 远程（`-R`）与跳板机上的转发未实现 | `internal/app/forward.go` |
 | 串口没有流控 | `go.bug.st/serial` v1.8.0 的 `serial.Mode` 没有流控字段（数据位/校验/停止位都有），要流控得换 `x/sys` 自己开串口 | `internal/app/serial.go` 的 `dialSerial` |
 | 没开保管库时密码用 DPAPI | Windows 账户绑定，换账户读不出 | `internal/store/secret_windows.go` |
 | 主密码只在内存里 | 关窗即失效，每次启动都要输 | `internal/app/vault.go` |

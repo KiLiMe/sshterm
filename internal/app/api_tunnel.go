@@ -18,13 +18,17 @@ var apiTunnel = []tool{
 				for _, f := range fs {
 					running = append(running, map[string]any{
 						"session": s.Key(), "listen": f.spec.Listen, "to": f.spec.To,
+						"socks": f.spec.SOCKS, "label": f.spec.Label(),
 					})
 				}
 			}
 			saved := []map[string]any{}
 			for _, h := range a.Hosts {
 				for _, f := range h.Forwards {
-					saved = append(saved, map[string]any{"host": h.ID(), "listen": f.Listen, "to": f.To})
+					saved = append(saved, map[string]any{
+						"host": h.ID(), "listen": f.Listen, "to": f.To,
+						"socks": f.SOCKS, "label": f.Label(),
+					})
 				}
 			}
 			return map[string]any{"running": running, "saved": saved}, nil
@@ -36,12 +40,14 @@ var apiTunnel = []tool{
 		schema: obj(map[string]any{
 			"host":   prop("string", "The host id, as hosts.list gives it."),
 			"listen": prop("string", "The address on this machine, as \"127.0.0.1:8080\"."),
-			"to":     prop("string", "The address reached through the server, as \"localhost:80\"."),
-		}, "host", "listen", "to"),
+			"to":     prop("string", "The address reached through the server, as \"localhost:80\". Left out for a SOCKS proxy."),
+			"socks":  prop("boolean", "Make the listen address a SOCKS5 proxy instead of one tunnel to one place."),
+		}, "host", "listen"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			host, listen, to := argStr(args, "host"), argStr(args, "listen"), argStr(args, "to")
-			if listen == "" || to == "" {
-				return nil, errors.New("forwards: a tunnel needs a listen address and one to reach")
+			socks := argBool(args, "socks")
+			if listen == "" || (to == "" && !socks) {
+				return nil, errors.New("forwards: a tunnel needs a listen address and one to reach, or a SOCKS proxy")
 			}
 			i := -1
 			for j := range a.Hosts {
@@ -53,7 +59,7 @@ var apiTunnel = []tool{
 			if i < 0 {
 				return nil, fmt.Errorf("forwards: no host %q", host)
 			}
-			a.Hosts[i].Forwards = append(a.Hosts[i].Forwards, store.Forward{Listen: listen, To: to})
+			a.Hosts[i].Forwards = append(a.Hosts[i].Forwards, store.Forward{Listen: listen, To: to, SOCKS: socks})
 			if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
 				return nil, fmt.Errorf("forwards: %v", err)
 			}
@@ -65,7 +71,7 @@ var apiTunnel = []tool{
 				}
 			}
 			a.Invalidate()
-			return map[string]any{"host": host, "listen": listen, "to": to}, nil
+			return map[string]any{"host": host, "listen": listen, "to": to, "socks": socks}, nil
 		},
 	},
 	{

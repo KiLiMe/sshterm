@@ -78,8 +78,21 @@ type Host struct {
 type Forward struct {
 	// Listen is the address on this machine, as "127.0.0.1:8080".
 	Listen string `json:"listen"`
-	// To is the address on the server's side, as "localhost:80".
+	// To is the address on the server's side, as "localhost:80". A SOCKS
+	// proxy has none: the client says where to go on every connection.
 	To string `json:"to"`
+	// SOCKS makes the listen address a SOCKS5 proxy instead of one tunnel
+	// to one place.
+	SOCKS bool `json:"socks,omitempty"`
+}
+
+// Label is how a tunnel is written down: a listening address and the place
+// it reaches, or that it is a proxy.
+func (f Forward) Label() string {
+	if f.SOCKS {
+		return f.Listen + " → SOCKS5"
+	}
+	return f.Listen + " → " + f.To
 }
 
 // ShellID names a local shell session, so the same shell is one tab.

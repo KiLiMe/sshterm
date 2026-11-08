@@ -100,8 +100,10 @@
 - [ ] 4.1 密钥 passphrase 与 ssh-agent — `x/crypto/ssh` 的
       `ParsePrivateKeyWithPassphrase` + `agent.NewClient`，拨号前试
       `SSH_AUTH_SOCK`；这是 `ProxyJump` 真正的解法
-- [ ] 4.2 动态转发（`-D`，SOCKS5）— 在 `forward.go` 的 `forwarder` 上加
-      一个 mode，`serve` 里先读 SOCKS5 握手再拨
+- [x] 4.2 动态转发（`-D`，SOCKS5）— `store.Forward.SOCKS` 把监听地址变成代理：
+      `forwarder.serve` 分流到 `direct`/`socks`，`socksTarget` 读握手与 CONNECT（无认证，
+      只 CONNECT），`socksAddr` 认 IPv4/域名/IPv6；对话框每行可加代理（`+ Add SOCKS proxy`），
+      工具 `forwards.add {socks: true}`、`forwards.list` 带 `socks`/`label`
 - [ ] 4.3 跳板机的密码 — 现在 `ProxyJump` 只能用无口令密钥
 - [x] 4.4 串口参数 — 数据位 5–8、校验 None/Even/Odd/Mark/Space、
       停止位 1/1.5/2 都进了对话框，存进 `Host.SerialBits`/`SerialParity`/

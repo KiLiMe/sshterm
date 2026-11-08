@@ -94,6 +94,7 @@ var zh = map[string]string{
 	"Nothing matches.":          "没有匹配项。",
 	"Forwards":                  "转发",
 	"+ Add tunnel":              "+ 添加隧道",
+	"+ Add SOCKS proxy":         "+ 添加 SOCKS 代理",
 	"A port on this machine that reaches an address through the server.": "本机端口，经服务器访问对端地址。",
 	"Triggers": "触发器",
 	"Telnet sends what you type in the clear.":                                         "Telnet 以明文发送你输入的内容。",
