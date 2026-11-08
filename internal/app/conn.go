@@ -324,6 +324,16 @@ func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 		a.Invalidate()
 		a.dropped(s)
 	}
+	// A program's bell rings the machine's own sound, unless the settings
+	// say a busy build should keep quiet; it runs on the terminal's
+	// goroutine, so the settings are read on the window's.
+	opts.OnBell = func() {
+		a.Do(func() {
+			if a.bellEnabled() {
+				ringBell()
+			}
+		})
+	}
 	term, err := terminal.New(opts)
 	if err != nil {
 		term, err = terminal.New(terminal.Options{Conn: errorConn(err), Font: font, Theme: theme})

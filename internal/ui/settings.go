@@ -184,6 +184,22 @@ func (st *State) settingsTerminal(c *myui.Context) {
 		myui.Text(c, T("Terminal theme")).Width(90)
 		st.settingsTermPalette(c)
 	})
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Bell")).Width(90)
+		labels := []string{T("Sound"), T("Off")}
+		keys := []string{"sound", "none"}
+		pick := labels[0]
+		if st.Settings.Bell == "none" {
+			pick = labels[1]
+		}
+		if myui.Select(c, &pick, labels).Width(160).Changed() {
+			for i, l := range labels {
+				if l == pick {
+					st.Settings.Bell = keys[i]
+				}
+			}
+		}
+	})
 	st.settingsNote(c, "The font, its size and the colors of the terminal: the open ones change at once, and the next ones start this way.")
 }
 

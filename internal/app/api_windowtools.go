@@ -23,6 +23,7 @@ var apiWindowtools = []tool{
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme,
 				"palette": a.Settings.Palette, "palette_label": ui.PaletteLabel(a.Settings.Palette),
 				"term_palette": a.Settings.TermPalette, "term_palette_label": ui.PaletteLabel(a.Settings.TermPalette),
+				"bell":     a.Settings.Bell,
 				"session":  a.sessionState(),
 				"palettes": ui.PaletteNames(),
 				"hosts":    path,
@@ -40,6 +41,7 @@ var apiWindowtools = []tool{
 			"font_size":    prop("number", "Size of that text in DIPs, 9 to 28."),
 			"line_height":  prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
 			"theme":        prop("string", "\"light\", \"dark\", or empty to follow the window."),
+			"bell":         prop("string", "\"sound\" (the default) or \"none\"."),
 			"palette":      prop("string", "Name of the window's colors, empty for mygo's own; settings.get lists them."),
 			"term_palette": prop("string", "Name of the terminal's colors, empty to follow the window's palette."),
 			"session":      prop("object", "The local shell: program, args, dir and tags; settings.get shows the shape."),
@@ -115,6 +117,17 @@ var apiWindowtools = []tool{
 				}
 				a.TerminalPalette(name)
 			}
+			if b, ok := args["bell"]; ok {
+				s, _ := b.(string)
+				switch s {
+				case "", "sound":
+					a.Settings.Bell = "sound"
+				case "none":
+					a.Settings.Bell = "none"
+				default:
+					return nil, fmt.Errorf("settings: the bell is sound or none, not %q", s)
+				}
+			}
 			if raw, ok := args["session"]; ok {
 				s, err := sessionArg(raw)
 				if err != nil {
@@ -127,7 +140,8 @@ var apiWindowtools = []tool{
 			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords, "startup": a.Settings.StartupMode(),
 				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme, "palette": a.Settings.Palette,
-				"term_palette": a.Settings.TermPalette, "session": a.sessionState()}, nil
+				"term_palette": a.Settings.TermPalette, "session": a.sessionState(),
+				"bell": a.Settings.Bell}, nil
 		},
 	},
 	{

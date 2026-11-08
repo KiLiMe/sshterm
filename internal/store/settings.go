@@ -34,6 +34,9 @@ type Settings struct {
 	// TermTheme is "light" or "dark" for the terminal's colors, whatever
 	// the window's theme is; empty follows the window.
 	TermTheme string `json:"termTheme,omitempty"`
+	// Bell is what a program's bell does: "sound" (the same, and the
+	// default, when empty) or "none".
+	Bell string `json:"bell,omitempty"`
 	// Session is 会话设置: the local shell the window opens for + and for
 	// Startup → shell.
 	Session *Session `json:"session,omitempty"`
