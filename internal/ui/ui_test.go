@@ -321,3 +321,23 @@ func TestTheBandFollowsTheProgram(t *testing.T) {
 		t.Fatalf("the band fell back to %q", got)
 	}
 }
+
+func TestTheBandSaysItIsRetrying(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("zh")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New()}
+	s := &session.Session{Host: store.Host{Name: "box", Host: "10.0.0.1", User: "root", Port: 22}}
+	st.Tabs.Add(s)
+	if got := st.TitleText(); got != "box — root@10.0.0.1:22" {
+		t.Fatalf("the band says %q", got)
+	}
+	s.SetRetrying(2)
+	if got := st.TitleText(); got != "重连中（2） — box — root@10.0.0.1:22" {
+		t.Fatalf("the band says %q while retrying", got)
+	}
+	s.SetRetrying(0)
+	if got := st.TitleText(); got != "box — root@10.0.0.1:22" {
+		t.Fatalf("the band says %q after the retry", got)
+	}
+}

@@ -3,7 +3,11 @@
 package ui
 
 import (
+	"fmt"
+
 	myui "github.com/egoist/mygo/ui"
+
+	"sshterm/internal/session"
 )
 
 // titleBar draws the band: the menus at its left, the session in front in
@@ -65,6 +69,16 @@ func (st *State) TitleText() string {
 	if s == nil {
 		return "sshterm"
 	}
+	// A tab that is coming back says so: a drop reads as work in hand
+	// rather than as a window that stopped answering.
+	if n := s.Retrying(); n > 0 {
+		return fmt.Sprintf(T("Reconnecting (%d)"), n) + " — " + st.nameOf(s)
+	}
+	return st.nameOf(s)
+}
+
+// nameOf is what the band calls a session, without the retry mark.
+func (st *State) nameOf(s *session.Session) string {
 	// What the user called the tab comes first, then the program that named
 	// itself (OSC 0/2): the tab already says it, and a window whose two
 	// titles disagree is a window that looks stuck.

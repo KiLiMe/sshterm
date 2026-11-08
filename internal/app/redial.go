@@ -15,11 +15,15 @@ import (
 func (a *App) redial(s *session.Session, h host, tries int) {
 	cfg := sshConfig(sshConfigOf(h, a.secretOf(h), a.Insecure))
 	go func() {
-		for _, wait := range []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second} {
+		for i, wait := range []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second} {
 			time.Sleep(wait)
 			if s.IsClosed() {
 				return
 			}
+			a.Do(func() {
+				s.SetRetrying(i + 1)
+				a.SyncTitle(s)
+			})
 			conn, err := dial(cfg)
 			if err != nil {
 				log.Printf("ssh %s: redial: %v", h.Label(), err)
@@ -38,6 +42,10 @@ func (a *App) dialDone(s *session.Session) {
 	a.redialMu.Lock()
 	delete(a.redialing, s)
 	a.redialMu.Unlock()
+	a.Do(func() {
+		s.SetRetrying(0)
+		a.SyncTitle(s)
+	})
 }
 
 // revive puts a new connection in the tab that lost its own: the terminal
@@ -53,6 +61,7 @@ func (a *App) revive(s *session.Session, conn *sshConn) {
 	if s.Term != nil {
 		s.Term.Close()
 	}
+	s.SetRetrying(0)
 	s.Revive()
 	s.Conn = conn
 	a.buildTerm(s, terminal.Options{Conn: conn})

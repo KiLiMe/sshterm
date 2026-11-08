@@ -54,6 +54,8 @@ type Session struct {
 	dead   bool
 	// redials counts the times the session was opened again after a drop.
 	redials int
+	// retrying is the attempt being waited for, 0 when none is.
+	retrying int
 	// size is the terminal size last reported, so the app asks for a frame
 	// only when a new one arrives.
 	size [2]int
@@ -153,6 +155,22 @@ func (s *Session) Label() string {
 	return name
 }
 
+// SetRetrying says which attempt is waiting to happen, 0 when none is: a tab
+// that is coming back says so instead of looking like it gave up.
+func (s *Session) SetRetrying(n int) {
+	s.mu.Lock()
+	s.retrying = n
+	s.mu.Unlock()
+}
+
+// Retrying is the attempt being waited for, 0 when the session is not
+// waiting for one.
+func (s *Session) Retrying() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.retrying
+}
+
 // TabLabel is what the tab shows: the host's name, marked when the session
 // ended. The remote title goes to the window's title bar, since window
 // titles are whole command lines and two of them look alike.
@@ -180,6 +198,9 @@ func (s *Session) TabLabel() string {
 	}
 	if s.dead {
 		name += " ✕"
+	}
+	if s.retrying > 0 {
+		name += " ↻"
 	}
 	return name
 }

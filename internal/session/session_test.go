@@ -565,3 +565,19 @@ func TestAProgramsOwnPathIsNoName(t *testing.T) {
 		t.Fatalf("a real title is %q", got)
 	}
 }
+
+func TestARetryMarkShowsOnTheTab(t *testing.T) {
+	s := newSession("example.com")
+	was := s.TabLabel()
+	s.SetRetrying(2)
+	if got := s.TabLabel(); got != was+" ↻" {
+		t.Fatalf("the tab says %q while retrying", got)
+	}
+	if s.Retrying() != 2 {
+		t.Fatalf("retrying is %d", s.Retrying())
+	}
+	s.SetRetrying(0)
+	if got := s.TabLabel(); got != was {
+		t.Fatalf("the tab says %q after the retry", got)
+	}
+}
