@@ -58,6 +58,7 @@ internal/store, internal/i18n -> 无内部依赖
 - **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
 - **会话树是嵌套的**：`Host.Group` 用 `>` 分层（`prod>web`）。`ui.GroupPath` 切开、`ui.groupTree` 建树、`internal/ui/panel.go` 的 `groupRows` 递归画；组行的 key 是完整路径（`group:prod>web`），`State.Collapsed` 也按这个 key 记，组右侧的数字是子树里的 host 总数（`groupNode.Count`）。深度只影响缩进（组行 `PaddingStart(8+14*depth)`、host 行再 +4）。
 - **右键一个会话标签页**（`tab.ContextMenu`，不是 `Menu`）弹出那份菜单：重连 / 清屏 / 复制地址 / 标签页颜色（`tabColors` 子菜单，写回 hosts.json，`Act.TabColor`）/ 分屏（左右、上下）/ 取消分屏 / 广播输入（`State.Broadcast` 的复选框）/ 关闭标签页 / 关闭所有标签页。**右边的动作栏已删除**（`internal/ui/rail.go` 的 `actions` 只剩一行注释）：它只知道"前台那个"，而菜单知道自己点在哪个 tab 上——菜单回调先 `focusTab()` 把 `Tabs.Focus` 与 `pane.Current` 设过去，再调只认前台会话的 `Act.Reconnect/ClearScreen/Split`。**「视图」菜单只有一条**：`{label: T("Panel"), sub: st.panelMenu()}`（`internal/ui/menu.go:118`）。子菜单由 `panelMenu()`（menu.go:341）生成，只有三段：`panelViews`（menu.go:324，六项 `ViewHosts…ViewHistory` 的**复选框**，`checked: !RailOff[view]`——**勾表示这个视图在左轨上有按钮**，默认全勾；取消勾选 = `RailOff[view] = true`，面板若正显示它则一并关掉，**指向它的轨道按钮随之消失**；重新勾上 = `RailOff[view] = false` + `railOpens(view)`，顺带 `Act.OpenPath`/`Act.RefreshHistory`）；**三个不是视图的轨道按钮**（同样的复选框：`新建连接…`/`本地终端`/`设置…`，`RailOff[railNewConnection]`/`railLocalShell`/`railSettings`，勾/取消只增减轨道按钮）；与最后一条 `Reset active layout`（清空 `RailOff`，`PanelOpen, PanelView, PanelDock = true, ViewHosts, "left"`）。**六个停靠位不再列在这里**（用户原话：那不是面板的位置），它们仍在面板 `…` 菜单的「移动至」与 `panel.dock` 工具里。**菜单栏第一个是「会话」**（原「文件」）：`Preferences ▸ Settings` 打开设置页，再一条 `Quit`（`menuItems` 的 `case 0`；`MenuName()` 也答 `"Session"`，`menu.open` 的 `name` 认 `session` 与旧名 `file`）。**子菜单的画法**（`internal/ui/menu.go` 的 `menuBeside`）：它是**主面板的兄弟**，用 `Absolute().Left/Top` 按 `beside.Bounds()`（上一帧的窗口 DIP 坐标）摆到条目右侧。**不能**把它放进主面板的 `Children`，也不能用 `AttachTo`：嵌套的 overlay 只在自己那个矩形里收按下事件，子菜单的行走不到，点了没反应（踩过）。代价是按下时它"在面板外"，所以 `PressedOutside()` 的判断要带上 `&& !st.MenuSubHover`（上一帧指针在子菜单里就不算外面）；`st.MenuSub` 是子菜单属于哪个条目、`st.MenuSubHover` 是上一帧指针在不在里面，**别在子菜单行里复用 `MenuSub` 存高亮**（会互相覆盖，踩过）。
+- **命令面板**（`internal/ui/palette.go`）：Ctrl+Shift+P 或「帮助 → 命令面板…」打开，`State.PaletteOpen/PaletteQuery/PaletteAt` 三字段；`commands()` 是唯一的命令表（新建连接、本地终端、设置、六个视图、左右/上下分屏、取消分屏、广播、重连、清屏、关闭标签页/全部），`paletteHits()` 按 `strings.ToLower` 子串过滤，面板用 `myui.Modal` + `listRow` 画 `paletteRows = 8` 行，箭头走 `c.OnShortcut(0, KeyUp/KeyDown)`、回车走输入框的 `OnSubmit`、运行前先关面板。**`takeKeys()` 把面板也算作抢键盘的一方**（`internal/ui/ui.go`），焦点视图的终端在 `view.go` 里只在 `takeKeys()` 为真时才 `AutoFocus()`，否则 Ctrl+Shift+P 之后打字会落进终端。`ui.state` 的 `palette` 字段是自动化的观测点。
 
 mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 `SetProcessDPIAware` 后全屏抓图，或用 `myui.NewTester(...).RightClick(...)` + `Menu()` 验标签）。**左轨只剩视图按钮 + 新建 + 本地 shell + 齿轮**：分屏与广播都从轨道上删掉了（分屏与广播都在标签页右键菜单，`sessions.broadcast` 也还在），因为它们作用于"前台那个"而不是面板。视图按钮是 `st.railView`（`internal/ui/rail.go:117`，包一层 `st.viewButton`）：`State.RailOff[view]` 为真的视图**不画按钮**；非视图的三个按钮走 `st.railSlot(c, railNewConnection|railLocalShell|railSettings, …)`（rail.go:60，槽位常量在 rail.go:14，`railButtonCount = panelViewCount + 3`），同样受 `RailOff` 管。「视图 → 面板」里取消勾选就是置这一位（视图同时关掉面板），勾回来则恢复按钮并把面板开在该视图，`Reset active layout` 清空整个数组、面板回到 hosts/左侧。`RailOff` 不落盘（重启即全开）。
 - **面板的位置是 `State.PanelDock`**：缺省与未知值都是 `"left"`（`ui.DockName` 把空串/乱值折成 `"left"`，老 workspace 里没有 `dock` 也落到左边），因为左轨在左边，面板就该贴着它；`"right"`、`"left-top"`/`"right-bottom"` 之类占半高。**左轨的视图按钮走 `st.railOpens(view)`**（`internal/ui/rail.go`）：打开/切换面板时把停靠锚到轨道那一侧（左边；已经是 `left*` 的半高停靠不动），所以「移动至右侧」之后点一下左轨又会回来——这是用户要的「面板跟着按钮走」。`view.go` 的 `body()` 按它把 `panel(c)` 摆在 `panesView(c)` 旁边或上/下；半高的行必须给**明确高度** `(WindowH-40)/2`（`dockRow`），用 `Fill()`/`Grow(1)` 会被主机树的自然高度撑满整窗——踩过，面板把终端挤成 0 高。位置存进 `workspace.json` 的 `dock`，`panel.dock` 工具与面板 `…` 菜单的「移动至」都改它。
@@ -110,7 +111,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/run.go` | 121 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
 | `internal/app/actions.go` | 511 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
-| `internal/app/api.go` | 370 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
+| `internal/app/api.go` | 375 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
 | `internal/app/api_*.go` | 55/134/166/138/109/107/85/66/40/48/277 | 52 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
@@ -131,8 +132,9 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 601 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
-| `internal/ui/view.go` | 379 | 一帧的全部布局（`nodeView` 递归画折分树）；`tab` 与 `tabMenu` 分开 |
+| `internal/ui/ui.go` | 610 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
+| `internal/ui/view.go` | 391 | 一帧的全部布局（`nodeView` 递归画折分树）；`tab` 与 `tabMenu` 分开 |
+| `internal/ui/palette.go` | 158 | 命令面板：`commands()` 一张表、`paletteHits()` 按小写子串过滤、`palette()` 用 `Modal` 画 8 行 `listRow`，`openPalette`/`runPalette` |
 | `internal/ui/rows.go` | 24 | `listRow`：文件/片段/触发器/历史/设置分区共用的可选行（选中、悬停、指针） |
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
 | `internal/ui/transfer.go` | 86 | 传输队列：最近四行进度、在飞的每行一个 ✕、多出来的报「还有 N 个」 |
@@ -145,11 +147,11 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/store/file.go` | 50 | `dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 37/44/37 | snippets.json、triggers.json、history.json |
 | `internal/store/vault.go` | 95 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |
-| `internal/i18n/i18n.go` + `lang_*.go` | 264/16/19 | 英文字面量 → 中文 map，系统语言探测 |
+| `internal/i18n/i18n.go` + `lang_*.go` | 267/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
-`go test ./...` 绿，94 个测试。十二个测试文件：
+`go test ./...` 绿，100 个测试。十四个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
 - `internal/app/transfer_test.go`（3 个）：传输队列的账本——满了删最老一条已结束的、在飞的永不删（20 条在飞再加一条得 21）、`stopOn` 在 `stop()` 之后的下一次读返回 `context.Canceled`（`io.Copy` 同样停下）。
@@ -163,6 +165,8 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - `internal/ui/transfer_test.go`（2 个）：`Tester` 里画 `transferBar`——在飞的那行有且只有一个 ✕、点了调 `Act.CancelTransfer(id)`（测试替身 `type cancelling struct { idle; stopped []int }`）；六条里只画最新四条 + `T("%d more")`。`Tester.Find` 返回 `(Rect, bool)`（`Rect` 是 `struct{ X, Y, W, H float32 }`，`element.go:530`），点它用 `tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)`——`Rect` 没有 `Click`/`CenterX` 方法。
 - `internal/ui/settings_ui_test.go`（1 个）：`TestSettingsPagePicksASection` 在 860×560 的 `Tester` 里画 `settingsPage`，点 `Security` 那一行使 `SettingsSection` 从 0 变 2；`idle` 因此多实现一个 `VaultLocked() bool`（安全页会问它，否则空指针）。
 - `internal/ui/dialogs_ui_test.go`（1 个）：`TestSSHPageShowsAProxyAsAProxy` 把 `st.Form.Forwards` 设成一条隧道加一条 SOCKS 代理，画 `sshPage`，断言有 `SOCKS5` 且 `→` 只出现一次（代理行没有目标地址可写）。`Tester.Texts()` 看不到 `TextInput` 的内容，只能数旁边的文本。
+- `internal/ui/palette_test.go`（5 个）：`Tester` 画 `palette(c)`——输入 `sett` 只剩设置一条、带 `PaletteQuery: "local"` 的 `runPalette()` 调 `Act.OpenLocal` 并关面板、点画出来的「Split right」行调 `Act.Split`、查无此命令时画 `T("No command by that name.")`、Escape 把 `PaletteOpen` 关掉（Modal 写自己的副本，`palette` 末尾要把它搬回去）。
+- `internal/ui/palette_key_test.go`（1 个）：`TestCtrlShiftPOpensThePalette` 用 900×600 的 `Tester` 画整个 `st.view(c)`，`tt.Key(ui.Ctrl|ui.Shift, ui.KeyP)` 之后 `PaletteOpen` 为真——全局快捷键登记在 `view()` 末尾。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。设置页也有一个：`internal/ui/settings_ui_test.go` 的 `TestSettingsPagePicksASection`（`idle` 需要 `VaultLocked()`，安全页会问它）在 860×560 的 `Tester` 里点 `Security` 那一行，验 `SettingsSection` 跟着变。
 

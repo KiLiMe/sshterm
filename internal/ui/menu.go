@@ -120,6 +120,8 @@ func (st *State) menuItems(i int) []menuItem {
 		}
 	default:
 		return []menuItem{
+			{label: T("Command palette…"), run: func() { st.Act.Do(st.openPalette) }},
+			{sep: true},
 			{label: T("About sshterm"), run: func() { st.Act.Do(st.Act.OpenAbout) }},
 		}
 	}

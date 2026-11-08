@@ -18,13 +18,20 @@ type idle struct {
 	hist     bool
 	path     string
 	settings bool
+	local    bool
+	split    bool
 }
 
-func (i *idle) Invalidate()       {}
-func (i *idle) SetLang(l string)  { i.lang = l }
-func (i *idle) RefreshHistory()   { i.hist = true }
-func (i *idle) OpenPath(p string) { i.path = p }
-func (i *idle) OpenSettings()     { i.settings = true }
+func (i *idle) Invalidate()                  {}
+func (i *idle) SetLang(l string)             { i.lang = l }
+func (i *idle) RefreshHistory()              { i.hist = true }
+func (i *idle) OpenPath(p string)            { i.path = p }
+func (i *idle) OpenSettings()                { i.settings = true }
+func (i *idle) OpenLocal()                   { i.local = true }
+func (i *idle) SyncTitle(s *session.Session) {}
+func (i *idle) Split(sideBySide bool) {
+	i.split = true
+}
 func (i *idle) Do(fn func()) {
 	fn()
 }

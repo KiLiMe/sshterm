@@ -48,6 +48,14 @@ func (st *State) view(c *myui.Context) {
 	if st.About {
 		st.aboutDialog(c)
 	}
+	if st.PaletteOpen {
+		st.palette(c)
+	}
+	// Ctrl+Shift+P is the command palette, from anywhere, the terminal
+	// included: it is the keyboard's way to the menus.
+	c.OnShortcut(myui.Ctrl|myui.Shift, myui.KeyP, func() {
+		st.Act.Do(st.openPalette)
+	})
 	// The filter has had its say by now: the terminal takes the keys back
 	// unless a dialog, a menu or the filter has them.
 	st.SearchFocused = st.HasSearchField && st.SearchField.FocusWithin()
@@ -199,7 +207,11 @@ func (st *State) paneView(c *myui.Context, i int) {
 		}
 		v := terminal.View(c, term).Fill()
 		if i == st.Tabs.Focus {
-			v.AutoFocus()
+			// The terminal takes the keyboard unless a dialog, a menu, the
+			// palette or the panel's filter is asking for it.
+			if st.takeKeys() {
+				v.AutoFocus()
+			}
 			st.TermFocus, st.HasTermFocus = v, true
 			return
 		}

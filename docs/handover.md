@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 94 个测试，全绿是底线
+go test ./...                                   # 100 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -50,7 +50,8 @@ internal/ui/panel.go          489   会话树（递归画组）、文件/片段/
 internal/app/actions.go       511   ui.Actions 的实现
 internal/app/ssh.go           407   ~/.ssh/config、拨号、host key、ProxyJump
 internal/ui/menu.go           409   菜单栏、弹出菜单、子菜单（menuBeside）
-internal/ui/view.go           379   一帧的布局（nodeView 递归画树、dockRow、tab + tabMenu）
+internal/ui/view.go           391   一帧的布局（nodeView 递归画树、dockRow、tab + tabMenu）
+internal/ui/palette.go        158   命令面板（commands/paletteHits/palette、8 行 listRow）
 internal/app/conn.go          390   start/buildTerm + 五种协议的 connect 分支
 internal/app/files.go         337   目录清单、搜索、SFTP 客户端缓存
 internal/app/api.go           370   工具注册表（joinTools）、findTool/call/onUI、uiState/hostView
@@ -64,7 +65,7 @@ internal/store/file.go         50   dataPath/readJSON/writeJSON
 internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设置分区）
 ```
 
-全仓 Go 代码 13687 行、74 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
+全仓 Go 代码 13930 行、76 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
 
 ---
 
@@ -126,7 +127,7 @@ internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（94 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕、`Tester` 点设置左标、`net.Pipe` 演 SOCKS5 客户端 |
+| 单测 | `go test ./...`（100 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕、`Tester` 点设置左标、`net.Pipe` 演 SOCKS5 客户端 |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |

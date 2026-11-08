@@ -1,0 +1,99 @@
+package ui
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"sshterm/internal/i18n"
+	"sshterm/internal/session"
+)
+
+// palette draws the palette over a window that only has it.
+func paletteOf(act *idle, st *State) *ui.Tester {
+	return ui.NewTester(func(c *ui.Context) {
+		if st.PaletteOpen {
+			st.palette(c)
+		}
+	}, 700, 500)
+}
+
+// TestPaletteNarrowsToWhatIsTyped: the letters typed keep only the commands
+// whose name holds them.
+func TestPaletteNarrowsToWhatIsTyped(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PaletteOpen: true}
+	tt := paletteOf(&idle{}, st)
+	if !tt.HasText(i18n.T("New connection…")) {
+		t.Fatal("the palette does not list the commands")
+	}
+	st.PaletteQuery = "sett"
+	tt.Frame()
+	if !tt.HasText(i18n.T("Settings…")) {
+		t.Fatal("Settings is not left after typing sett")
+	}
+	if tt.HasText(i18n.T("New connection…")) {
+		t.Fatal("New connection is still there after typing sett")
+	}
+}
+
+// TestPaletteRunsTheCommandPicked: Enter runs the command the selection is
+// on, and the palette closes.
+func TestPaletteRunsTheCommandPicked(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	act := &idle{}
+	st := &State{Act: act, Tabs: session.New(), PaletteOpen: true, PaletteQuery: "local"}
+	st.runPalette()
+	if !act.local {
+		t.Fatal("the local shell command did not run")
+	}
+	if st.PaletteOpen {
+		t.Fatal("the palette stayed open after running")
+	}
+}
+
+// TestPaletteRunsWhatIsClicked: a row runs its command when clicked.
+func TestPaletteRunsWhatIsClicked(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	act := &idle{}
+	st := &State{Act: act, Tabs: session.New(), PaletteOpen: true, PaletteQuery: "split right"}
+	tt := paletteOf(act, st)
+	r, ok := tt.Find(i18n.T("Split right"))
+	if !ok {
+		t.Fatal("Split right is not in the palette")
+	}
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	if !act.split {
+		t.Fatal("clicking the row did not run the split")
+	}
+	if st.PaletteOpen {
+		t.Fatal("the palette stayed open after the click")
+	}
+}
+
+// TestPaletteSaysWhenNothingIsLeft: a word no command holds says so.
+func TestPaletteSaysWhenNothingIsLeft(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PaletteOpen: true, PaletteQuery: "zzzz"}
+	tt := paletteOf(&idle{}, st)
+	if !tt.HasText(i18n.T("No command by that name.")) {
+		t.Fatal("the palette does not say that nothing is left")
+	}
+}
+
+// TestEscapeClosesThePalette: Escape, from the field, puts the palette away.
+func TestEscapeClosesThePalette(t *testing.T) {
+	st := &State{Act: &idle{}, Tabs: session.New(), PaletteOpen: true}
+	tt := paletteOf(&idle{}, st)
+	tt.Key(0, ui.KeyEscape)
+	if st.PaletteOpen {
+		t.Fatal("Escape left the palette open")
+	}
+}

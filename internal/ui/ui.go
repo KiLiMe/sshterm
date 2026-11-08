@@ -221,10 +221,18 @@ type State struct {
 	// drawn, and a view it opens cannot show either. All on unless it is
 	// set; the last slots are the buttons that are not views (new
 	// connection, local shell, settings), see rail.go.
-	RailOff   [railButtonCount]bool
-	Query     string
-	Collapsed map[string]bool
-	SortBy    string
+	RailOff [railButtonCount]bool
+	// PaletteOpen is the command palette over the window: PaletteQuery is
+	// what was typed to narrow it, PaletteAt the command Enter runs.
+	PaletteOpen  bool
+	PaletteQuery string
+	PaletteAt    int
+	// PaletteFresh is set when the palette opens, so the build puts the
+	// caret in the field: the keys typed next are the search.
+	PaletteFresh bool
+	Query        string
+	Collapsed    map[string]bool
+	SortBy       string
 	// Files is what the panel's file view lists, of the session in front.
 	Files Files
 	// Transfers are the copies in flight and the last ones that ended,
@@ -592,9 +600,10 @@ func (st *State) DialogName() string {
 }
 
 // takeKeys reports whether the terminal may take the keyboard back: a
-// dialog, a menu, or the panel's filter has it when one of them shows.
+// dialog, a menu, the command palette, or the panel's filter has it when one
+// of them shows.
 func (st *State) takeKeys() bool {
-	return st.DialogName() == "" && st.MenuOpen < 0 && !st.SearchFocused
+	return st.DialogName() == "" && st.MenuOpen < 0 && !st.PaletteOpen && !st.SearchFocused
 }
 
 // View builds a frame of the window.

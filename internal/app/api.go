@@ -207,13 +207,18 @@ func (a *App) uiState() map[string]any {
 	}
 	files := filesState(a.Files)
 	return map[string]any{
-		"title":       a.TitleText(),
-		"panes":       panes,
-		"layout":      a.Tabs.Layout,
-		"split":       a.splitName(),
-		"panel":       map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected, "dock": a.PanelDock},
-		"files":       files,
-		"transfers":   transfersState(a.Transfers),
+		"title":     a.TitleText(),
+		"panes":     panes,
+		"layout":    a.Tabs.Layout,
+		"split":     a.splitName(),
+		"panel":     map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected, "dock": a.PanelDock},
+		"files":     files,
+		"transfers": transfersState(a.Transfers),
+		"palette": map[string]any{
+			"open":  a.PaletteOpen,
+			"query": a.PaletteQuery,
+			"at":    a.PaletteAt,
+		},
 		"transfer":    transferState(a.lastTransfer()),
 		"dialog":      a.DialogName(),
 		"dialog_tab":  a.NewTab,
