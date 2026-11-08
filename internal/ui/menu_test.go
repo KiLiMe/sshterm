@@ -28,6 +28,11 @@ type idle struct {
 	saved         store.Session
 	connected     string
 	kinded        int
+	ran           int
+	removed       int
+	sent          string
+	down          string
+	up            bool
 }
 
 func (i *idle) Invalidate()                  {}
@@ -52,6 +57,12 @@ func (i *idle) Split(sideBySide bool) {
 func (i *idle) Do(fn func()) {
 	fn()
 }
+func (i *idle) RunSnippet(n int)        { i.ran = n }
+func (i *idle) DeleteSnippet(n int)     { i.removed = n }
+func (i *idle) DeleteTrigger(n int)     { i.removed = n }
+func (i *idle) SendHistory(line string) { i.sent = line }
+func (i *idle) Download(path string)    { i.down = path }
+func (i *idle) Upload()                 { i.up = true }
 
 // VaultLocked is what the security card asks to know whether to offer the
 // unlock button; these tests never seal anything.

@@ -36,6 +36,7 @@ func (st *State) snippetsView(c *myui.Context) {
 					if m.Item(T("Run")).Chosen() {
 						st.Act.Do(func() { st.Act.RunSnippet(i) })
 					}
+					m.Separator()
 					if m.Item(T("Delete")).Chosen() {
 						st.Act.Do(func() { st.Act.DeleteSnippet(i) })
 					}

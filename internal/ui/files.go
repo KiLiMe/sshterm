@@ -137,18 +137,28 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 				myui.Text(c, humanSize(e.Size)).FontSize(10).TextColor(t.TextMuted)
 			}
 		})
+		path := join(f.Path, e.Name)
 		if row.DoubleClicked() && e.Dir {
-			path := join(f.Path, e.Name)
 			st.Act.Do(func() { st.Act.OpenPath(path) })
 		}
-		if f.Remote && !e.Dir {
-			path := join(f.Path, e.Name)
-			row.ContextMenu(func(m *myui.Menu) {
-				if m.Item(T("Download…")).Chosen() {
+		// Every row carries a menu of its own, whether or not the listing is
+		// a server's; what a row cannot do is grayed out, not left off, so
+		// the menu keeps one shape down the list.
+		row.ContextMenu(func(m *myui.Menu) {
+			if m.Item(T("Open")).Disabled(!e.Dir && !f.Remote).Chosen() {
+				if e.Dir {
+					st.Act.Do(func() { st.Act.OpenPath(path) })
+				} else {
 					st.Act.Do(func() { st.Act.Download(path) })
 				}
-			})
-		}
+			}
+			if m.Item(T("Download…")).Disabled(!f.Remote || e.Dir).Chosen() {
+				st.Act.Do(func() { st.Act.Download(path) })
+			}
+			if m.Item(T("Upload…")).Disabled(!f.Remote).Chosen() {
+				st.Act.Do(st.Act.Upload)
+			}
+		})
 		if row.Clicked() {
 			st.Act.Do(func() { f.Selected = i })
 		}

@@ -1,0 +1,134 @@
+// lists_test.go holds the row menus of the panel's other views: each one
+// brings a menu of its own, with the action a double click would take first
+// and the row's own actions after it, and none of them is the panel's.
+package ui
+
+import (
+	"testing"
+
+	"sshterm/internal/i18n"
+	"sshterm/internal/session"
+	"sshterm/internal/store"
+
+	myui "github.com/egoist/mygo/ui"
+)
+
+// baseList is a state of the panel with nothing in it, which each test
+// fills with the view it asks about.
+func baseList(act Actions) *State {
+	return &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelDock: "left",
+		LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
+}
+
+// menuOf right clicks the row that says name and returns what the menu says,
+// with mygo's line for a submenu's name and its own "-".
+func menuOf(t *testing.T, st *State, name string) []string {
+	t.Helper()
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c) }, 400, 600)
+	if err := tt.RightClick(name); err != nil {
+		t.Fatalf("right clicking %q: %v", name, err)
+	}
+	return tt.Menu()
+}
+
+func isMenu(t *testing.T, what string, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("%s's menu is %q, want %q", what, got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%s's menu is %q, want %q (item %d)", what, got, want, i)
+		}
+	}
+}
+
+func TestASnippetRowRunsOrDeletes(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := baseList(&idle{})
+	st.PanelView = ViewSnippets
+	st.Snippets = []store.Snippet{{Name: "deploy", Text: "make deploy"}}
+	isMenu(t, "a snippet", menuOf(t, st, "deploy"),
+		[]string{i18n.T("Run"), "-", i18n.T("Delete")})
+}
+
+func TestATriggerRowCanOnlyGo(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := baseList(&idle{})
+	st.PanelView = ViewTriggers
+	st.Triggers = []store.Trigger{{Name: "login", Pattern: "password:", Send: "hunter2"}}
+	isMenu(t, "a trigger", menuOf(t, st, "login"), []string{i18n.T("Delete")})
+}
+
+func TestAHistoryRowRunsAgain(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := baseList(&idle{})
+	st.PanelView = ViewHistory
+	st.Tabs.Add(&session.Session{Host: store.Host{Name: "web01", Host: "10.0.0.1"}})
+	st.History = []HistoryLine{{Key: "web01", Line: "git status"}}
+	isMenu(t, "a history line", menuOf(t, st, "git status"), []string{i18n.T("Run")})
+}
+
+func TestAFileRowOpenDownloadsOrUploads(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := baseList(&idle{})
+	st.PanelView = ViewFiles
+	st.Files = Files{Path: "C:\\", Remote: true, Entries: []FileEntry{
+		{Name: "notes.txt", Size: 10},
+		{Name: "src", Dir: true},
+	}}
+	isMenu(t, "a file", menuOf(t, st, "notes.txt"),
+		[]string{i18n.T("Open"), i18n.T("Download…"), i18n.T("Upload…")})
+}
+
+// TestNoListRowFallsBackToThePanelsMenu: right clicking a row of every view
+// that lists things never shows the panel's own New session, which belongs
+// to the space below the rows.
+func TestNoListRowFallsBackToThePanelsMenu(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	cases := []struct {
+		name string
+		fill func(st *State)
+		row  string
+	}{
+		{"snippets", func(st *State) {
+			st.PanelView = ViewSnippets
+			st.Snippets = []store.Snippet{{Name: "deploy", Text: "make deploy"}}
+		}, "deploy"},
+		{"triggers", func(st *State) {
+			st.PanelView = ViewTriggers
+			st.Triggers = []store.Trigger{{Name: "login", Pattern: "password:", Send: "x"}}
+		}, "login"},
+		{"history", func(st *State) {
+			st.PanelView = ViewHistory
+			st.Tabs.Add(&session.Session{Host: store.Host{Name: "web01", Host: "10.0.0.1"}})
+			st.History = []HistoryLine{{Key: "web01", Line: "git status"}}
+		}, "git status"},
+		{"files", func(st *State) {
+			st.PanelView = ViewFiles
+			st.Files = Files{Path: "C:\\", Remote: true, Entries: []FileEntry{{Name: "notes.txt", Size: 10}}}
+		}, "notes.txt"},
+	}
+	for _, c := range cases {
+		c := c
+		t.Run(c.name, func(t *testing.T) {
+			st := baseList(&idle{})
+			c.fill(st)
+			for _, item := range menuOf(t, st, c.row) {
+				if item == T("New session (N)") {
+					t.Fatalf("%s's row shows the panel's menu", c.name)
+				}
+			}
+		})
+	}
+}
