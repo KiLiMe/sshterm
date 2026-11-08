@@ -53,9 +53,6 @@ func (st *State) view(c *myui.Context) {
 	if st.About {
 		st.aboutDialog(c)
 	}
-	if st.SessionOpen {
-		st.sessionDialog(c)
-	}
 	if st.PaletteOpen {
 		st.palette(c)
 	}
@@ -75,12 +72,6 @@ func (st *State) view(c *myui.Context) {
 // body is what sits between the rails: the panes, and the panel beside them
 // or in a corner of the window, as the dock says.
 func (st *State) body(c *myui.Context) {
-	// The settings are a tab of their own, with the whole width: nothing of
-	// the panel is drawn beside them.
-	if st.SettingsOpen {
-		st.settingsView(c)
-		return
-	}
 	dock := st.PanelDock
 	if !st.PanelOpen {
 		dock = ""
@@ -91,7 +82,7 @@ func (st *State) body(c *myui.Context) {
 			if strings.HasSuffix(dock, "top") {
 				st.dockRow(c, left)
 			}
-			st.panesView(c)
+			st.work(c)
 			if strings.HasSuffix(dock, "bottom") {
 				st.dockRow(c, left)
 			}
@@ -102,22 +93,32 @@ func (st *State) body(c *myui.Context) {
 		if left {
 			st.panel(c)
 		}
-		st.panesView(c)
+		st.work(c)
 		if !left {
 			st.panel(c)
 		}
 	})
 }
 
-// settingsView is the settings as a tab of the window: a strip with the one
-// tab it has, and the page under it. The strip is drawn like a pane's, so
-// that the tab reads as the tab it is; the panel is not beside it, which is
-// what the whole width is for.
-func (st *State) settingsView(c *myui.Context) {
+// work is what the panes' room holds: the terminals, or the card that a
+// tab of the strip put in front of them. The settings and the session's
+// settings are tabs of that strip, so the panel stays beside them and the
+// sessions are one click away.
+func (st *State) work(c *myui.Context) {
+	if !st.SettingsOpen && !st.SessionOpen {
+		st.panesView(c)
+		return
+	}
 	t := c.Theme()
 	myui.Column(c).Fill().Background(t.Background).Children(func() {
-		st.tabStrip(c, st.Tabs.Focus, func() { st.settingsTab(c) })
-		st.settingsPage(c)
+		switch {
+		case st.SettingsOpen:
+			st.tabStrip(c, st.Tabs.Focus, func() { st.settingsTab(c) }, func() { st.sessionTab(c) })
+			st.settingsPage(c)
+		default:
+			st.tabStrip(c, st.Tabs.Focus, func() { st.settingsTab(c) }, func() { st.sessionTab(c) })
+			st.sessionPage(c)
+		}
 	})
 }
 

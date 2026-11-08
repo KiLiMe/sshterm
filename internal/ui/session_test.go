@@ -19,7 +19,7 @@ func TestTheSessionDialogShowsTheFourFields(t *testing.T) {
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New(), SessionOpen: true,
 		SessionForm: store.Session{Program: `C:\Program Files\pwsh\pwsh.exe`, Args: "-NoLogo", Dir: `C:\src`, Tags: []string{"dev"}}}
-	tt := myui.NewTester(func(c *myui.Context) { st.sessionDialog(c) }, 640, 520)
+	tt := myui.NewTester(func(c *myui.Context) { st.work(c) }, 640, 520)
 	for _, label := range []string{"Session settings", "Terminal path", "Terminal arguments", "Working directory", "Tags"} {
 		if !tt.HasText(i18n.T(label)) {
 			t.Errorf("the dialog does not say %q", label)

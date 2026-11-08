@@ -45,6 +45,19 @@ var apiWindowtools = []tool{
 		},
 	},
 	{
+		name:   "session.settings",
+		desc:   "Opens or closes the session settings tab: the program, its arguments, the folder and the tags of a local shell.",
+		schema: obj(map[string]any{"open": prop("boolean", "False closes them; open when it is not given.")}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			if !argBoolDefault(args, "open", true) {
+				a.SessionOpen = false
+				return map[string]any{"open": false}, nil
+			}
+			a.OpenSessionSettings()
+			return map[string]any{"open": a.SessionOpen}, nil
+		},
+	},
+	{
 		name:   "settings.close",
 		desc:   "Closes the settings tab, keeping what was set.",
 		schema: obj(nil),

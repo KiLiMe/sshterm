@@ -157,6 +157,12 @@ func (st *State) settingsTab(c *myui.Context) {
 			st.CloseSettings(true)
 		}
 	})
+	if tab.Clicked() {
+		st.Act.Do(func() {
+			st.SessionOpen = false
+			st.SettingsOpen = true
+		})
+	}
 }
 
 // settingsCard is one boxed group of settings, the title above its fields.

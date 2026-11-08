@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 136 个测试，全绿是底线
+go test ./...                                   # 138 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -77,7 +77,7 @@ internal/app/log.go             94   会话日志（logConn）
 internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设置分区）
 ```
 
-全仓 Go 代码 16479 行、89 个文件（含测试，不含 `tmp_*`）；控制工具 54 个（新增 `settings.open`/`settings.close`），分布在 11 个 `internal/app/api_*.go` 里。
+全仓 Go 代码 16592 行、89 个文件（含测试，不含 `tmp_*`）；控制工具 55 个（新增 `settings.open`/`settings.close`/`session.settings`），分布在 11 个 `internal/app/api_*.go` 里。
 
 ---
 

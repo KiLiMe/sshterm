@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	"sshterm/internal/store"
@@ -8,14 +9,64 @@ import (
 	myui "github.com/egoist/mygo/ui"
 )
 
-// sessionDialog is 会话 → 首选项 → 会话设置: the terminal the window opens
-// for a local shell — its program, the arguments, the folder it starts in
-// and the tags that name it. There is no choice of shell on purpose: the
-// path says which one it is, and empty means the system's.
-func (st *State) sessionDialog(c *myui.Context) {
+// sessionTab is the session settings' tab of the strip, drawn whether they
+// are in front or not: their ✕ puts them away without keeping the edit.
+func (st *State) sessionTab(c *myui.Context) {
 	t := c.Theme()
-	open := st.SessionOpen
-	myui.Modal(c, &open, func() {
+	sel := st.SessionOpen
+	n := 1
+	if p := st.PaneAt(st.Tabs.Focus); p != nil {
+		n = len(p.Tabs) + 1
+		if st.SettingsOpen {
+			n++
+		}
+	}
+	tab := myui.Row(c).Key("session-tab").Height(34).Shrink(0).Padding(0, 12).Gap(6).
+		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(T("Session settings")).
+		BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
+	if sel {
+		tab.Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
+	} else if tab.Hovered() {
+		tab.Background(t.SurfaceHover)
+	}
+	tab.Children(func() {
+		myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
+		myui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(12, 12).TextColor(t.TextMuted)
+		ink := t.TextMuted
+		if sel {
+			ink = t.Text
+		}
+		myui.Text(c, T("Session settings")).FontSize(12).SingleLine().TextColor(ink)
+		if !sel && !tab.Hovered() {
+			return
+		}
+		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
+			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
+		if x.Hovered() {
+			x.Background(t.SurfacePressed)
+		}
+		x.Children(func() {
+			myui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
+		})
+		if x.Clicked() {
+			st.Act.Do(func() { st.SessionOpen = false })
+		}
+	})
+	if tab.Clicked() {
+		st.Act.Do(func() {
+			st.SettingsOpen = false
+			st.SessionOpen = true
+		})
+	}
+}
+
+// sessionPage is 会话 → 首选项 → 会话设置: the terminal the window opens for
+// a local shell — its program, the arguments, the folder it starts in and
+// the tags that name it. There is no choice of shell on purpose: the path
+// says which one it is, and empty means the system's.
+func (st *State) sessionPage(c *myui.Context) {
+	t := c.Theme()
+	myui.Scroll(c).Grow(1).FillHeight().Children(func() {
 		myui.Column(c).Gap(12).Padding(24).Width(520).Children(func() {
 			myui.Text(c, T("Session settings")).FontSize(16).Bold()
 			myui.Text(c, T("What the new local shell and Startup → shell open: the program, its arguments, where it starts and its tags.")).
@@ -69,9 +120,6 @@ func (st *State) sessionDialog(c *myui.Context) {
 			})
 		})
 	})
-	if !open {
-		st.SessionOpen = false
-	}
 }
 
 // addSessionTag keeps the tag being typed, unless it is empty or already
