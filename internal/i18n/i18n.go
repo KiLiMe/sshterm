@@ -149,6 +149,8 @@ var zh = map[string]string{
 	"By name":                        "按名称",
 	"By address":                     "按地址",
 	"Close all tabs":                 "关闭所有标签页",
+	"Close other tabs":               "关闭其他标签页",
+	"Close tabs to the right":        "关闭右侧标签页",
 	"Copy address":                   "复制地址",
 	"Split":                          "分屏",
 	"Theme colour":                   "主题色",

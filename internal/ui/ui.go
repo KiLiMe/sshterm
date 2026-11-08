@@ -68,6 +68,8 @@ type Actions interface {
 	CloseTab(pi, ti int)
 	CloseCurrent()
 	CloseAll()
+	CloseOthers(pi, keep int)
+	CloseRight(pi, from int)
 	Split(sideBySide bool)
 	Unsplit()
 	Reconnect()

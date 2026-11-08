@@ -361,6 +361,12 @@ func (st *State) tabMenu(c *myui.Context, m *myui.Menu, pi, ti int, s *session.S
 	if m.Item(T("Close tab")).Chosen() {
 		st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
 	}
+	if m.Item(T("Close other tabs")).Disabled(len(st.PaneAt(pi).Tabs) < 2).Chosen() {
+		st.Act.Do(func() { st.Act.CloseOthers(pi, ti) })
+	}
+	if m.Item(T("Close tabs to the right")).Disabled(ti >= len(st.PaneAt(pi).Tabs)-1).Chosen() {
+		st.Act.Do(func() { st.Act.CloseRight(pi, ti) })
+	}
 	if m.Item(T("Close all tabs")).Chosen() {
 		st.Act.Do(st.Act.CloseAll)
 	}

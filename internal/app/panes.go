@@ -104,6 +104,40 @@ func (a *App) closeKeyOrID(id string) bool {
 
 func (a *App) CloseAll() { a.Tabs.CloseAll(); a.afterClose() }
 
+// CloseOthers closes every tab of a pane but one: the menu offers it on the
+// tab the pointer is on, which is the one that stays.
+func (a *App) CloseOthers(pi, keep int) {
+	p := a.PaneAt(pi)
+	if p == nil || keep < 0 || keep >= len(p.Tabs) {
+		return
+	}
+	for i := len(p.Tabs) - 1; i >= 0; i-- {
+		if i != keep {
+			a.Tabs.CloseTab(pi, i)
+		}
+	}
+	if p = a.PaneAt(pi); p != nil {
+		p.Current = 0
+	}
+	a.afterClose()
+}
+
+// CloseRight closes the tabs after one in its pane, the one it was offered
+// on staying in front.
+func (a *App) CloseRight(pi, from int) {
+	p := a.PaneAt(pi)
+	if p == nil || from < 0 || from >= len(p.Tabs) {
+		return
+	}
+	for i := len(p.Tabs) - 1; i > from; i-- {
+		a.Tabs.CloseTab(pi, i)
+	}
+	if p = a.PaneAt(pi); p != nil && p.Current >= len(p.Tabs) {
+		p.Current = len(p.Tabs) - 1
+	}
+	a.afterClose()
+}
+
 // reconnect dials the focused session's host again, in a new tab.
 func (a *App) Reconnect() {
 	s := a.active()
