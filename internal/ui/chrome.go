@@ -25,7 +25,30 @@ func (st *State) titleBar(c *myui.Context) {
 			DragWindow().Children(func() {
 			myui.Text(c, st.TitleText()).FontSize(12).TextColor(t.Text).SingleLine()
 		})
+		st.themeButton(c)
 	})
+}
+
+// themeButton is the palette the window wears, in the band: the label of the
+// one in use, opening the same list as 视图 → 主题, so the colors are one
+// click away rather than three.
+func (st *State) themeButton(c *myui.Context) {
+	t := c.Theme()
+	label := PaletteLabel(st.Settings.Palette)
+	b := myui.Row(c).Key("theme-button").Height(22).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(5).AlignItems(myui.Center).Cursor(myui.CursorPointer).Label(T("Theme")).
+		Tooltip(T("Theme"))
+	switch {
+	case b.Pressed():
+		b.Background(t.SurfacePressed)
+	case b.Hovered():
+		b.Background(t.SurfaceHover)
+	}
+	b.Children(func() {
+		myui.Box(c).Size(10, 10).Shrink(0).Radius(5).Background(t.Accent)
+		myui.Text(c, label).FontSize(12).TextColor(t.TextMuted).SingleLine().MaxWidth(150)
+	})
+	b.Menu(func(m *myui.Menu) { st.fillMenu(m, st.themeMenu()) })
 }
 
 // titleText is what the band names: where the session in front goes, or

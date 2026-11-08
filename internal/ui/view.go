@@ -17,7 +17,7 @@ import (
 func (st *State) view(c *myui.Context) {
 	// The palette rides on the theme the system hands out, so this has to
 	// come first: the widgets below ask c.Theme() for their colors.
-	if th := st.windowTheme(); th != nil {
+	if th := st.windowTheme(SystemDark()); th != nil {
 		c.SetTheme(th)
 	}
 	st.Dark = c.Theme().Dark
@@ -173,14 +173,20 @@ func (st *State) nodeView(c *myui.Context, n *layout.Node) {
 	myui.SplitVerticalPercent(c, &n.Ratio, first, second).Fill()
 }
 
-// paneView is one pane: its tabs, and the terminal of the tab in front.
+// paneView is one pane: its tabs, and the terminal of the tab in front. The
+// frame is drawn around it, so that two panes side by side read as two and
+// not as one wide one, and the pane the keys go to is framed in the accent.
 func (st *State) paneView(c *myui.Context, i int) {
 	p := st.PaneAt(i)
 	if p == nil {
 		return
 	}
 	t := c.Theme()
-	myui.Column(c).Fill().Background(t.Background).Children(func() {
+	frame := t.Border
+	if i == st.Tabs.Focus && len(st.Tabs.Panes) > 1 {
+		frame = t.Accent
+	}
+	myui.Column(c).Fill().Background(t.Background).BorderWidth(1).BorderColor(frame).Children(func() {
 		st.tabStrip(c, i)
 		s := p.At()
 		if s == nil {

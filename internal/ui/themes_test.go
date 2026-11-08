@@ -10,10 +10,11 @@ import (
 )
 
 // TestEveryFamilyHasBothLooks checks the materials the menu offers: each
-// family twice, dark first, with the key and the flag agreeing.
+// family three times — dark, light and following the system — with the key
+// and the flag agreeing.
 func TestEveryFamilyHasBothLooks(t *testing.T) {
 	list := palettes()
-	if len(list) != 2*len(families()) {
+	if len(list) != 3*len(families()) {
 		t.Fatalf("%d palettes, %d families", len(list), len(families()))
 	}
 	seen := map[string]bool{}
@@ -22,6 +23,12 @@ func TestEveryFamilyHasBothLooks(t *testing.T) {
 			t.Errorf("%s twice", p.key)
 		}
 		seen[p.key] = true
+		if p.auto {
+			if !strings.HasSuffix(p.key, "-auto") {
+				t.Errorf("%s follows without saying so", p.key)
+			}
+			continue
+		}
 		if got, want := p.theme.Dark, strings.HasSuffix(p.key, "-dark"); got != want {
 			t.Errorf("%s: Dark %v", p.key, got)
 		}
@@ -36,21 +43,38 @@ func TestEveryFamilyHasBothLooks(t *testing.T) {
 // TestTheWindowThemeFollowsTheKey is the rule the window follows: the theme
 // the settings name, and mygo's own for none or for a name nobody knows.
 func TestTheWindowThemeFollowsTheKey(t *testing.T) {
-	st := &State{Settings: store.Settings{Palette: "nord-dark"}}
-	if got := st.windowTheme(); got != palettes()[2].theme {
-		t.Errorf("nord-dark: %v, want %v", got, palettes()[2].theme)
+	if got, want := stTheme("nord-dark").windowTheme(true), palettes()[3].theme; got != want {
+		t.Errorf("nord-dark: %v, want %v", got, want)
 	}
-	st.Settings.Palette = "nord-light"
-	if got := st.windowTheme(); got != palettes()[3].theme {
-		t.Errorf("nord-light: %v, want %v", got, palettes()[3].theme)
+	if got, want := stTheme("nord-light").windowTheme(false), palettes()[4].theme; got != want {
+		t.Errorf("nord-light: %v, want %v", got, want)
 	}
-	st.Settings.Palette = ""
-	if st.windowTheme() != nil {
+	if stTheme("").windowTheme(true) != nil {
 		t.Error("an empty name should leave mygo's own theme alone")
 	}
-	st.Settings.Palette = "no-such"
-	if st.windowTheme() != nil {
+	if stTheme("no-such").windowTheme(true) != nil {
 		t.Error("an unknown name should leave mygo's own theme alone")
+	}
+}
+
+// TestAFollowingPaletteFollowsTheSystem is 跟随系统: the same name wears the
+// light look on a light system and the dark one on a dark system, without
+// the settings changing.
+func TestAFollowingPaletteFollowsTheSystem(t *testing.T) {
+	st := stTheme("nord-auto")
+	if got, want := st.windowTheme(false), palettes()[4].theme; got != want {
+		t.Errorf("on a light system: %v, want %v", got, want)
+	}
+	if got, want := st.windowTheme(true), palettes()[3].theme; got != want {
+		t.Errorf("on a dark system: %v, want %v", got, want)
+	}
+	// The frame asks for the system's look through SystemDark, which a test
+	// can answer for itself.
+	was := systemDark
+	systemDark = func() bool { return true }
+	defer func() { systemDark = was }()
+	if got, want := stTheme("nord-auto").windowTheme(SystemDark()), palettes()[3].theme; got != want {
+		t.Errorf("through SystemDark: %v, want %v", got, want)
 	}
 }
 
@@ -120,6 +144,18 @@ func TestTheTerminalWearsTheWindowPalette(t *testing.T) {
 			t.Errorf("%s has no terminal theme", name)
 		}
 	}
+	following := TerminalThemeFor("dracula-auto", true)
+	if following == nil || following.Background != myui.Hex("#282a36") {
+		t.Errorf("following on a dark window: %v", following)
+	}
+	if got := TerminalThemeFor("dracula-auto", false); got == nil || got.Background != myui.Hex("#f8f8f2") {
+		t.Errorf("following on a light window: %v", got)
+	}
+}
+
+// stTheme is a state with one palette named.
+func stTheme(key string) *State {
+	return &State{Settings: store.Settings{Palette: key}}
 }
 
 // TestTheChromeNamesRoundTrip is what the settings keep of the panel: a

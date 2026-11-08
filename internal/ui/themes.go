@@ -8,6 +8,8 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
+
+	"sshterm/internal/store"
 )
 
 // ink is what one look overrides of a mygo theme: the surface colors it
@@ -23,11 +25,27 @@ type ink struct {
 }
 
 // palette is one row of the theme menu: the key the settings store, the
-// label the menu and the select show, and the theme it stands for.
+// label the menu and the select show, and the theme it stands for. The
+// following row has no theme of its own: it takes the one the system's light
+// or dark mode asks for, as the window's own look does.
 type palette struct {
-	key   string
-	label string
-	theme *myui.Theme
+	key         string
+	label       string
+	theme       *myui.Theme
+	light, dark *myui.Theme
+	auto        bool
+}
+
+// forLook is the theme a row stands for, dark being the look the system asks
+// for now.
+func (p palette) forLook(dark bool) *myui.Theme {
+	if !p.auto {
+		return p.theme
+	}
+	if dark {
+		return p.dark
+	}
+	return p.light
 }
 
 // family is one named set of colors and the two looks it comes in.
@@ -100,9 +118,11 @@ func palettes() []palette {
 	paletteOnce.Do(func() {
 		light, dark := myui.LightTheme(), myui.DarkTheme()
 		for _, f := range families() {
+			seenDark, seenLight := recolor(dark, f.dark), recolor(light, f.light)
 			paletteList = append(paletteList,
-				palette{key: f.slug + "-dark", label: f.name + " " + T("Dark"), theme: recolor(dark, f.dark)},
-				palette{key: f.slug + "-light", label: f.name + " " + T("Light"), theme: recolor(light, f.light)},
+				palette{key: f.slug + "-dark", label: f.name + " " + T("Dark"), theme: seenDark},
+				palette{key: f.slug + "-light", label: f.name + " " + T("Light"), theme: seenLight},
+				palette{key: f.slug + "-auto", label: f.name + " " + T("Follow system"), auto: true, light: seenLight, dark: seenDark},
 			)
 		}
 	})
@@ -130,15 +150,25 @@ func recolor(base *myui.Theme, in ink) *myui.Theme {
 	return &t
 }
 
+// systemDark is the system's look, asked for by the window each frame a
+// palette follows it. It is a variable so that a test can say which look the
+// machine is in.
+var systemDark = store.SystemDarkMode
+
+// SystemDark is the system's look, for the terminal, which takes the colors
+// of the window without going through its frame.
+func SystemDark() bool { return systemDark() }
+
 // windowTheme is the palette the settings name; nil leaves mygo's own look
-// alone, which follows the light and dark mode of the system.
-func (st *State) windowTheme() *myui.Theme {
+// alone, which follows the light and dark mode of the system. A following
+// palette follows that mode too, dark being the look the system is in now.
+func (st *State) windowTheme(dark bool) *myui.Theme {
 	if st.Settings.Palette == "" {
 		return nil
 	}
 	for _, p := range palettes() {
 		if p.key == st.Settings.Palette {
-			return p.theme
+			return p.forLook(dark)
 		}
 	}
 	return nil
@@ -262,22 +292,35 @@ var ansi = map[string][2][16]string{
 	}},
 }
 
-// TerminalTheme is the terminal of a window palette: the look's own
-// background and text, its accent as the cursor, its muted color as the
-// selection, and the 16 colors programs ask for. Nil is mygo's own, which
-// follows the window's light or dark mode.
+// TerminalTheme is the terminal of a window palette, the dark look of it.
 func TerminalTheme(key string) *terminal.Theme {
+	return TerminalThemeFor(key, true)
+}
+
+// TerminalThemeFor is the terminal of a palette: the look's own background
+// and text, its accent as the cursor, its muted color as the selection, and
+// the 16 colors programs ask for. A following palette takes the look the
+// window is in. Nil is mygo's own, which follows the window's light or dark
+// mode.
+func TerminalThemeFor(key string, dark bool) *terminal.Theme {
 	if key == "" {
 		return nil
 	}
 	for _, f := range families() {
-		looks := [2]struct {
+		looks := [3]struct {
 			suffix string
 			in     ink
-		}{{"-dark", f.dark}, {"-light", f.light}}
-		for i, look := range looks {
+			dark   bool
+		}{{"-dark", f.dark, true}, {"-light", f.light, false}, {"-auto", f.dark, dark}}
+		for _, look := range looks {
 			if f.slug+look.suffix != key {
 				continue
+			}
+			// The 16 colors are a pair: the dark one first.
+			ci := 0
+			if !look.dark {
+				look.in = f.light
+				ci = 1
 			}
 			bg, text := myui.Hex(look.in.background), myui.Hex(look.in.text)
 			accent, muted := myui.Hex(look.in.accent), myui.Hex(look.in.muted)
@@ -285,7 +328,7 @@ func TerminalTheme(key string) *terminal.Theme {
 				Foreground: text, Background: bg,
 				Cursor: accent, Selection: muted.Alpha(0.5),
 			}
-			for j, hex := range ansi[f.slug][i] {
+			for j, hex := range ansi[f.slug][ci] {
 				th.Palette[j] = myui.Hex(hex)
 			}
 			return th

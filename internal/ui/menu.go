@@ -8,6 +8,24 @@ import (
 	myui "github.com/egoist/mygo/ui"
 )
 
+// fillMenu turns band items into a menu of the platform, as a button's own
+// menu: the band draws its menus itself, and this is the same list handed to
+// the system for a click away from it.
+func (st *State) fillMenu(m *myui.Menu, items []menuItem) {
+	for _, it := range items {
+		switch {
+		case it.sep:
+			m.Separator()
+		case len(it.sub) > 0:
+			m.Submenu(it.label, func(s *myui.Menu) { st.fillMenu(s, it.sub) }).Disabled(it.off)
+		default:
+			if m.Item(it.label).Checked(it.checked).Radio(it.radio).Disabled(it.off).Chosen() && it.run != nil {
+				st.Act.Do(it.run)
+			}
+		}
+	}
+}
+
 // menuID names a label of the band, item -1, the panel of its menu, item
 // -2, and an item of it, by its place.
 type menuID struct {

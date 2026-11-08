@@ -375,13 +375,13 @@ func (a *App) termLook() (terminal.Font, *terminal.Theme) {
 	case "light":
 		theme = terminal.LightTheme()
 	default:
-		if th := ui.TerminalTheme(s.Palette); th != nil {
+		if th := ui.TerminalThemeFor(s.Palette, ui.SystemDark()); th != nil {
 			theme = th
 		}
 	}
 	// A terminal palette of its own wins: the window and the terminal can
 	// dress apart.
-	if th := ui.TerminalTheme(s.TermPalette); th != nil {
+	if th := ui.TerminalThemeFor(s.TermPalette, ui.SystemDark()); th != nil {
 		theme = th
 	}
 	font := terminal.Font{Family: s.Font, Size: float32(s.FontSize), LineHeight: float32(s.LineHeight)}

@@ -172,6 +172,7 @@ var zh = map[string]string{
 	"Default":             "默认",
 	"Follow window":       "跟随主题",
 	"Follow window theme": "跟随窗口主题",
+	"Follow system":       "跟随系统",
 	"Font":                "字体",
 	"Theme":               "主题",
 	"Dark":                "深色",
