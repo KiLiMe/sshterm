@@ -251,6 +251,12 @@ type State struct {
 	PaletteOpen  bool
 	PaletteQuery string
 	PaletteAt    int
+	// FindOpen is the terminal's search bar over the terminal of the pane in
+	// front; FindQuery is what it looks for and FindText what the terminal
+	// was last told, so the search runs when the two part.
+	FindOpen  bool
+	FindQuery string
+	FindText  string
 	// PaletteFresh is set when the palette opens, so the build puts the
 	// caret in the field: the keys typed next are the search.
 	PaletteFresh bool
@@ -282,8 +288,10 @@ type State struct {
 	// pass it is asked of. TermFocus is the terminal of the focused pane in
 	// this pass, and HasTermFocus says there is one: the keys go back to it
 	// when nothing else is typing.
-	SearchFocused  bool
-	SearchField    myui.Element
+	SearchFocused bool
+	// SearchField is a handle, not an element: an element belongs to the
+	// pass that built it, and this one is asked about the next pass.
+	SearchField    myui.Handle
 	HasSearchField bool
 	TermFocus      myui.Element
 	HasTermFocus   bool

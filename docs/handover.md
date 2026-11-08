@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 142 个测试，全绿是底线
+go test ./...                                   # 143 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -29,6 +29,7 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 | 分屏会**复制**前台会话来开新窗格 | 同上 | `App.Split/SplitOf/cloneInto`（`internal/app/panes.go`） |
 | 面板六个视图 + 六种停靠位 | 左轨 / 视图 → 面板（复选框：取消勾选连轨道按钮一起消失，九个全关时整条轨道也消失；另有三项非视图按钮：新建连接/本地终端/设置；最后一条重置活动布局；停靠位只在面板 `…` 的「移动至」与 `panel.dock`） | `panel.go`、`view.go` 的 `dockRow`、`menu.go` 的 `panelMenu`、`rail.go` 的 `viewButton`/`railSlot` |
 | 本地与 SFTP 文件浏览、搜索、上传下载、拖入上传 | 面板「文件」 | `internal/app/files.go`、`transfer.go` |
+| 终端里查找（`Ctrl+F`，高亮 + 上/下一个 + 计数） | 终端上方查找条 | `internal/ui/view.go` 的 `findBar`、`sessions.find` |
 | 端口转发（本地 `-L` 与动态 `-D` 的 SOCKS5），随会话开、随会话关、重连后重开 | 主机表单（`+ Add tunnel` / `+ Add SOCKS proxy`）/ `forwards.*` | `internal/app/forward.go`（`serve` 分 `direct`/`socks`，`socksTarget` 无认证、只 CONNECT） |
 | 断线重连（2s/5s/10s，三次） | 设置里可关 | `internal/app/redial.go` |
 | 广播输入、片段、触发器、输入历史 | 标签页右键 / 视图 → 面板 / 面板 | `relay.go`、`snippets.go`、`triggers.go`、`history.go` |
@@ -155,7 +156,7 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 
 ## 5. 还没做（按 roadmap 的顺序）
 
-- **阶段 1 输入与搜索**：Tab 补全（**试过一次、已完整回退**，见 `docs/todo.md` 第一节的排查事实：`sessions.input` 到不了 `relayConn.Write`，键盘走 `terminal.Options.OnKey`，签名 `func(mods ui.Modifiers, key ui.Key) bool`）；终端输出内搜索（mygo Terminal 只有 `Text()` 快照）；路径补全。
+- **阶段 1 输入与搜索**：Tab 补全（**试过一次、已完整回退**，见 `docs/todo.md` 第一节的排查事实：`sessions.input` 到不了 `relayConn.Write`，键盘走 `terminal.Options.OnKey`，签名 `func(mods ui.Modifiers, key ui.Key) bool`）；终端输出内搜索（已做：`Ctrl+F` → `internal/ui/view.go` 的 `findBar`，工具 `sessions.find`）；路径补全。
 - **阶段 2 文件与传输**：Zmodem（在 `relayConn.Read` 嗅探 `**\x18B00`，先做 sz 接收）；远程→本地拖拽；双栏；传输队列已在 09:30 做完（`State.Transfers` 20 条、每行 ✕ 取消、`files.cancel`），剩下的是上传并发上限与把队列摆到面板底部。
 - **阶段 3 会话组织**：标签颜色已做（`sessions.colour`）；布局预设、标签栏、按标签分组没做。
 - **阶段 4 协议**：ssh-agent 与 passphrase 密钥（现在只有无口令密钥）；`-D` SOCKS5、跳板机密码。

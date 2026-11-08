@@ -65,9 +65,30 @@ func (st *State) view(c *myui.Context) {
 	// a browser does: the strip can be long and the pointer elsewhere.
 	c.OnShortcut(myui.Ctrl, myui.KeyTab, func() { st.Act.Do(func() { st.tabBy(1) }) })
 	c.OnShortcut(myui.Ctrl|myui.Shift, myui.KeyTab, func() { st.Act.Do(func() { st.tabBy(-1) }) })
+	// Ctrl+F finds in the terminal in front: the search is the terminal's,
+	// so the bar only says what to look for.
+	c.OnShortcut(myui.Ctrl, myui.KeyF, func() {
+		st.Act.Do(func() {
+			st.FindOpen = true
+			st.FindQuery, st.FindText = "", ""
+		})
+	})
+	if st.FindOpen {
+		c.OnShortcut(0, myui.KeyEscape, func() {
+			st.Act.Do(func() {
+				if s := st.Active(); s != nil {
+					if term, ok := s.Term.(*terminal.Terminal); ok {
+						st.closeFind(term)
+						return
+					}
+				}
+				st.FindOpen = false
+			})
+		})
+	}
 	// The filter has had its say by now: the terminal takes the keys back
 	// unless a dialog, a menu or the filter has them.
-	st.SearchFocused = st.HasSearchField && st.SearchField.FocusWithin()
+	st.SearchFocused = st.HasSearchField && st.SearchField.FocusWithin(c)
 	if st.HasTermFocus && st.takeKeys() && !st.TermFocus.Focused() {
 		st.TermFocus.Focus()
 	}
@@ -202,6 +223,9 @@ func (st *State) paneView(c *myui.Context, i int) {
 		if !ok {
 			return
 		}
+		if i == st.Tabs.Focus && st.FindOpen {
+			st.findBar(c, term)
+		}
 		v := terminal.View(c, term).Fill()
 		if i == st.Tabs.Focus {
 			// The terminal takes the keyboard unless a dialog, a menu, the
@@ -219,6 +243,61 @@ func (st *State) paneView(c *myui.Context, i int) {
 			st.Act.Invalidate()
 		}
 	})
+}
+
+// findBar is the terminal's search, over it: the text, how many matches it
+// has, the arrows that walk them and the cross that ends it. The terminal
+// itself highlights the matches and scrolls the selected one into view, so
+// this bar only says what to look for.
+func (st *State) findBar(c *myui.Context, term *terminal.Terminal) {
+	t := c.Theme()
+	if st.FindQuery != st.FindText {
+		st.FindText = st.FindQuery
+		term.Search(st.FindQuery)
+	}
+	status := term.SearchStatus()
+	myui.Row(c).Height(30).Shrink(0).FillWidth().Padding(0, 8).Gap(6).
+		AlignItems(myui.Center).Background(t.Surface).
+		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+		box := myui.SearchField(c, &st.FindQuery).
+			Placeholder(T("Search this terminal…")).Width(240)
+		box.Bind(&st.SearchField)
+		st.HasSearchField = true
+		count := ""
+		switch {
+		case status.Searching:
+			count = strconv.Itoa(status.Total) + "…"
+		case status.Total > 0 && status.Selected == 0:
+			count = strconv.Itoa(status.Total)
+		case status.Total > 0:
+			count = strconv.Itoa(status.Selected) + " / " + strconv.Itoa(status.Total)
+		case status.Text != "":
+			count = T("No match")
+		}
+		myui.Text(c, count).FontSize(11).TextColor(t.TextMuted).Shrink(0)
+		step := func(icon *icon, label string, fn func()) {
+			b := myui.Box(c).Size(22, 22).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
+				AlignItems(myui.Center).Justify(myui.Center).Label(T(label)).Tooltip(T(label))
+			if b.Hovered() {
+				b.Background(t.SurfaceHover)
+			}
+			b.Children(func() { myui.Icon(c, icon.svg).Size(14, 14).TextColor(t.TextMuted) })
+			if b.Clicked() {
+				fn()
+				st.Act.Invalidate()
+			}
+		}
+		step(iconUp, "Previous match", term.SearchPrevious)
+		step(iconDown, "Next match", term.SearchNext)
+		myui.Box(c).Grow(1)
+		step(iconClose, "Close the search", func() { st.closeFind(term) })
+	})
+}
+
+// closeFind ends the search, its highlights with it, and puts the bar away.
+func (st *State) closeFind(term *terminal.Terminal) {
+	st.FindOpen, st.FindQuery, st.FindText = false, "", ""
+	term.EndSearch()
 }
 
 // tabBy brings the tab at the pointer's step in front, the tabs of the pane

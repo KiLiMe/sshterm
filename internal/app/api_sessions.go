@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/egoist/mygo/plugins/terminal"
 )
 
 var apiSessions = []tool{
@@ -137,6 +139,50 @@ var apiSessions = []tool{
 			}
 			s.Term.ClearScreen()
 			return map[string]any{"cleared": s.Key()}, nil
+		},
+	},
+	{
+		name: "sessions.find",
+		desc: "Finds text in a terminal's output, or walks the matches found.",
+		schema: obj(map[string]any{
+			"id":   prop("string", "The session's id; the one in front when empty."),
+			"text": prop("string", "What to look for; empty ends the search."),
+			"step": prop("string", "next or previous to walk the matches, end to stop looking."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			s, err := a.sessionByID(argStr(args, "id"))
+			if err != nil {
+				return nil, err
+			}
+			term, ok := s.Term.(*terminal.Terminal)
+			if !ok {
+				return nil, errors.New("sessions: the terminal is not open yet")
+			}
+			switch step := argStr(args, "step"); step {
+			case "next":
+				term.SearchNext()
+			case "previous", "prev":
+				term.SearchPrevious()
+			case "end":
+				term.EndSearch()
+				a.FindOpen = false
+			case "":
+				text := argStr(args, "text")
+				term.Search(text)
+				// The bar says what is being looked for, and the field is
+				// what the next keystrokes would narrow: a search started
+				// from a tool looks like one started from the keyboard.
+				a.FindOpen, a.FindQuery, a.FindText = text != "", text, text
+			default:
+				return nil, fmt.Errorf("sessions: the step is next, previous or end, not %q", step)
+			}
+			found := term.SearchStatus()
+			return map[string]any{
+				"text":      found.Text,
+				"total":     found.Total,
+				"selected":  found.Selected,
+				"searching": found.Searching,
+			}, nil
 		},
 	},
 	{
