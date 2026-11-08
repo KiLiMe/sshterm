@@ -7,6 +7,7 @@ import (
 
 	"sshterm/internal/i18n"
 	"sshterm/internal/session"
+	"sshterm/internal/store"
 )
 
 // idle is an Actions that records nothing: the menu only asks it to redraw
@@ -14,14 +15,16 @@ import (
 // history.
 type idle struct {
 	Actions
-	lang        string
-	hist        bool
-	path        string
-	settings    bool
-	local       bool
-	split       bool
-	palette     string
-	termPalette string
+	lang          string
+	hist          bool
+	path          string
+	settings      bool
+	local         bool
+	split         bool
+	palette       string
+	termPalette   string
+	sessionOpened bool
+	saved         store.Session
 }
 
 func (i *idle) Invalidate()                  {}
@@ -29,6 +32,8 @@ func (i *idle) SetLang(l string)             { i.lang = l }
 func (i *idle) RefreshHistory()              { i.hist = true }
 func (i *idle) OpenPath(p string)            { i.path = p }
 func (i *idle) OpenSettings()                { i.settings = true }
+func (i *idle) OpenSessionSettings()         { i.sessionOpened = true }
+func (i *idle) SaveSession(s store.Session)  { i.saved = s }
 func (i *idle) OpenLocal()                   { i.local = true }
 func (i *idle) SyncTitle(s *session.Session) {}
 func (i *idle) RememberUI()                  {}
@@ -222,12 +227,16 @@ func TestTheSessionMenuHoldsThePreferences(t *testing.T) {
 	if len(items) != 3 || items[0].label != i18n.T("Preferences") || items[2].label != i18n.T("Quit") {
 		t.Fatalf("the session menu is %v", items)
 	}
-	if len(items[0].sub) != 1 || items[0].sub[0].label != i18n.T("Settings") {
+	if len(items[0].sub) != 2 || items[0].sub[0].label != i18n.T("Settings") || items[0].sub[1].label != i18n.T("Session settings") {
 		t.Fatalf("the preferences submenu is %v", items[0].sub)
 	}
 	items[0].sub[0].run()
 	if !act.settings {
 		t.Fatalf("the settings item did not open the settings")
+	}
+	items[0].sub[1].run()
+	if !act.sessionOpened {
+		t.Fatalf("the session settings item did not open the session")
 	}
 }
 

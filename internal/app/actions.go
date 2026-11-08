@@ -2,6 +2,7 @@ package app
 
 import (
 	"log"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -64,6 +65,46 @@ func (a *App) Palette(name string) {
 	}
 	a.applyLook()
 	a.Invalidate()
+}
+
+// OpenSessionSettings opens 会话设置 on a copy of the session kept, so
+// Cancel changes nothing.
+func (a *App) OpenSessionSettings() {
+	s := store.Session{}
+	if a.Settings.Session != nil {
+		s = *a.Settings.Session
+		s.Tags = append([]string(nil), s.Tags...)
+	}
+	a.SessionForm, a.SessionTagDraft, a.SessionOpen = s, "", true
+	a.Invalidate()
+}
+
+// SaveSession keeps the local shell the window opens. Everything empty is
+// the same as nothing chosen.
+func (a *App) SaveSession(s store.Session) {
+	s.Program = strings.TrimSpace(s.Program)
+	s.Args = strings.TrimSpace(s.Args)
+	s.Dir = strings.TrimSpace(s.Dir)
+	if s.Program == "" && s.Args == "" && s.Dir == "" && len(s.Tags) == 0 {
+		a.Settings.Session = nil
+	} else {
+		a.Settings.Session = &s
+	}
+	if err := store.SaveSettings(a.Settings); err != nil {
+		log.Printf("save settings: %v", err)
+	}
+	a.LocalShell = a.localShellName()
+	a.Invalidate()
+}
+
+// localShellName is the program the local shell runs, as the panel names
+// it.
+func (a *App) localShellName() string {
+	if s := a.Settings.Session; s != nil && s.Program != "" {
+		return filepath.Base(s.Program)
+	}
+	name, _ := defaultShell()
+	return name
 }
 
 // TerminalPalette is the terminal's colors apart from the window's: the

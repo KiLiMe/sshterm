@@ -114,6 +114,12 @@ type Actions interface {
 	// Palette is the name of the window's colours (a palette key), empty for
 	// mygo's own; it is remembered in the settings.
 	Palette(name string)
+	// OpenSessionSettings opens 会话 → 首选项 → 会话设置, on a copy of
+	// the session the settings hold.
+	OpenSessionSettings()
+	// SaveSession keeps the local shell the window opens: its program,
+	// arguments, folder and tags; empty fields for the system's own.
+	SaveSession(s store.Session)
 	// TerminalPalette is the palette of the terminal's colours, apart from
 	// the window's: empty follows the window.
 	TerminalPalette(name string)
@@ -290,6 +296,12 @@ type State struct {
 	Managing bool
 	About    bool
 	Ask      *Ask
+
+	// SessionOpen shows 会话设置: SessionForm is the copy being edited,
+	// SessionTagDraft the tag being typed.
+	SessionOpen     bool
+	SessionForm     store.Session
+	SessionTagDraft string
 
 	// Settings is what the app remembers about itself: the language, and
 	// whether to keep passwords. SettingsOpen shows its page, SettingsSection

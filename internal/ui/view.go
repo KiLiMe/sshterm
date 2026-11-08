@@ -53,6 +53,9 @@ func (st *State) view(c *myui.Context) {
 	if st.About {
 		st.aboutDialog(c)
 	}
+	if st.SessionOpen {
+		st.sessionDialog(c)
+	}
 	if st.PaletteOpen {
 		st.palette(c)
 	}

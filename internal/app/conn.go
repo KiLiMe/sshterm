@@ -35,9 +35,19 @@ func (a *App) OpenLocalNew() { a.startLocal("") }
 // startLocal starts a tab of the local shell in a pane, empty for the
 // focused one.
 func (a *App) startLocal(pane string) {
+	a.start(&session.Session{Host: store.Host{Name: "Local shell"}, Pane: pane}, a.localOptions())
+}
+
+// localOptions is how the local shell starts: the program, arguments and
+// folder of 会话设置 when there are any, the system's own shell otherwise.
+func (a *App) localOptions() terminal.Options {
 	_, command := defaultShell()
-	a.start(&session.Session{Host: store.Host{Name: "Local shell"}, Pane: pane},
-		terminal.Options{Command: command})
+	opts := terminal.Options{Command: command}
+	if s := a.Settings.Session; s != nil && s.Program != "" {
+		opts.Command = append([]string{s.Program}, splitArgs(s.Args)...)
+		opts.Dir = s.Dir
+	}
+	return opts
 }
 
 // OpenShell opens a tab of a local shell: "cmd" or "powershell", or

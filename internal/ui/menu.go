@@ -107,6 +107,7 @@ func (st *State) menuItems(i int) []menuItem {
 		return []menuItem{
 			{label: T("Preferences"), sub: []menuItem{
 				{label: T("Settings"), run: func() { st.Act.Do(st.Act.OpenSettings) }},
+				{label: T("Session settings"), run: func() { st.Act.Do(st.Act.OpenSessionSettings) }},
 			}},
 			{sep: true},
 			{label: T("Quit"), run: func() { st.Act.Quit() }},

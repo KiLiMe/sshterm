@@ -23,6 +23,7 @@ var apiWindowtools = []tool{
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme,
 				"palette": a.Settings.Palette, "palette_label": ui.PaletteLabel(a.Settings.Palette),
 				"term_palette": a.Settings.TermPalette, "term_palette_label": ui.PaletteLabel(a.Settings.TermPalette),
+				"session":  a.sessionState(),
 				"palettes": ui.PaletteNames(),
 				"hosts":    path,
 			}, nil
@@ -41,6 +42,7 @@ var apiWindowtools = []tool{
 			"theme":        prop("string", "\"light\", \"dark\", or empty to follow the window."),
 			"palette":      prop("string", "Name of the window's colors, empty for mygo's own; settings.get lists them."),
 			"term_palette": prop("string", "Name of the terminal's colors, empty to follow the window's palette."),
+			"session":      prop("object", "The local shell: program, args, dir and tags; settings.get shows the shape."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			if l := argStr(args, "lang"); l != "" {
@@ -113,12 +115,19 @@ var apiWindowtools = []tool{
 				}
 				a.TerminalPalette(name)
 			}
+			if raw, ok := args["session"]; ok {
+				s, err := sessionArg(raw)
+				if err != nil {
+					return nil, err
+				}
+				a.SaveSession(s)
+			}
 			a.SaveSettings()
 			a.Invalidate()
 			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords, "startup": a.Settings.StartupMode(),
 				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
 				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme, "palette": a.Settings.Palette,
-				"term_palette": a.Settings.TermPalette}, nil
+				"term_palette": a.Settings.TermPalette, "session": a.sessionState()}, nil
 		},
 	},
 	{
@@ -306,4 +315,35 @@ var apiWindowtools = []tool{
 			return out, nil
 		},
 	},
+}
+
+// sessionState is the session the window opens for a local shell, as the
+// tools say it.
+func (a *App) sessionState() map[string]any {
+	s := store.Session{}
+	if a.Settings.Session != nil {
+		s = *a.Settings.Session
+	}
+	return map[string]any{"program": s.Program, "args": s.Args, "dir": s.Dir, "tags": s.Tags}
+}
+
+// sessionArg reads the session of a settings.set call.
+func sessionArg(raw any) (store.Session, error) {
+	m, ok := raw.(map[string]any)
+	if !ok {
+		return store.Session{}, fmt.Errorf("settings: the session is an object of program, args, dir and tags")
+	}
+	s := store.Session{Program: argStr(m, "program"), Args: argStr(m, "args"), Dir: argStr(m, "dir")}
+	if tags, ok := m["tags"]; ok {
+		list, isList := tags.([]any)
+		if !isList {
+			return store.Session{}, fmt.Errorf("settings: the session's tags are a list of strings")
+		}
+		for _, t := range list {
+			if tag, ok := t.(string); ok && tag != "" {
+				s.Tags = append(s.Tags, tag)
+			}
+		}
+	}
+	return s, nil
 }

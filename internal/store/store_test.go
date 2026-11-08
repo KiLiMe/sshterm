@@ -474,3 +474,24 @@ func TestTheChromeSurvivesTheFile(t *testing.T) {
 		t.Fatalf("the rail buttons that were off came back as %v, want %v", got.UI.Rail, want.UI.Rail)
 	}
 }
+
+// TestTheSessionSurvivesTheFile keeps the local shell 会话设置 names across a
+// save and a load, and reads a file without one as no choice at all.
+func TestTheSessionSurvivesTheFile(t *testing.T) {
+	configDir(t)
+	if s := LoadSettings("en"); s.Session != nil {
+		t.Fatalf("settings from nowhere name a session: %+v", s.Session)
+	}
+	want := Settings{Lang: "en", Session: &Session{Program: `C:\Program Files\PowerShell\7\pwsh.exe`, Args: "-NoLogo", Dir: `C:\src`, Tags: []string{"dev", "work"}}}
+	if err := SaveSettings(want); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	got := LoadSettings("en")
+	if got.Session == nil {
+		t.Fatal("the session came back nil")
+	}
+	if got.Session.Program != want.Session.Program || got.Session.Args != want.Session.Args ||
+		got.Session.Dir != want.Session.Dir || !slices.Equal(got.Session.Tags, want.Session.Tags) {
+		t.Fatalf("the session came back as %+v, want %+v", *got.Session, *want.Session)
+	}
+}

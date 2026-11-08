@@ -2,6 +2,16 @@ package store
 
 // Settings is what the app remembers about itself: the language, and
 // whether to keep passwords.
+// Session is the local shell the window opens by default: the program, the
+// arguments it takes, the folder it starts in and the tags that name it. A
+// path that is empty means the system's own shell.
+type Session struct {
+	Program string   `json:"program,omitempty"`
+	Args    string   `json:"args,omitempty"`
+	Dir     string   `json:"dir,omitempty"`
+	Tags    []string `json:"tags,omitempty"`
+}
+
 type Settings struct {
 	Lang          string   `json:"lang,omitempty"`
 	SavePasswords bool     `json:"savePasswords,omitempty"`
@@ -24,6 +34,9 @@ type Settings struct {
 	// TermTheme is "light" or "dark" for the terminal's colors, whatever
 	// the window's theme is; empty follows the window.
 	TermTheme string `json:"termTheme,omitempty"`
+	// Session is 会话设置: the local shell the window opens for + and for
+	// Startup → shell.
+	Session *Session `json:"session,omitempty"`
 	// TermPalette is the palette of the terminal's colors, apart from the
 	// window's: a key of ui.PaletteNames, empty to follow the window.
 	TermPalette string `json:"termPalette,omitempty"`

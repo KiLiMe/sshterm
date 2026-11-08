@@ -113,14 +113,14 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | 路径 | 行数 | 干什么 |
 | --- | --- | --- |
 | `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
-| `internal/app/run.go` | 121 | 组装 State/App，开主窗口，`-capture` 截图 |
+| `internal/app/run.go` | 149 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
-| `internal/app/actions.go` | 511 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
-| `internal/app/api.go` | 375 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
-| `internal/app/api_*.go` | 55/134/166/138/109/107/85/66/40/48/277 | 52 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
+| `internal/app/actions.go` | 630 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
+| `internal/app/api.go` | 379 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
+| `internal/app/api_*.go` | 55/134/166/138/109/113/85/66/40/48/349 | 52 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
-| `internal/app/conn.go` | 390 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
+| `internal/app/conn.go` | 411 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
 | `internal/app/telnet.go` | 142 | 纯 telnet：`telnetConn` 拒绝选项、转义 0xFF、`connectTelnet` |
 | `internal/app/tcp.go` | 31 | 裸 TCP：`connectTCP`（`net.DialTimeout`，20s），连不上就 `errorConn(err)` |
 | `internal/app/serial.go` | 40 | 串口：`dialSerial`（`go.bug.st/serial`，8N1）、`connectSerial` |
@@ -137,9 +137,10 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 665 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
-| `internal/ui/view.go` | 435 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip`/`tab` 画方角分段标签，`tab` 与 `tabMenu` 分开 |
+| `internal/ui/ui.go` | 677 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
+| `internal/ui/view.go` | 438 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip`/`tab` 画方角分段标签，`tab` 与 `tabMenu` 分开 |
 | `internal/ui/palette.go` | 174 | 命令面板：`commands()` 一张带 `group` 的表、`paletteHits()` 按小写子串过滤、`palette()` 用 `Modal` 画 8 行 `listRow`（跟随选中项滚动、每组一条组名），`openPalette`/`runPalette` |
+| `internal/ui/session.go` | 99 | 会话设置对话框：终端路径/参数/工作目录/标签，与 State.SessionForm 的副本、ddSessionTag |
 | `internal/ui/themes.go` | 365 | 窗口主题：`families()` 九个家族各两套 `ink`、`palettes()`（`sync.Once`）、`recolor`、`windowTheme`、`themeMenu`、`settingsPalette`、`PaletteNames`/`PaletteLabel`；终端版 `TerminalTheme(key)`、`ansi` 十六色表、`terminalMenu`、`settingsTermPalette` |
 | `internal/ui/rows.go` | 24 | `listRow`：文件/片段/触发器/历史/设置分区共用的可选行（选中、悬停、指针） |
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
@@ -147,13 +148,13 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
 | `internal/ui/dialogs.go` | 789 | 连接/管理/关于/密码/主机密钥对话框、五个协议页（`sshPage`/`shellPage`/`serialPage`/`tcpPage`）、标签 chips |
 | `internal/ui/settings.go` | 247 | 设置页：左栏分区、五张卡（启动/语言/主题/重连/终端）与取消/应用/确定 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 489/132/413/52 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏（视图菜单三条：`Panel`/`Theme`/`Terminal theme`）、标题栏 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 489/132/421/52 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏（视图菜单三条：`Panel`/`Theme`/`Terminal theme`）、标题栏 |
 | `internal/session/session.go` | 773 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
-| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 234/130/55/66 | hosts.json（含 shell host 与 tags）、settings.json（含 `palette`/`font`/`termTheme` 与界面配置 `ui`）、workspace.json、DPAPI |
+| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 234/146/55/66 | hosts.json（含 shell host 与 tags）、settings.json（含 `palette`/`font`/`termTheme` 与界面配置 `ui`）、workspace.json、DPAPI |
 | `internal/store/file.go` | 50 | `dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 37/44/37 | snippets.json、triggers.json、history.json |
 | `internal/store/vault.go` | 95 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |
-| `internal/i18n/i18n.go` + `lang_*.go` | 274/16/19 | 英文字面量 → 中文 map，系统语言探测 |
+| `internal/i18n/i18n.go` + `lang_*.go` | 282/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
@@ -172,7 +173,8 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - `internal/ui/settings_ui_test.go`（1 个）：`TestSettingsPagePicksASection` 在 860×560 的 `Tester` 里画 `settingsPage`，点 `Security` 那一行使 `SettingsSection` 从 0 变 2；`idle` 因此多实现一个 `VaultLocked() bool`（安全页会问它，否则空指针）。
 - `internal/ui/dialogs_ui_test.go`（1 个）：`TestSSHPageShowsAProxyAsAProxy` 把 `st.Form.Forwards` 设成一条隧道加一条 SOCKS 代理，画 `sshPage`，断言有 `SOCKS5` 且 `→` 只出现一次（代理行没有目标地址可写）。`Tester.Texts()` 看不到 `TextInput` 的内容，只能数旁边的文本。
 - `internal/ui/palette_test.go`（7 个）：`Tester` 画 `palette(c)`——输入 `sett` 只剩设置一条、带 `PaletteQuery: "local"` 的 `runPalette()` 调 `Act.OpenLocal` 并关面板、点画出来的「Split right」行调 `Act.Split`、查无此命令时画 `T("No command by that name.")`、Escape 把 `PaletteOpen` 关掉（Modal 写自己的副本，`palette` 末尾要把它搬回去）、`PaletteQuery: "close"` 时组名 `T("Window")` 出现而 `T("View")` 不出现、`PaletteAt: 12` 时窗口滚到第 12 条（首条「新建连接…」已不在画出来的行里）。
-- `internal/ui/themes_test.go`（4 个）：`TestEveryFamilyHasBothLooks`（每个家族两套、key 不重、`theme.Dark` 与 `-dark` 后缀一致）、`TestTheWindowThemeFollowsTheKey`（`nord-dark`/`nord-light` 各取对的那套；空名与未知名都返回 nil，让 mygo 自己的主题跟着系统走）、`TestTheThemeMenuTicksTheOneInUse`（`gruvbox-dark` 时恰好一行勾着、是 radio、跑一下把 `Act.Palette` 收到 `gruvbox-dark`，`Default` 行收到空串）、`TestTheTerminalHasAPaletteOfItsOwn`（终端与窗口各勾各的，`nord-dark` 与 `github-dark` 互不影响，首项把 `Act.TerminalPalette` 收到空串）。
+- `internal/ui/session_test.go`（2 个）：`会话设置` 对话框——四个字段（终端路径/终端参数/工作目录/标签）与 `确定` 交给 `Act.SaveSession`；`addSessionTag` 去空白与大小写重复。
+- internal/ui/themes_test.go（4 个）：`TestEveryFamilyHasBothLooks`（每个家族两套、key 不重、`theme.Dark` 与 `-dark` 后缀一致）、`TestTheWindowThemeFollowsTheKey`（`nord-dark`/`nord-light` 各取对的那套；空名与未知名都返回 nil，让 mygo 自己的主题跟着系统走）、`TestTheThemeMenuTicksTheOneInUse`（`gruvbox-dark` 时恰好一行勾着、是 radio、跑一下把 `Act.Palette` 收到 `gruvbox-dark`，`Default` 行收到空串）、`TestTheTerminalHasAPaletteOfItsOwn`（终端与窗口各勾各的，`nord-dark` 与 `github-dark` 互不影响，首项把 `Act.TerminalPalette` 收到空串）。
 - `internal/ui/tab_test.go`（2 个）：`TestOnlyTheTabInFrontCarriesTheCloseButton`（两个 shell tab 的 `Tester` 里 `T("Close")` 恰好一次，`one`/`two`/`T("All tabs")` 都在）、`TestTheTabListGoesToTheTabPicked`（点 `▾` 后 `tt.Menu()` 的标签里有 `one`、`two`；`Tester.Menu()` 返回 `[]string`）。
 - `internal/ui/palette_key_test.go`（1 个）：`TestCtrlShiftPOpensThePalette` 用 900×600 的 `Tester` 画整个 `st.view(c)`，`tt.Key(ui.Ctrl|ui.Shift, ui.KeyP)` 之后 `PaletteOpen` 为真——全局快捷键登记在 `view()` 末尾。
 
@@ -204,6 +206,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 表单的 Serial 页在 `internal/ui/dialogs.go` 的 `serialPage`：名称/设备/速率（`myui.Select`，115200 起）/数据位/校验/停止位（后三个也是 `myui.Select`；选项是英文原串，因为 `myui.Select` 直接显示 list，翻译表里加了也是死键）/标签/分组/描述，`Form.Serial`/`Form.Baud`/`Form.DataBits`/`Form.Parity`/`Form.StopBits` 都是字符串，`Submit` 里 `strconv.Atoi` 速率、`unless(v, def)` 把缺省值存成空串；`openForm` 默认 `Baud: "115200"`、`DataBits: "8"`、`Parity: "None"`、`StopBits: "1"`。
 - `internal/app/serial.go` 两件事：`dialSerial(h host)`（`go.bug.st/serial`，`parityOf`/`stopBitsOf` 把名字换成库常量）和 `connectSerial`（失败时 `errorConn(err)`，屏幕上就是 "Serial port not found"）。
 
+- **会话设置**（`会话 → 首选项 → 会话设置`，`internal/ui/session.go`）：窗口默认的本地终端只由四样东西定义——`终端路径`（`Settings.Session.Program`，空 = 系统自带的 shell）、`终端参数`（`Args`，`splitArgs` 拆）、`工作目录`（`Dir`，空 = 主目录）、`标签`（`Tags`）。**故意没有 bash/pwsh/cmd 的下拉**：路径就说明了是哪一个（用户原话：默认终端是什么 bash 还是 pwsh cmd 等等不在那里选，只要 终端路径/终端参数/工作路径/标签）。对话框是主窗口里的 `myui.Modal` 卡片（`State.SessionOpen`/`SessionForm`/`SessionTagDraft` 是编辑副本，`Cancel` 丢掉），`确定` 走 `Act.SaveSession(s)`（全空 = 没有设置，存 `settings.json` 的 `session` 对象）。它管三处：`+`/`Act.OpenLocal` 与 `启动 → 默认终端` 都经 `a.localOptions()`（`internal/app/conn.go`，有 `Program` 就用它 + `splitArgs(Args)` + `Dir`，否则 `defaultShell()`）、面板 `本地终端` 行右边的程序名（`a.LocalShell = a.localShellName()`）、工具 `settings.get/set` 的 `session`、`ui.state` 的 `session`/`session_open`。
 ## 本地终端也是一种 host
 
 `Host.Protocol == "shell"` 的会话是可保存的本地终端，和"临时开一个 shell"（`internal/app/panes.go` 的 `OpenShell*`，host 只有 `Shell` 字段、不落盘）是两件事：
@@ -223,4 +226,4 @@ README 的 "Not done yet"（都是真的没做）：
 - 端口转发只有本地 `-L` 与动态 `-D`（SOCKS5，无认证、只 CONNECT）：没有 `-R`、没有跳板机上的转发
 - 标签（`Host.Tags`）只参与筛选：没有按标签分组、没有标签栏、没有自动补全
 - 字体与主题不可配（窗口大小与位置不必做：mygo 的 `StateKey: "main"` 自己记进 `%AppData%\sshterm\window-state.json`；split 比例随工作区保存）。**已改**：窗口主题见「主题」那条（`internal/ui/themes.go`），终端配色可独立选（`Settings.TermPalette`），面板位置与轨道开关落 `settings.json` 的 `ui`。
-- 本地 shell 的临时入口（左轨 `</>` 与面板的 cmd/powershell）仍然是硬编码三条，不落盘
+- 本地 shell 的临时入口（左轨 `</>` 与面板的 cmd/powershell）仍然是硬编码三条，不落盘；`+` 与「启动 → 默认终端」用的那个已能由会话设置定义（`settings.json` 的 `session`）
