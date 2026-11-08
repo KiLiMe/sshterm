@@ -57,9 +57,9 @@ internal/store, internal/i18n -> 无内部依赖
 - 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23。
 - **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
 - **会话树是嵌套的**：`Host.Group` 用 `>` 分层（`prod>web`）。`ui.GroupPath` 切开、`ui.groupTree` 建树、`internal/ui/panel.go` 的 `groupRows` 递归画；组行的 key 是完整路径（`group:prod>web`），`State.Collapsed` 也按这个 key 记，组右侧的数字是子树里的 host 总数（`groupNode.Count`）。深度只影响缩进（组行 `PaddingStart(8+14*depth)`、host 行再 +4）。
-- **右键一个会话标签页**（`tab.ContextMenu`，不是 `Menu`）弹出那份菜单：重连 / 清屏 / 复制地址 / 标签页颜色（`tabColors` 子菜单，写回 hosts.json，`Act.TabColor`）/ 分屏（左右、上下）/ 取消分屏 / 广播输入（`State.Broadcast` 的复选框）/ 关闭标签页 / 关闭所有标签页。**右边的动作栏已删除**（`internal/ui/rail.go` 的 `actions` 只剩一行注释）：它只知道"前台那个"，而菜单知道自己点在哪个 tab 上——菜单回调先 `focusTab()` 把 `Tabs.Focus` 与 `pane.Current` 设过去，再调只认前台会话的 `Act.Reconnect/ClearScreen/Split`。**「视图」菜单只有一条**：`{label: T("Panel"), sub: st.panelMenu()}`（`internal/ui/menu.go:118`）。子菜单由 `panelMenu()`（menu.go:328）生成，只有三段：`panelViews`（menu.go:315，六项 `ViewHosts…ViewHistory` 的**复选框**，`checked: !RailOff[view]`——**勾表示这个视图在左轨上有按钮**，默认全勾；取消勾选 = `RailOff[view] = true`，面板若正显示它则一并关掉，**指向它的轨道按钮随之消失**；重新勾上 = `RailOff[view] = false` + `railOpens(view)`，顺带 `Act.OpenPath`/`Act.RefreshHistory`）；**三个不是视图的轨道按钮**（同样的复选框：`新建连接…`/`本地终端`/`设置…`，`RailOff[railNewConnection]`/`railLocalShell`/`railSettings`，勾/取消只增减轨道按钮）；与最后一条 `Reset active layout`（清空 `RailOff`，`PanelOpen, PanelView, PanelDock = true, ViewHosts, "left"`）。**六个停靠位不再列在这里**（用户原话：那不是面板的位置），它们仍在面板 `…` 菜单的「移动至」与 `panel.dock` 工具里。**菜单栏第一个是「会话」**（原「文件」）：`Preferences ▸ Settings` 打开设置页，再一条 `Quit`（`menuItems` 的 `case 0`；`MenuName()` 也答 `"Session"`，`menu.open` 的 `name` 认 `session` 与旧名 `file`）。**子菜单的画法**（`internal/ui/menu.go` 的 `menuBeside`）：它是**主面板的兄弟**，用 `Absolute().Left/Top` 按 `beside.Bounds()`（上一帧的窗口 DIP 坐标）摆到条目右侧。**不能**把它放进主面板的 `Children`，也不能用 `AttachTo`：嵌套的 overlay 只在自己那个矩形里收按下事件，子菜单的行走不到，点了没反应（踩过）。代价是按下时它"在面板外"，所以 `PressedOutside()` 的判断要带上 `&& !st.MenuSubHover`（上一帧指针在子菜单里就不算外面）；`st.MenuSub` 是子菜单属于哪个条目、`st.MenuSubHover` 是上一帧指针在不在里面，**别在子菜单行里复用 `MenuSub` 存高亮**（会互相覆盖，踩过）。
+- **右键一个会话标签页**（`tab.ContextMenu`，不是 `Menu`）弹出那份菜单：重连 / 清屏 / 复制地址 / 标签页颜色（`tabColors` 子菜单，写回 hosts.json，`Act.TabColor`）/ 分屏（左右、上下）/ 取消分屏 / 广播输入（`State.Broadcast` 的复选框）/ 关闭标签页 / 关闭所有标签页。**右边的动作栏已删除**（`internal/ui/rail.go` 的 `actions` 只剩一行注释）：它只知道"前台那个"，而菜单知道自己点在哪个 tab 上——菜单回调先 `focusTab()` 把 `Tabs.Focus` 与 `pane.Current` 设过去，再调只认前台会话的 `Act.Reconnect/ClearScreen/Split`。**「视图」菜单只有一条**：`{label: T("Panel"), sub: st.panelMenu()}`（`internal/ui/menu.go:118`）。子菜单由 `panelMenu()`（menu.go:341）生成，只有三段：`panelViews`（menu.go:324，六项 `ViewHosts…ViewHistory` 的**复选框**，`checked: !RailOff[view]`——**勾表示这个视图在左轨上有按钮**，默认全勾；取消勾选 = `RailOff[view] = true`，面板若正显示它则一并关掉，**指向它的轨道按钮随之消失**；重新勾上 = `RailOff[view] = false` + `railOpens(view)`，顺带 `Act.OpenPath`/`Act.RefreshHistory`）；**三个不是视图的轨道按钮**（同样的复选框：`新建连接…`/`本地终端`/`设置…`，`RailOff[railNewConnection]`/`railLocalShell`/`railSettings`，勾/取消只增减轨道按钮）；与最后一条 `Reset active layout`（清空 `RailOff`，`PanelOpen, PanelView, PanelDock = true, ViewHosts, "left"`）。**六个停靠位不再列在这里**（用户原话：那不是面板的位置），它们仍在面板 `…` 菜单的「移动至」与 `panel.dock` 工具里。**菜单栏第一个是「会话」**（原「文件」）：`Preferences ▸ Settings` 打开设置页，再一条 `Quit`（`menuItems` 的 `case 0`；`MenuName()` 也答 `"Session"`，`menu.open` 的 `name` 认 `session` 与旧名 `file`）。**子菜单的画法**（`internal/ui/menu.go` 的 `menuBeside`）：它是**主面板的兄弟**，用 `Absolute().Left/Top` 按 `beside.Bounds()`（上一帧的窗口 DIP 坐标）摆到条目右侧。**不能**把它放进主面板的 `Children`，也不能用 `AttachTo`：嵌套的 overlay 只在自己那个矩形里收按下事件，子菜单的行走不到，点了没反应（踩过）。代价是按下时它"在面板外"，所以 `PressedOutside()` 的判断要带上 `&& !st.MenuSubHover`（上一帧指针在子菜单里就不算外面）；`st.MenuSub` 是子菜单属于哪个条目、`st.MenuSubHover` 是上一帧指针在不在里面，**别在子菜单行里复用 `MenuSub` 存高亮**（会互相覆盖，踩过）。
 
-mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 `SetProcessDPIAware` 后全屏抓图，或用 `myui.NewTester(...).RightClick(...)` + `Menu()` 验标签）。**左轨只剩视图按钮 + 新建 + 本地 shell + 齿轮**：分屏与广播都从轨道上删掉了（分屏与广播都在标签页右键菜单，`sessions.broadcast` 也还在），因为它们作用于"前台那个"而不是面板。视图按钮是 `st.viewButton`（`internal/ui/rail.go:49`）：`State.RailOff[view]` 为真的视图**不画按钮**；非视图的三个按钮走 `st.railSlot(c, railNewConnection|railLocalShell|railSettings, …)`（rail.go:57，槽位常量在 rail.go:14，`railButtonCount = panelViewCount + 3`），同样受 `RailOff` 管。「视图 → 面板」里取消勾选就是置这一位（视图同时关掉面板），勾回来则恢复按钮并把面板开在该视图，`Reset active layout` 清空整个数组、面板回到 hosts/左侧。`RailOff` 不落盘（重启即全开）。
+mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 `SetProcessDPIAware` 后全屏抓图，或用 `myui.NewTester(...).RightClick(...)` + `Menu()` 验标签）。**左轨只剩视图按钮 + 新建 + 本地 shell + 齿轮**：分屏与广播都从轨道上删掉了（分屏与广播都在标签页右键菜单，`sessions.broadcast` 也还在），因为它们作用于"前台那个"而不是面板。视图按钮是 `st.railView`（`internal/ui/rail.go:117`，包一层 `st.viewButton`）：`State.RailOff[view]` 为真的视图**不画按钮**；非视图的三个按钮走 `st.railSlot(c, railNewConnection|railLocalShell|railSettings, …)`（rail.go:60，槽位常量在 rail.go:14，`railButtonCount = panelViewCount + 3`），同样受 `RailOff` 管。「视图 → 面板」里取消勾选就是置这一位（视图同时关掉面板），勾回来则恢复按钮并把面板开在该视图，`Reset active layout` 清空整个数组、面板回到 hosts/左侧。`RailOff` 不落盘（重启即全开）。
 - **面板的位置是 `State.PanelDock`**：缺省与未知值都是 `"left"`（`ui.DockName` 把空串/乱值折成 `"left"`，老 workspace 里没有 `dock` 也落到左边），因为左轨在左边，面板就该贴着它；`"right"`、`"left-top"`/`"right-bottom"` 之类占半高。**左轨的视图按钮走 `st.railOpens(view)`**（`internal/ui/rail.go`）：打开/切换面板时把停靠锚到轨道那一侧（左边；已经是 `left*` 的半高停靠不动），所以「移动至右侧」之后点一下左轨又会回来——这是用户要的「面板跟着按钮走」。`view.go` 的 `body()` 按它把 `panel(c)` 摆在 `panesView(c)` 旁边或上/下；半高的行必须给**明确高度** `(WindowH-40)/2`（`dockRow`），用 `Fill()`/`Grow(1)` 会被主机树的自然高度撑满整窗——踩过，面板把终端挤成 0 高。位置存进 `workspace.json` 的 `dock`，`panel.dock` 工具与面板 `…` 菜单的「移动至」都改它。
 - **设置是一个标签页，不是卡片**：`State.SettingsOpen` 时 `view.go` 的 `body()` 直接交给 `settingsView`——36 高的标签条（一个「⚙ 设置 ✕」）+ `settingsPage`，**整宽，面板不画**。页面左栏是 `settingsSections`（General/Panel/Security/About），右边是卡片 + 底部「取消/应用/确定」。页面边用边写 `State.Settings`，所以打开时把副本存进 `State.SettingsBefore`，**取消 = 把副本放回去**（语言变了还要 `SetLang` 回退）；标签的 ✕ 与页头「关闭」都是保留（`CloseSettings(true)`），`dialog.close` 走还原路径。管理/关于仍是主窗口里的 Modal 卡片。**常规页有四张卡**：启动、语言、重连、**终端**（`dialogs.go` 的 `settingsGeneral`：`Font` 走 `TextInput`，`FontSize`/`LineHeight` 走 `myui.NumberInput(c, *float64, lo, hi, step)`（9–28 与 0.8–2，步长 1 与 0.05），`TermTheme` 是三选项的 `Select`——选项文本是 `T("Window")/T("Dark")/T("Light")`，回来按文本反查 `[]string{"","dark","light"}`，和面板位置那张卡一个写法）。设置存 `settings.json` 的 `font`/`fontSize`/`lineHeight`/`termTheme`，缺省由 `store.LoadSettings` 的 `withDefaults()` 补成 13 与 1（`DefaultFontSize`/`DefaultLineHeight`），所以 UI 永远拿到真值、不用哨兵值。`internal/app/conn.go` 的 `termLook()` 把它们变成 `terminal.Font`/`Theme`（`a.Dark` 跟着窗口，`termTheme` 覆盖）；`App.applyLook()` 在每次 `SaveSettings` 之后对**已开**的终端调 `SetFont`/`SetTheme`——`session.Terminal` 接口没有这两个方法，所以按 `lookSetter` 接口类型断言（`actions.go`），否则要给每个假 Terminal 补两个方法。
 - **主机行的标签（tags）和 shell 命令**属于 `store.Host`，面板筛选与对话框的 chips 共用 `hostMatches`/`tagsField`；shell 会话的 `Host.Protocol == "shell"`，`IsLocal()` 必须把它和串口一起排除，否则 `ID()` 会退化成 `local`。
@@ -71,7 +71,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 - 工具表：`internal/app/api.go:35` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:24-32 的 `type tool`）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
-- 其余经 `a.onUI`（api.go:1101）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
+- 其余经 `a.onUI`（api.go:82）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
 - 52 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete/move` `sessions.list/open/close/focus/input/read/clear/broadcast/colour` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort/dock` `files.open/search/download/cancel/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` **必须带 `name`**（`"connection"`，schema 里 `obj(..., "name")`），可带 `tab`（`shell|ssh|telnet|serial|tcp`），`form.fill` 认 `serial/baud/data_bits/parity/stop_bits`；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
 - `ui.state` 顶层还有 `layout`、`files`、`transfers`（队列，最老在前，最多 20 条）、`transfer`（最后一条，旧脚本仍能用）、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
@@ -86,7 +86,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 4. `{"name":"ui.capture","arguments":{"path":"x.png","window":"main"}}` 看像素，`ui.state` 看结构。
 5. 收工 kill 掉。
 
-也可以只跑 `-capture`：内部 sleep 1500ms 再 `CapturePage()`（`internal/app/run.go:90-91`），截早了是空背景。
+也可以只跑 `-capture`：内部 sleep 1500ms 再 `CapturePage()`（`internal/app/run.go:112` 的 `captureTo`），截早了是空背景。
 
 ## mygo v0.7.4 踩过的坑（都是真踩的）
 
@@ -107,14 +107,14 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | 路径 | 行数 | 干什么 |
 | --- | --- | --- |
 | `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
-| `internal/app/run.go` | 109 | 组装 State/App，开主窗口，`-capture` 截图 |
-| `internal/app/app.go` | 179 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
-| `internal/app/actions.go` | 489 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
+| `internal/app/run.go` | 121 | 组装 State/App，开主窗口，`-capture` 截图 |
+| `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
+| `internal/app/actions.go` | 511 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
 | `internal/app/api.go` | 370 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
 | `internal/app/api_*.go` | 55/134/166/138/109/107/85/66/40/48/277 | 52 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
-| `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
+| `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
-| `internal/app/conn.go` | 386 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
+| `internal/app/conn.go` | 390 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
 | `internal/app/telnet.go` | 142 | 纯 telnet：`telnetConn` 拒绝选项、转义 0xFF、`connectTelnet` |
 | `internal/app/tcp.go` | 31 | 裸 TCP：`connectTCP`（`net.DialTimeout`，20s），连不上就 `errorConn(err)` |
 | `internal/app/serial.go` | 40 | 串口：`dialSerial`（`go.bug.st/serial`，8N1）、`connectSerial` |
@@ -125,8 +125,8 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/history.go` | 177 | 每会话的输入行：`recordInput`、`HistoryView`、`SendLine`、`historyState` |
 | `internal/app/snippets.go` | 100 | 片段：增删、`RunSnippet`、`hostForwards` |
 | `internal/app/forward.go` | 103 | 端口转发：`forwarder` 的 listener、`serve`、`pruneForwards` |
-| `internal/app/files.go` | 322 | 文件视图的数据：列目录、SFTP 客户端缓存、目录内搜索 |
-| `internal/app/transfer.go` | 282 | 上传下载：原生对话框、`copyFile`、队列（`addTransfer` 留 20 条、在飞的永不丢）、`stopOn` 让取消停在下一次读 |
+| `internal/app/files.go` | 337 | 文件视图的数据：列目录、SFTP 客户端缓存、目录内搜索 |
+| `internal/app/transfer.go` | 277 | 上传下载：原生对话框、`copyFile`、队列（`addTransfer` 留 20 条、在飞的永不丢）、`stopOn` 让取消停在下一次读 |
 | `internal/app/panes.go` | 191 | 本地 shell / 面板数据的桥 |
 | `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
@@ -137,9 +137,9 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
 | `internal/ui/transfer.go` | 86 | 传输队列：最近四行进度、在飞的每行一个 ✕、多出来的报「还有 N 个」 |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
-| `internal/ui/dialogs.go` | 752 | 连接/管理/关于/密码/主机密钥对话框、五个协议页（`sshPage`/`shellPage`/`serialPage`/`tcpPage`）、标签 chips |
-| `internal/ui/settings.go` | 236 | 设置页：左栏分区、四张卡（启动/语言/重连/终端）与取消/应用/确定 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 474/138/398/52 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏、标题栏 |
+| `internal/ui/dialogs.go` | 789 | 连接/管理/关于/密码/主机密钥对话框、五个协议页（`sshPage`/`shellPage`/`serialPage`/`tcpPage`）、标签 chips |
+| `internal/ui/settings.go` | 260 | 设置页：左栏分区、四张卡（启动/语言/重连/终端）与取消/应用/确定 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 489/132/409/52 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏、标题栏 |
 | `internal/session/session.go` | 773 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
 | `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 234/107/55/66 | hosts.json（含 shell host 与 tags）、settings.json、workspace.json、DPAPI |
 | `internal/store/file.go` | 50 | `dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |

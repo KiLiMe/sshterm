@@ -42,17 +42,17 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 ## 2. 代码地图（行数，2026-11-08 实测）
 
 ```
-internal/ui/dialogs.go        752   连接/管理/密码/防提示/解锁卡片 + 五个协议页
+internal/ui/dialogs.go        789   连接/管理/密码/防提示/解锁卡片 + 五个协议页
 internal/session/session.go   773   Pane/Tab/Set 模型（窗格、树、快照）
-internal/ui/settings.go       236   设置页（左标分区、四张卡、取消/应用/确定）
+internal/ui/settings.go       260   设置页（左标分区、四张卡、取消/应用/确定）
 internal/ui/ui.go             601   State/Actions/Form/面板过滤排序与分组树
-internal/ui/panel.go          474   会话树（递归画组）、文件/片段/触发器/历史视图外壳
-internal/app/actions.go       489   ui.Actions 的实现
+internal/ui/panel.go          489   会话树（递归画组）、文件/片段/触发器/历史视图外壳
+internal/app/actions.go       511   ui.Actions 的实现
 internal/app/ssh.go           407   ~/.ssh/config、拨号、host key、ProxyJump
-internal/ui/menu.go           398   菜单栏、弹出菜单、子菜单（menuBeside）
+internal/ui/menu.go           409   菜单栏、弹出菜单、子菜单（menuBeside）
 internal/ui/view.go           379   一帧的布局（nodeView 递归画树、dockRow、tab + tabMenu）
-internal/app/conn.go          386   start/buildTerm + 五种协议的 connect 分支
-internal/app/files.go         322   目录清单、搜索、SFTP 客户端缓存
+internal/app/conn.go          390   start/buildTerm + 五种协议的 connect 分支
+internal/app/files.go         337   目录清单、搜索、SFTP 客户端缓存
 internal/app/api.go           370   工具注册表（joinTools）、findTool/call/onUI、uiState/hostView
 internal/app/api_windowtools.go 277 settings/menu/dialog/form 四个域的工具
 internal/app/api_sessions.go  166   会话域的工具
@@ -63,7 +63,7 @@ internal/store/file.go         50   dataPath/readJSON/writeJSON
 internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设置分区）
 ```
 
-全仓 Go 代码 13392 行、74 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
+全仓 Go 代码 13538 行、74 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
 
 ---
 
