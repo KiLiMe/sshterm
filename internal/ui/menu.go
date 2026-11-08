@@ -131,8 +131,15 @@ func (st *State) menuPopup(c *myui.Context) {
 	if i < 0 || i >= len(st.MenuButtons) {
 		return
 	}
-	t := c.Theme()
 	items := st.menuItems(i)
+	panel := st.drawMenu(c, i, items)
+	st.menuPressKeys(panel, i, items)
+}
+
+// drawMenu lays the open menu under its label, with the submenu of the row
+// under the pointer beside it.
+func (st *State) drawMenu(c *myui.Context, i int, items []menuItem) myui.Element {
+	t := c.Theme()
 	panel := myui.Column(c).Key(menuID{menu: i, item: -2}).Focusable().MinWidth(208).
 		Padding(4).Radius(8).Background(t.Background).Border(1, t.Border).
 		Shadow(0, 6, 20, 0, myui.RGBA(0, 0, 0, 0.18)).
@@ -169,6 +176,11 @@ func (st *State) menuPopup(c *myui.Context) {
 		panel.Focus()
 		st.MenuTakeFocus = false
 	}
+	return panel
+}
+
+// menuPressKeys answers the press outside and the keys while a menu shows.
+func (st *State) menuPressKeys(panel myui.Element, i int, items []menuItem) {
 	switch {
 	case st.MenuJustOpened:
 		// The press that opened the menu is not a press outside it.
@@ -188,7 +200,6 @@ func (st *State) menuPopup(c *myui.Context) {
 			}
 		}
 		st.CloseMenu()
-		return
 	case panel.OverlayShortcut(0, myui.KeyEscape):
 		st.CloseMenu()
 	case panel.Shortcut(0, myui.KeyDown):

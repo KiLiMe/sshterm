@@ -229,26 +229,30 @@ func (a *App) connect(h host, password string, fresh bool, pane string) {
 			})
 			return
 		}
-		a.Win.Update(func() {
-			s := &session.Session{Host: h, Pane: pane}
-			if err != nil {
-				a.start(s, terminal.Options{Conn: errorConn(err)})
-				return
-			}
-			// Conn stays nil when the dial failed: it is what tells a tab
-			// apart from the one that only shows why it could not open.
-			s.Conn = conn
-			a.start(s, terminal.Options{Conn: conn})
-			go func() {
-				if err := conn.wait(); err != nil && !s.IsClosed() {
-					log.Printf("ssh %s: %v", h.Label(), err)
-				}
-				a.Do(func() {
-					s.SetDead()
-					a.Invalidate()
-					a.dropped(s)
-				})
-			}()
+		a.Win.Update(func() { a.openSSH(h, pane, conn, err) })
+	}()
+}
+
+// openSSH adds the tab of a dialed session, or the one that only says why
+// it could not be dialed, and watches the connection for a drop.
+func (a *App) openSSH(h host, pane string, conn *sshConn, err error) {
+	s := &session.Session{Host: h, Pane: pane}
+	if err != nil {
+		a.start(s, terminal.Options{Conn: errorConn(err)})
+		return
+	}
+	// Conn stays nil when the dial failed: it is what tells a tab apart
+	// from the one that only shows why it could not open.
+	s.Conn = conn
+	a.start(s, terminal.Options{Conn: conn})
+	go func() {
+		if err := conn.wait(); err != nil && !s.IsClosed() {
+			log.Printf("ssh %s: %v", h.Label(), err)
+		}
+		a.Do(func() {
+			s.SetDead()
+			a.Invalidate()
+			a.dropped(s)
 		})
 	}()
 }

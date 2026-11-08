@@ -115,55 +115,50 @@ func (a *App) copyFile(s *session.Session, remote, local string, toLocal bool) e
 		a.report(name, toLocal, err)
 		return err
 	}
-	var in io.Reader
-	var out io.Writer
-	if toLocal {
-		f, err := cl.Open(remote)
-		if err != nil {
-			a.report(name, toLocal, err)
-			return err
-		}
-		defer f.Close()
-		in = f
-	} else {
-		f, err := os.Open(remote)
-		if err != nil {
-			a.report(name, toLocal, err)
-			return err
-		}
-		defer f.Close()
-		in = f
-	}
-	if toLocal {
-		f, err := os.Create(local)
-		if err != nil {
-			a.report(name, toLocal, err)
-			return err
-		}
-		defer f.Close()
-		out = f
-	} else {
-		f, err := cl.Create(local)
-		if err != nil {
-			a.report(name, toLocal, err)
-			return err
-		}
-		defer f.Close()
-		out = f
-	}
-	total := int64(0)
-	if st, ok := in.(interface{ Stat() (os.FileInfo, error) }); ok {
-		if info, err := st.Stat(); err == nil {
-			total = info.Size()
-		}
-	}
-	tr, ctx := a.startTransfer(name, toLocal, total)
-	_, err = io.Copy(out, io.TeeReader(&stopOn{ctx: ctx, r: in}, &progress{a: a, tr: tr}))
-	a.endTransfer(s, tr, ctx.Err(), err)
+	in, err := openSource(cl, remote, toLocal)
 	if err != nil {
+		a.report(name, toLocal, err)
 		return err
 	}
-	return nil
+	defer in.Close()
+	out, err := openTarget(cl, local, toLocal)
+	if err != nil {
+		a.report(name, toLocal, err)
+		return err
+	}
+	defer out.Close()
+	tr, ctx := a.startTransfer(name, toLocal, sizeOf(in))
+	_, err = io.Copy(out, io.TeeReader(&stopOn{ctx: ctx, r: in}, &progress{a: a, tr: tr}))
+	a.endTransfer(s, tr, ctx.Err(), err)
+	return err
+}
+
+// openSource is the file being copied: the one on the server for a download,
+// the one on this machine for an upload.
+func openSource(cl *sftp.Client, path string, toLocal bool) (io.ReadCloser, error) {
+	if toLocal {
+		return cl.Open(path)
+	}
+	return os.Open(path)
+}
+
+// openTarget is where the copy goes: this machine for a download, the server
+// for an upload.
+func openTarget(cl *sftp.Client, path string, toLocal bool) (io.WriteCloser, error) {
+	if toLocal {
+		return os.Create(path)
+	}
+	return cl.Create(path)
+}
+
+// sizeOf is the length of a file it can still see, zero when it cannot.
+func sizeOf(r io.Reader) int64 {
+	if st, ok := r.(interface{ Stat() (os.FileInfo, error) }); ok {
+		if info, err := st.Stat(); err == nil {
+			return info.Size()
+		}
+	}
+	return 0
 }
 
 // stopOn is a reader that gives up when its context does, so a cancel ends

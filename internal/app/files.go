@@ -238,39 +238,9 @@ const (
 // filesystem's, since that is what a search box means.
 func searchTree(s *session.Session, root, q string) ([]ui.FileEntry, error) {
 	q = strings.ToLower(q)
-	var list func(dir string) ([]os.FileInfo, error)
-	if c, ok := s.Conn.(*sshConn); ok && c != nil {
-		cl, err := c.sftpClient()
-		if err != nil {
-			return nil, err
-		}
-		if root == "" {
-			if root, err = cl.Getwd(); err != nil {
-				return nil, err
-			}
-		}
-		list = func(dir string) ([]os.FileInfo, error) { return cl.ReadDir(dir) }
-	} else {
-		if root == "" {
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return nil, err
-			}
-			root = home
-		}
-		list = func(dir string) ([]os.FileInfo, error) {
-			items, err := os.ReadDir(dir)
-			if err != nil {
-				return nil, err
-			}
-			infos := make([]os.FileInfo, 0, len(items))
-			for _, it := range items {
-				if info, err := it.Info(); err == nil {
-					infos = append(infos, info)
-				}
-			}
-			return infos, nil
-		}
+	list, root, err := walkerOf(s, root)
+	if err != nil {
+		return nil, err
 	}
 	out := []ui.FileEntry{}
 	visits := 0
@@ -303,13 +273,58 @@ func searchTree(s *session.Session, root, q string) ([]ui.FileEntry, error) {
 		}
 	}
 	walk(root, "", 0)
+	sortTree(out)
+	return out, nil
+}
+
+// walkerOf says how to read one directory of a session, and where the walk
+// starts when the view has no path of its own.
+func walkerOf(s *session.Session, root string) (func(string) ([]os.FileInfo, error), string, error) {
+	if c, ok := s.Conn.(*sshConn); ok && c != nil {
+		cl, err := c.sftpClient()
+		if err != nil {
+			return nil, "", err
+		}
+		if root == "" {
+			if root, err = cl.Getwd(); err != nil {
+				return nil, "", err
+			}
+		}
+		return cl.ReadDir, root, nil
+	}
+	if root == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, "", err
+		}
+		root = home
+	}
+	return localInfos, root, nil
+}
+
+// localInfos reads one directory of this machine as FileInfos.
+func localInfos(dir string) ([]os.FileInfo, error) {
+	items, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	infos := make([]os.FileInfo, 0, len(items))
+	for _, it := range items {
+		if info, err := it.Info(); err == nil {
+			infos = append(infos, info)
+		}
+	}
+	return infos, nil
+}
+
+// sortTree puts the directories first, then the names, forgetting case.
+func sortTree(out []ui.FileEntry) {
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Dir != out[j].Dir {
 			return out[i].Dir
 		}
 		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 	})
-	return out, nil
 }
 
 // filesNow is the file view as the window thread has it, which a tool that

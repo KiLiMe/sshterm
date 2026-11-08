@@ -88,26 +88,9 @@ func (st *State) rail(c *myui.Context) {
 	myui.Column(c).Key("rail").Width(46).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
 		Gap(4).AlignItems(myui.Center).Background(t.Background).
 		BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Children(func() {
-		st.viewButton(c, ViewHosts, T("Saved connections"), iconFolder, iconFolderOn, func() {
-			if st.PanelOpen && st.PanelView == ViewHosts {
-				st.PanelOpen = false
-				return
-			}
-			st.railOpens(ViewHosts)
-		})
-		st.viewButton(c, ViewSessions, T("Sessions"), iconTerminal, iconTermOn, func() {
-			if st.PanelOpen && st.PanelView == ViewSessions {
-				st.PanelOpen = false
-				return
-			}
-			st.railOpens(ViewSessions)
-		})
-		st.viewButton(c, ViewFiles, T("Files"), iconCopy, iconCopy, func() {
-			if st.PanelOpen && st.PanelView == ViewFiles {
-				st.PanelOpen = false
-				return
-			}
-			st.railOpens(ViewFiles)
+		st.railView(c, ViewHosts, T("Saved connections"), iconFolder, iconFolderOn, nil)
+		st.railView(c, ViewSessions, T("Sessions"), iconTerminal, iconTermOn, nil)
+		st.railView(c, ViewFiles, T("Files"), iconCopy, iconCopy, func() {
 			st.Act.OpenPath(st.Files.Path)
 		})
 		st.railSlot(c, railNewConnection, T("New connection…"), iconAdd, iconAdd, false, func() {
@@ -116,20 +99,31 @@ func (st *State) rail(c *myui.Context) {
 		st.railSlot(c, railLocalShell, T("Local shell"), iconCode, iconCode, false, func() {
 			st.Act.OpenLocal()
 		})
-		st.viewButton(c, ViewSnippets, T("Snippets"), iconBooklet, iconBooklet, func() {
-			st.railOpens(ViewSnippets)
-		})
-		st.viewButton(c, ViewTriggers, T("Triggers"), iconTrigger, iconTrigger, func() {
-			st.railOpens(ViewTriggers)
-		})
-		st.viewButton(c, ViewHistory, T("History"), iconHistory, iconHistory, func() {
-			st.railOpens(ViewHistory)
+		st.railView(c, ViewSnippets, T("Snippets"), iconBooklet, iconBooklet, nil)
+		st.railView(c, ViewTriggers, T("Triggers"), iconTrigger, iconTrigger, nil)
+		st.railView(c, ViewHistory, T("History"), iconHistory, iconHistory, func() {
 			st.Act.RefreshHistory()
 		})
 		myui.Spacer(c)
 		st.railSlot(c, railSettings, T("Settings…"), pick(st.SettingsOpen, iconGearOn, iconSettings), iconSettings, st.SettingsOpen, func() {
 			st.Act.OpenSettings()
 		})
+	})
+}
+
+// railView draws the button of one panel view: the press opens it, or puts
+// the panel away when that view is the one on show, and extra is what else
+// that view wants when it opens.
+func (st *State) railView(c *myui.Context, view int, label string, off, on *icon, extra func()) {
+	st.viewButton(c, view, label, off, on, func() {
+		if st.PanelOpen && st.PanelView == view {
+			st.PanelOpen = false
+			return
+		}
+		st.railOpens(view)
+		if extra != nil {
+			extra()
+		}
 	})
 }
 

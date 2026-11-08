@@ -102,79 +102,97 @@ func toolList() []any {
 // /tools for what there is, and /health for whether the app is up.
 func (a *App) serveMCP(addr string) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": "sshterm", "tools": len(tools)})
-	})
-	mux.HandleFunc("/tools", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"tools": toolList()})
-	})
-	mux.HandleFunc("/call", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "POST a call"})
-			return
-		}
-		var p struct {
-			Name      string         `json:"name"`
-			Arguments map[string]any `json:"arguments"`
-		}
-		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-		if err == nil {
-			err = json.Unmarshal(body, &p)
-		}
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		value, err := a.call(p.Name, p.Arguments)
-		if err != nil {
-			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "result": value})
-	})
-	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "POST a JSON-RPC message"})
-			return
-		}
-		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, rpcResponse{JSONRPC: "2.0", Error: &rpcError{Code: -32700, Message: err.Error()}})
-			return
-		}
-		trimmed := strings.TrimSpace(string(body))
-		if strings.HasPrefix(trimmed, "[") {
-			var reqs []rpcRequest
-			if err := json.Unmarshal(body, &reqs); err != nil {
-				writeJSON(w, http.StatusBadRequest, rpcResponse{JSONRPC: "2.0", Error: &rpcError{Code: -32700, Message: err.Error()}})
-				return
-			}
-			out := make([]*rpcResponse, 0, len(reqs))
-			for _, req := range reqs {
-				if resp := a.rpc(req); resp != nil {
-					out = append(out, resp)
-				}
-			}
-			writeJSON(w, http.StatusOK, out)
-			return
-		}
-		var req rpcRequest
-		if err := json.Unmarshal(body, &req); err != nil {
-			writeJSON(w, http.StatusBadRequest, rpcResponse{JSONRPC: "2.0", Error: &rpcError{Code: -32700, Message: err.Error()}})
-			return
-		}
-		if resp := a.rpc(req); resp != nil {
-			writeJSON(w, http.StatusOK, resp)
-		} else {
-			w.WriteHeader(http.StatusAccepted)
-		}
-	})
+	mux.HandleFunc("/health", a.mcpHealth)
+	mux.HandleFunc("/tools", a.mcpTools)
+	mux.HandleFunc("/call", a.mcpCall)
+	mux.HandleFunc("/mcp", a.mcpMessage)
 	go func() {
 		log.Printf("mcp: http://%s (protocol: POST /mcp, tools: GET /tools, calls: POST /call)", addr)
 		if err := http.ListenAndServe(addr, mux); err != nil {
 			log.Printf("mcp: %v", err)
 		}
 	}()
+}
+
+// mcpHealth answers whether the window is there and how many tools it has.
+func (a *App) mcpHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": "sshterm", "tools": len(tools)})
+}
+
+// mcpTools answers the tool table, schemas included.
+func (a *App) mcpTools(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"tools": toolList()})
+}
+
+// mcpCall answers one tool by name, off the window thread when the tool asks
+// for it.
+func (a *App) mcpCall(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "POST a call"})
+		return
+	}
+	var p struct {
+		Name      string         `json:"name"`
+		Arguments map[string]any `json:"arguments"`
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err == nil {
+		err = json.Unmarshal(body, &p)
+	}
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	value, err := a.call(p.Name, p.Arguments)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "result": value})
+}
+
+// mcpMessage answers a JSON-RPC message, a batch or a single one.
+func (a *App) mcpMessage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "POST a JSON-RPC message"})
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, rpcResponse{JSONRPC: "2.0", Error: &rpcError{Code: -32700, Message: err.Error()}})
+		return
+	}
+	if strings.HasPrefix(strings.TrimSpace(string(body)), "[") {
+		a.mcpBatch(w, body)
+		return
+	}
+	var req rpcRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, rpcResponse{JSONRPC: "2.0", Error: &rpcError{Code: -32700, Message: err.Error()}})
+		return
+	}
+	if resp := a.rpc(req); resp != nil {
+		writeJSON(w, http.StatusOK, resp)
+	} else {
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
+// mcpBatch answers a JSON-RPC batch: the answers to its requests, notices
+// left out.
+func (a *App) mcpBatch(w http.ResponseWriter, body []byte) {
+	var reqs []rpcRequest
+	if err := json.Unmarshal(body, &reqs); err != nil {
+		writeJSON(w, http.StatusBadRequest, rpcResponse{JSONRPC: "2.0", Error: &rpcError{Code: -32700, Message: err.Error()}})
+		return
+	}
+	out := make([]*rpcResponse, 0, len(reqs))
+	for _, req := range reqs {
+		if resp := a.rpc(req); resp != nil {
+			out = append(out, resp)
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // serveStdio answers the control interface on the standard input and

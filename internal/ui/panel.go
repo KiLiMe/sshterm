@@ -29,19 +29,7 @@ func (st *State) panel(c *myui.Context) {
 		return
 	}
 	t := c.Theme()
-	title, n := T("Saved connections"), len(st.Hosts)
-	switch st.PanelView {
-	case ViewSessions:
-		title, n = T("Sessions"), len(st.All())
-	case ViewFiles:
-		title, n = T("Files"), len(st.Files.Entries)
-	case ViewSnippets:
-		title, n = T("Snippets"), len(st.Snippets)
-	case ViewTriggers:
-		title, n = T("Triggers"), len(st.Triggers)
-	case ViewHistory:
-		title, n = T("History"), len(st.History)
-	}
+	title, n := st.panelTitle()
 	myui.Column(c).Key("panel").Width(272).FillHeight().Shrink(0).Background(t.Surface).
 		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
 		myui.Row(c).Padding(12, 12, 2, 14).Shrink(0).Gap(6).AlignItems(myui.Center).Children(func() {
@@ -49,42 +37,63 @@ func (st *State) panel(c *myui.Context) {
 				Grow(1).SingleLine()
 			myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
 		})
-		if st.PanelView == ViewFiles {
-			st.filesView(c)
-			return
+		st.panelBody(c)
+	})
+}
+
+// panelTitle is the heading of the view on show, and how many things it has.
+func (st *State) panelTitle() (string, int) {
+	switch st.PanelView {
+	case ViewSessions:
+		return T("Sessions"), len(st.All())
+	case ViewFiles:
+		return T("Files"), len(st.Files.Entries)
+	case ViewSnippets:
+		return T("Snippets"), len(st.Snippets)
+	case ViewTriggers:
+		return T("Triggers"), len(st.Triggers)
+	case ViewHistory:
+		return T("History"), len(st.History)
+	}
+	return T("Saved connections"), len(st.Hosts)
+}
+
+// panelBody is the view under the heading: the ones with a bar of their own,
+// or the host tree with its filter and menus.
+func (st *State) panelBody(c *myui.Context) {
+	switch st.PanelView {
+	case ViewFiles:
+		st.filesView(c)
+		return
+	case ViewSnippets:
+		st.snippetsView(c)
+		return
+	case ViewTriggers:
+		st.triggersView(c)
+		return
+	case ViewHistory:
+		st.historyView(c)
+		return
+	}
+	myui.Row(c).Padding(0, 10, 8, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {
+		myui.SearchField(c, &st.Query).Placeholder(T("Filter…")).Grow(1).MinWidth(0)
+		st.panelMenus(c)
+	})
+	myui.Scroll(c).Grow(1).ContextMenu(func(m *myui.Menu) {
+		if m.Item(T("New session (N)")).Chosen() {
+			st.Act.Do(st.Act.OpenForm)
 		}
-		if st.PanelView == ViewSnippets {
-			st.snippetsView(c)
-			return
-		}
-		if st.PanelView == ViewTriggers {
-			st.triggersView(c)
-			return
-		}
-		if st.PanelView == ViewHistory {
-			st.historyView(c)
-			return
-		}
-		myui.Row(c).Padding(0, 10, 8, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {
-			myui.SearchField(c, &st.Query).Placeholder(T("Filter…")).Grow(1).MinWidth(0)
-			st.panelMenus(c)
+		m.Submenu(T("Import (I)"), func(m *myui.Menu) {
+			m.Item(T("From ~/.ssh/config")).Disabled(true)
+			m.Item(T("From PuTTY")).Disabled(true)
 		})
-		myui.Scroll(c).Grow(1).ContextMenu(func(m *myui.Menu) {
-			if m.Item(T("New session (N)")).Chosen() {
-				st.Act.Do(st.Act.OpenForm)
+	}).Children(func() {
+		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
+			if st.PanelView == ViewSessions {
+				st.sessionList(c)
+				return
 			}
-			m.Submenu(T("Import (I)"), func(m *myui.Menu) {
-				m.Item(T("From ~/.ssh/config")).Disabled(true)
-				m.Item(T("From PuTTY")).Disabled(true)
-			})
-		}).Children(func() {
-			myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
-				if st.PanelView == ViewSessions {
-					st.sessionList(c)
-					return
-				}
-				st.hostTree(c)
-			})
+			st.hostTree(c)
 		})
 	})
 }
@@ -384,39 +393,7 @@ func (st *State) hostRow(c *myui.Context, h host, depth int) {
 			myui.Text(c, "×"+strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
 		}
 	})
-	row.ContextMenu(func(m *myui.Menu) {
-		if m.Item(T("Open")).Chosen() {
-			st.Act.Do(func() {
-				if !st.Act.Show(h.ID()) {
-					st.Act.Connect(h, "")
-				}
-			})
-		}
-		if i := st.Act.HostIndex(h.ID()); i >= 0 {
-			if m.Item(T("Edit…")).Chosen() {
-				st.Act.Do(func() { st.Act.EditHost(i) })
-			}
-			id, was := h.ID(), h.Group
-			m.Submenu(T("Move to"), func(s *myui.Menu) {
-				for _, g := range GroupChoices(st.Hosts) {
-					g := g
-					if s.Item(g).Radio(strings.EqualFold(g, was)).Chosen() {
-						st.Act.Do(func() { st.Act.MoveHost(id, g) })
-					}
-				}
-				if was != "" {
-					s.Separator()
-					if s.Item(T("Ungrouped")).Chosen() {
-						st.Act.Do(func() { st.Act.MoveHost(id, "") })
-					}
-				}
-			})
-			m.Separator()
-			if m.Item(T("Delete")).Chosen() {
-				st.Act.Do(func() { st.Act.DeleteHost(i) })
-			}
-		}
-	})
+	row.ContextMenu(func(m *myui.Menu) { st.hostMenu(m, h) })
 	switch {
 	case row.DoubleClicked():
 		st.Act.Do(func() {
@@ -425,6 +402,44 @@ func (st *State) hostRow(c *myui.Context, h host, depth int) {
 		})
 	case row.Clicked():
 		st.Act.Do(func() { st.Selected = h.ID() })
+	}
+}
+
+// hostMenu is the menu of one host of the panel: open it, edit it, move it
+// into another group, or delete it.
+func (st *State) hostMenu(m *myui.Menu, h host) {
+	if m.Item(T("Open")).Chosen() {
+		st.Act.Do(func() {
+			if !st.Act.Show(h.ID()) {
+				st.Act.Connect(h, "")
+			}
+		})
+	}
+	i := st.Act.HostIndex(h.ID())
+	if i < 0 {
+		return
+	}
+	if m.Item(T("Edit…")).Chosen() {
+		st.Act.Do(func() { st.Act.EditHost(i) })
+	}
+	id, was := h.ID(), h.Group
+	m.Submenu(T("Move to"), func(s *myui.Menu) {
+		for _, g := range GroupChoices(st.Hosts) {
+			g := g
+			if s.Item(g).Radio(strings.EqualFold(g, was)).Chosen() {
+				st.Act.Do(func() { st.Act.MoveHost(id, g) })
+			}
+		}
+		if was != "" {
+			s.Separator()
+			if s.Item(T("Ungrouped")).Chosen() {
+				st.Act.Do(func() { st.Act.MoveHost(id, "") })
+			}
+		}
+	})
+	m.Separator()
+	if m.Item(T("Delete")).Chosen() {
+		st.Act.Do(func() { st.Act.DeleteHost(i) })
 	}
 }
 
