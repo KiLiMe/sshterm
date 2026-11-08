@@ -36,18 +36,12 @@ func (st *State) historyView(c *myui.Context) {
 			}
 			for i, h := range st.History {
 				i, h := i, h
-				row := myui.Row(c).Key("history:"+strconv.Itoa(i)).Height(26).Shrink(0).
-					Padding(0, 8).Gap(6).Radius(5).AlignItems(myui.Center).
-					Cursor(myui.CursorPointer)
-				if st.Selected == "history:"+strconv.Itoa(i) {
-					row.Background(c.Theme().Selection)
-				}
-				row.Children(func() {
+				key := "history:" + strconv.Itoa(i)
+				row := listRow(c, key, 26, st.Selected == key, func() {
 					myui.Text(c, h.Line).FontSize(11).SingleLine().
 						TextColor(c.Theme().Text)
 				})
 				if row.Clicked() {
-					key := "history:" + strconv.Itoa(i)
 					st.Act.Do(func() { st.Selected = key })
 				}
 				if row.DoubleClicked() {

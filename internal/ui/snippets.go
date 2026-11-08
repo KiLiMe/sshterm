@@ -22,12 +22,7 @@ func (st *State) snippetsView(c *myui.Context) {
 		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
 			for i, sn := range st.Snippets {
 				i, sn := i, sn
-				row := myui.Row(c).Key("snippet:"+strconv.Itoa(i)).Height(34).Shrink(0).Padding(0, 8).
-					Gap(6).Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
-				if row.Hovered() {
-					row.Background(t.SurfaceHover)
-				}
-				row.Children(func() {
+				row := listRow(c, "snippet:"+strconv.Itoa(i), 34, false, func() {
 					myui.Icon(c, iconBooklet.svg).Size(14, 14).TextColor(t.TextMuted)
 					myui.Column(c).Gap(1).Grow(1).Children(func() {
 						myui.Text(c, sn.Name).FontSize(12).TextColor(t.Text).SingleLine()

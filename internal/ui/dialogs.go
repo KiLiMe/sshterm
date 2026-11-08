@@ -729,12 +729,7 @@ func (st *State) settingsPage(c *myui.Context) {
 			myui.Text(c, T("Settings")).FontSize(15).Bold().Padding(8, 8)
 			for i, name := range settingsSections {
 				i, name := i, name
-				row := myui.Row(c).Key("settings:"+strconv.Itoa(i)).Height(36).Shrink(0).
-					Padding(0, 10).Radius(8).Gap(8).AlignItems(myui.Center).Cursor(myui.CursorPointer)
-				if i == st.SettingsSection {
-					row = row.Background(t.Selection)
-				}
-				row.Children(func() {
+				row := listRow(c, "settings:"+strconv.Itoa(i), 36, i == st.SettingsSection, func() {
 					myui.Icon(c, settingsIcons[i].svg).Size(16, 16).TextColor(t.TextMuted)
 					myui.Text(c, T(name)).FontSize(13)
 				})
@@ -807,7 +802,7 @@ func (st *State) settingsCard(c *myui.Context, title string, body func()) {
 		if title != "" {
 			myui.Column(c).FillWidth().Gap(10).Shrink(0).Children(func() {
 				myui.Text(c, T(title)).FontSize(13).Bold()
-				myui.Spacer(c).FillWidth().Height(1).Background(t.Border)
+				myui.Divider(c)
 			})
 		}
 		body()

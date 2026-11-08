@@ -22,12 +22,7 @@ func (st *State) triggersView(c *myui.Context) {
 		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
 			for i, tr := range st.Triggers {
 				i, tr := i, tr
-				row := myui.Row(c).Key("trigger:"+strconv.Itoa(i)).Height(34).Shrink(0).
-					Padding(0, 8).Gap(6).Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
-				if row.Hovered() {
-					row.Background(t.SurfaceHover)
-				}
-				row.Children(func() {
+				row := listRow(c, "trigger:"+strconv.Itoa(i), 34, false, func() {
 					myui.Icon(c, iconTrigger.svg).Size(14, 14).TextColor(t.TextMuted)
 					myui.Column(c).Gap(1).Grow(1).MinWidth(0).Children(func() {
 						myui.Text(c, tr.Name).FontSize(12).TextColor(t.Text).SingleLine()

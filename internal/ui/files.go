@@ -130,15 +130,7 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 	f := &st.Files
 	for i, e := range entries {
 		i, e := i, e
-		row := myui.Row(c).Key("file:"+strconv.Itoa(i)).Height(26).Shrink(0).Padding(0, 8).Gap(6).
-			Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
-		switch {
-		case i == f.Selected:
-			row.Background(t.Selection)
-		case row.Hovered():
-			row.Background(t.SurfaceHover)
-		}
-		row.Children(func() {
+		row := listRow(c, "file:"+strconv.Itoa(i), 26, i == f.Selected, func() {
 			myui.Icon(c, pick(e.Dir, iconFolder, iconFile).svg).Size(14, 14).TextColor(t.TextMuted)
 			myui.Text(c, e.Name).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
 			if !e.Dir && e.Size > 0 {
