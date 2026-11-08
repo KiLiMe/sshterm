@@ -265,6 +265,58 @@ func (st *State) tabStrip(c *myui.Context, i int) {
 	})
 }
 
+// tabMenu is what a right click on a tab offers: its colour, the actions
+// that act on the session in front, and the way the panes lie.
+func (st *State) tabMenu(c *myui.Context, m *myui.Menu, pi, ti int, s *session.Session, focusTab func()) {
+	m.Submenu(T("Tab colour"), func(sm *myui.Menu) {
+		for _, name := range tabColors {
+			name := name
+			label := T("Theme colour")
+			if name != "" {
+				label = T(name)
+			}
+			if sm.Item(label).Radio(strings.EqualFold(s.Host.Color, name)).Chosen() {
+				st.Act.Do(func() { st.Act.TabColor(s.Host.ID(), name) })
+			}
+		}
+	})
+	if m.Item(T("Copy address")).Chosen() {
+		c.WriteClipboard(s.Addr())
+	}
+	m.Separator()
+	if m.Item(T("Reconnect")).Chosen() {
+		st.Act.Do(func() { focusTab(); st.Act.Reconnect() })
+	}
+	if m.Item(T("Clear screen")).Chosen() {
+		st.Act.Do(func() { focusTab(); st.Act.ClearScreen() })
+	}
+	m.Separator()
+	// One above the other first, side by side second, as the window this
+	// menu is copied from has them.
+	if m.Item(T("One above the other")).Chosen() {
+		st.Act.Do(func() { focusTab(); st.Act.Split(false) })
+	}
+	if m.Item(T("Side by side")).Chosen() {
+		st.Act.Do(func() { focusTab(); st.Act.Split(true) })
+	}
+	if m.Item(T("Unsplit")).Disabled(len(st.Tabs.Panes) < 2).Chosen() {
+		st.Act.Do(st.Act.Unsplit)
+	}
+	m.Separator()
+	// The broadcast is about the panes open, which is what this menu
+	// knows about, so it lives here and not in the view menu.
+	if m.Item(T("Broadcast input")).Checked(st.Broadcast).Chosen() {
+		st.Broadcast = !st.Broadcast
+	}
+	m.Separator()
+	if m.Item(T("Close tab")).Chosen() {
+		st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
+	}
+	if m.Item(T("Close all tabs")).Chosen() {
+		st.Act.Do(st.Act.CloseAll)
+	}
+}
+
 // tab is one tab of a pane, with the button that closes it.
 func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Element {
 	t := c.Theme()
@@ -307,53 +359,7 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 		}
 	}
 	tab.ContextMenu(func(m *myui.Menu) {
-		m.Submenu(T("Tab colour"), func(sm *myui.Menu) {
-			for _, name := range tabColors {
-				name := name
-				label := T("Theme colour")
-				if name != "" {
-					label = T(name)
-				}
-				if sm.Item(label).Radio(strings.EqualFold(s.Host.Color, name)).Chosen() {
-					st.Act.Do(func() { st.Act.TabColor(s.Host.ID(), name) })
-				}
-			}
-		})
-		if m.Item(T("Copy address")).Chosen() {
-			c.WriteClipboard(s.Addr())
-		}
-		m.Separator()
-		if m.Item(T("Reconnect")).Chosen() {
-			st.Act.Do(func() { focusTab(); st.Act.Reconnect() })
-		}
-		if m.Item(T("Clear screen")).Chosen() {
-			st.Act.Do(func() { focusTab(); st.Act.ClearScreen() })
-		}
-		m.Separator()
-		// One above the other first, side by side second, as the window this
-		// menu is copied from has them.
-		if m.Item(T("One above the other")).Chosen() {
-			st.Act.Do(func() { focusTab(); st.Act.Split(false) })
-		}
-		if m.Item(T("Side by side")).Chosen() {
-			st.Act.Do(func() { focusTab(); st.Act.Split(true) })
-		}
-		if m.Item(T("Unsplit")).Disabled(len(st.Tabs.Panes) < 2).Chosen() {
-			st.Act.Do(st.Act.Unsplit)
-		}
-		m.Separator()
-		// The broadcast is about the panes open, which is what this menu
-		// knows about, so it lives here and not in the view menu.
-		if m.Item(T("Broadcast input")).Checked(st.Broadcast).Chosen() {
-			st.Broadcast = !st.Broadcast
-		}
-		m.Separator()
-		if m.Item(T("Close tab")).Chosen() {
-			st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
-		}
-		if m.Item(T("Close all tabs")).Chosen() {
-			st.Act.Do(st.Act.CloseAll)
-		}
+		st.tabMenu(c, m, pi, ti, s, focusTab)
 	})
 	if tab.Clicked() {
 		st.Act.Do(focusTab)
