@@ -314,34 +314,9 @@ func (st *State) dialogTree(c *myui.Context) {
 	})
 }
 
-// dialogPage is the right side: the page the tree picked, or what the
-// session still has not got.
-func (st *State) dialogPage(c *myui.Context) {
-	if st.NewTab == TabShell {
-		if st.NewSection != "" && st.NewSection != "session" {
-			st.pageNote(c, pageLabel(st.NewSection), T("Not built yet."))
-			return
-		}
-		st.shellPage(c)
-		return
-	}
-	if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial &&
-		st.NewTab != TabTCP {
-		st.pageNote(c, tabLabel(st.NewTab), T("Not built yet."))
-		return
-	}
-	if st.NewSection != "" && st.NewSection != "session" {
-		st.pageNote(c, pageLabel(st.NewSection), T("Not built yet."))
-		return
-	}
-	if st.NewTab == TabSerial {
-		st.serialPage(c)
-		return
-	}
-	if st.NewTab == TabTCP {
-		st.tcpPage(c)
-		return
-	}
+// sshPage is the form of an SSH or a telnet host: the same fields, with
+// the port telnet expects.
+func (st *State) sshPage(c *myui.Context) {
 	passwordHelp := "Only when no key works. Never saved."
 	if st.Settings.SavePasswords {
 		passwordHelp = "Only when no key works. Saved encrypted."
@@ -424,6 +399,30 @@ func (st *State) dialogPage(c *myui.Context) {
 			myui.TextInput(c.Key("form-password"), &st.Form.Password).Password()
 		}).Description(T(passwordHelp))
 	})
+}
+
+// dialogPage is the right side: the page the tree picked, or what the
+// session still has not got.
+func (st *State) dialogPage(c *myui.Context) {
+	var page func(*myui.Context)
+	switch st.NewTab {
+	case TabShell:
+		page = st.shellPage
+	case TabSerial:
+		page = st.serialPage
+	case TabTCP:
+		page = st.tcpPage
+	case TabSSH, TabTelnet:
+		page = st.sshPage
+	default:
+		st.pageNote(c, tabLabel(st.NewTab), T("Not built yet."))
+		return
+	}
+	if st.NewSection != "" && st.NewSection != "session" {
+		st.pageNote(c, pageLabel(st.NewSection), T("Not built yet."))
+		return
+	}
+	page(c)
 }
 
 // shellPage is the form of a shell on this machine: the program, what it
