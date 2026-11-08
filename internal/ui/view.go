@@ -61,6 +61,10 @@ func (st *State) view(c *myui.Context) {
 	c.OnShortcut(myui.Ctrl|myui.Shift, myui.KeyP, func() {
 		st.Act.Do(st.openPalette)
 	})
+	// Ctrl+Tab walks the tabs of the pane in front, the shift going back, as
+	// a browser does: the strip can be long and the pointer elsewhere.
+	c.OnShortcut(myui.Ctrl, myui.KeyTab, func() { st.Act.Do(func() { st.tabBy(1) }) })
+	c.OnShortcut(myui.Ctrl|myui.Shift, myui.KeyTab, func() { st.Act.Do(func() { st.tabBy(-1) }) })
 	// The filter has had its say by now: the terminal takes the keys back
 	// unless a dialog, a menu or the filter has them.
 	st.SearchFocused = st.HasSearchField && st.SearchField.FocusWithin()
@@ -217,6 +221,18 @@ func (st *State) paneView(c *myui.Context, i int) {
 	})
 }
 
+// tabBy brings the tab at the pointer's step in front, the tabs of the pane
+// in front going round: the last one's next is the first.
+func (st *State) tabBy(step int) {
+	p := st.PaneAt(st.Tabs.Focus)
+	if p == nil || len(p.Tabs) < 2 {
+		return
+	}
+	n := len(p.Tabs)
+	p.Current = ((p.Current+step)%n + n) % n
+	st.Act.Invalidate()
+}
+
 // tabStrip is a pane's tabs, the button that adds one, and the list of the
 // ones the strip is too narrow to show.
 func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
@@ -359,7 +375,17 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 	// no session tab is, and a click on one brings it back.
 	sel := !st.SettingsOpen && pi == st.Tabs.Focus && ti == st.PaneAt(pi).Current
 	tab := myui.Row(c).Key(s.Key()).Height(34).Shrink(0).Padding(0, 12).Gap(6).
-		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
+		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr()).MaxWidth(260)
+	// The middle button closes the tab it points at, as it does in the window
+	// this bar is copied from: a press, not a click, so a tab that shifts
+	// under the pointer does not take the wrong one.
+	tab.HandleInput(func(ev myui.InputEvent) bool {
+		if ev.Kind != myui.InputPointerDown || ev.Button != 2 {
+			return false
+		}
+		st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
+		return true
+	})
 	switch {
 	case sel:
 		// The line over the top edge is the accent, the body is the colour
@@ -383,13 +409,14 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 			ink = t.Text
 		}
 		myui.Text(c, s.TabLabel()).FontSize(12).SingleLine().TextColor(ink)
-		// Only the tab in front carries the close button: the strip is a row
-		// of what is open, not of buttons.
-		if !sel && !tab.Hovered() {
-			return
-		}
+		// The close button keeps its room on every tab and fades out on the
+		// ones behind: a button that came and went would widen the tab under
+		// the pointer as it slid along the strip.
 		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
 			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
+		if !sel && !tab.Hovered() {
+			x.Opacity(0)
+		}
 		if x.Hovered() {
 			x.Background(t.SurfacePressed)
 		}

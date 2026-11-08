@@ -48,7 +48,7 @@ internal/store, internal/i18n -> 无内部依赖
 - **没有 tab 的窗格会自动消失**：`App.afterClose`（每个关闭路径都走它）调 `Set.PrunePanes`，把空窗格从 `Layout` 里摘掉、让位给有内容的窗格；`Pane.fresh`（`Split` 置位、第一个 tab 清掉）是唯一的例外，否则刚分割出来的窗格会立刻被删。恢复工作区（`RestoreWorkspace`）末尾也 prune 一次：entry 全没了的窗格不值得恢复。
 - 工作区（`%AppData%\sshterm\workspace.json`，`internal/store/workspace.go`）只存形状与每个窗格的入口 id，**不存会话本身**；恢复时 `Session.Pane` 指明 tab 回哪个窗格（`App.openInto` → `startLocal`/`startShell`/`ConnectInto`）。
 - 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（view.go 的 `tabStrip`）。
-- **标签条是方角的分段**（`internal/ui/view.go` 的 `tabStrip` 34 高 + `tab`）：每段「（多开的入口才有）序号 + 颜色点 + 图标 + 标题」，段之间 1px `t.Border` 竖线；当前页用 `t.Background` 抬起来、顶上压 2px `t.Accent` 线（`BorderWidth(2,0,0,0)`）；**✕ 只画在当前页与悬停的那页上**（`if !sel && !tab.Hovered() { return }`）；条右端是 `+`（新建连接）与 `▾`（`list.Menu`，列出该窗格全部 tab，选中即 `st.Tabs.Focus = i; p.Current = j`）。
+- **标签条是方角的分段**（`internal/ui/view.go` 的 `tabStrip` 34 高 + `tab`）：每段「（多开的入口才有）序号 + 颜色点 + 图标 + 标题」，段之间 1px `t.Border` 竖线；当前页用 `t.Background` 抬起来、顶上压 2px `t.Accent` 线（`BorderWidth(2,0,0,0)`）；标签最大 260 宽（`MaxWidth`，长标题截断）；**每页都留出 ✕ 的位置，非当前页非悬停时 `Opacity(0)` 淡出**（不是不画——画了就消失会让悬停时整条标签变宽，DGopher 也这么做）；**中键关页**（`tab.HandleInput`，`Kind == InputPointerDown && Button == 2`，按下即 `CloseTab`）；`Ctrl+Tab` / `Ctrl+Shift+Tab` 走 `tabBy(±1)`（`internal/ui/view.go`，在该窗格内循环）；条右端是 `+`（新建连接）与 `▾`（`list.Menu`，列出该窗格全部 tab，选中即 `st.Tabs.Focus = i; p.Current = j`）。
 - **广播**（`internal/app/relay.go`）：`buildTerm` 把连接包成 `relayConn`（`raw` 是原连接），`Write` 先写 raw、再 `recordInput` 记历史、再在 `State.Broadcast` 时 `relay` 给每个窗格**当前**的会话（隐藏 tab 收不到）；`Read` 先 `feedTriggers` 再返回，触发器的模式只在这里看得见。
 - **触发器**（`internal/app/triggers.go`）：按 \n 切行的 `lineBuf` 缓存、`ansiRe` 去色、`strings.Contains` 匹配、同一 pattern 每会话 800ms 冷却（否则命令回显与输出各触发一次）。`App.trigMu` 保护 Triggers（读在终端 goroutine），`lineMu` 保护 lineBuf/fired/lastFire；视图只读 `State.Triggers`，由 `syncTriggerView` 复制。
 - **历史**（`internal/app/history.go`）：`relayConn.Write` 调 `recordInput`，按 \r/\n 切行、处理退格（0x7f/0x08）、丢掉控制字符、相邻重复不记，每会话留 `historyMax = 500` 行，存 `%AppData%\sshterm\history.json`（按 `Session.ID()` 分组）。面板 `ViewHistory` 显示最新在前，双击 `SendHistory` → `Term.Send(line + "\r")`。
@@ -165,7 +165,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 测试现状
 
-`go test ./...` 绿，139 个测试。二十一个测试文件：
+`go test ./...` 绿，140 个测试。二十一个测试文件：
 
 - `internal/app/ssh_test.go`（13 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
 - `internal/app/transfer_test.go`（3 个）：传输队列的账本——满了删最老一条已结束的、在飞的永不删（20 条在飞再加一条得 21）、`stopOn` 在 `stop()` 之后的下一次读返回 `context.Canceled`（`io.Copy` 同样停下）。
