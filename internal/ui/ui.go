@@ -48,6 +48,9 @@ type Actions interface {
 	// NewHostInGroup starts a host in the connection dialog, already in
 	// this group.
 	NewHostInGroup(group string)
+	// NewHostOfKind starts a host of one protocol tab, as the group of local
+	// shells does for the shells it holds.
+	NewHostOfKind(tab int)
 	// MoveHost puts a saved host in another group, empty for none.
 	MoveHost(id, group string) bool
 	// Ungroup moves every host of this group, and of the levels below it,

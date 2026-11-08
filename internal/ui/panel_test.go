@@ -136,8 +136,14 @@ func TestALocalRowBringsItsOwnMenu(t *testing.T) {
 		t.Fatalf("right clicking the local shell: %v", err)
 	}
 	items := tt.Menu()
-	if len(items) != 2 || items[0] != i18n.T("Open") || items[1] != i18n.T("New tab") {
-		t.Fatalf("the local shell's menu is %v, want Open and New tab", items)
+	want := []string{i18n.T("Open"), i18n.T("New tab"), i18n.T("Edit…")}
+	if len(items) != len(want) {
+		t.Fatalf("the local shell's menu is %q, want %q", items, want)
+	}
+	for i := range want {
+		if items[i] != want[i] {
+			t.Fatalf("the local shell's menu is %q, want %q (item %d)", items, want, i)
+		}
 	}
 }
 
@@ -156,13 +162,85 @@ func TestAHostInAGroupBringsItsOwnMenu(t *testing.T) {
 	}
 	items := tt.Menu()
 	// mygo lists a submenu's line as its name and then "-".
-	want := []string{i18n.T("Open"), i18n.T("Edit…"), i18n.T("Move to"), "-", i18n.T("Delete")}
+	want := []string{i18n.T("Open"), i18n.T("New tab"), i18n.T("Edit…"), i18n.T("Move to"), "-", i18n.T("Delete")}
 	if len(items) != len(want) {
 		t.Fatalf("the host's menu is %q, want %q", items, want)
 	}
 	for i := range want {
 		if items[i] != want[i] {
 			t.Fatalf("the host's menu is %q, want %q (item %d)", items, want, i)
+		}
+	}
+}
+
+// TestTheShellsGroupBringsTheGroupsMenu: the group of local shells is a
+// group like the saved ones, so its line has a group's menu and not the
+// panel's (New session), which belongs to the space below the rows.
+func TestTheShellsGroupBringsTheGroupsMenu(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
+		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
+	tt := NewPanelTesterFor(st)
+	if err := tt.RightClick(i18n.T("Shell sessions")); err != nil {
+		t.Fatalf("right clicking the shells group: %v", err)
+	}
+	items := tt.Menu()
+	want := []string{i18n.T("New connection here"), "-", i18n.T("Ungroup")}
+	if len(items) != len(want) {
+		t.Fatalf("the shells group's menu is %q, want %q", items, want)
+	}
+	for i := range want {
+		if items[i] != want[i] {
+			t.Fatalf("the shells group's menu is %q, want %q (item %d)", items, want, i)
+		}
+	}
+}
+
+// TestANewTabOnAHostRowDialsItAgain: the host menu's New tab is the double
+// click's second login, from the menu.
+func TestANewTabOnAHostRowDialsItAgain(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	act := &indexed{}
+	st := &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
+		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+		Hosts: []store.Host{{Name: "web01", Host: "10.0.0.1"}}}
+	tt := NewPanelTesterFor(st)
+	if err := tt.RightClick("web01"); err != nil {
+		t.Fatalf("right clicking web01: %v", err)
+	}
+	if err := tt.ChooseMenuItem(i18n.T("New tab")); err != nil {
+		t.Fatalf("choosing New tab: %v", err)
+	}
+	if act.connected == "" {
+		t.Fatalf("New tab dialled nothing")
+	}
+}
+
+// TestASessionRowBringsItsOwnMenu: the tabs of the Sessions view have a row
+// menu of their own, not the panel's New session.
+func TestASessionRowBringsItsOwnMenu(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewSessions,
+		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
+	st.Tabs.Add(&session.Session{Host: store.Host{Name: "web01", Host: "10.0.0.1"}})
+	tt := NewPanelTesterFor(st)
+	if err := tt.RightClick("web01"); err != nil {
+		t.Fatalf("right clicking the session row: %v", err)
+	}
+	items := tt.Menu()
+	want := []string{i18n.T("New tab"), i18n.T("Close tab")}
+	if len(items) != len(want) {
+		t.Fatalf("the session row's menu is %q, want %q", items, want)
+	}
+	for i := range want {
+		if items[i] != want[i] {
+			t.Fatalf("the session row's menu is %q, want %q (item %d)", items, want, i)
 		}
 	}
 }

@@ -26,6 +26,8 @@ type idle struct {
 	termPalette   string
 	sessionOpened bool
 	saved         store.Session
+	connected     string
+	kinded        int
 }
 
 func (i *idle) Invalidate()                  {}
@@ -39,6 +41,8 @@ func (i *idle) OpenLocal()                   { i.local = true }
 func (i *idle) OpenLocalNew()                { i.local = true }
 func (i *idle) OpenShellNew(s string)        { i.shelled = s }
 func (i *idle) HostIndex(id string) int      { return -1 }
+func (i *idle) ConnectNew(h host, pw string) { i.connected = h.ID() }
+func (i *idle) NewHostOfKind(tab int)        { i.kinded = tab }
 func (i *idle) SyncTitle(s *session.Session) {}
 func (i *idle) RememberUI()                  {}
 func (i *idle) TerminalPalette(n string)     { i.termPalette = n }

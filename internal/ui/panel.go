@@ -230,6 +230,15 @@ func (st *State) shellGroup(c *myui.Context) {
 	if row.Clicked() {
 		st.Act.Do(func() { st.Collapsed["shells"] = open })
 	}
+	// The group's menu, the same shape every group's has: a new connection in
+	// it, and dissolving it, which the built-in ones cannot.
+	row.ContextMenu(func(m *myui.Menu) {
+		if m.Item(T("New connection here")).Chosen() {
+			st.Act.Do(func() { st.Act.NewHostOfKind(TabShell) })
+		}
+		m.Separator()
+		m.Item(T("Ungroup")).Disabled(true)
+	})
 	if !open {
 		return
 	}
@@ -295,6 +304,9 @@ func (st *State) localRow(c *myui.Context) {
 		}
 		if m.Item(T("New tab")).Chosen() {
 			st.Act.Do(st.Act.OpenLocalNew)
+		}
+		if m.Item(T("Edit…")).Chosen() {
+			st.Act.Do(st.Act.OpenSessionSettings)
 		}
 	})
 }
@@ -368,17 +380,18 @@ func (st *State) groupRow(c *myui.Context, key, label string, n, depth int) {
 		myui.Text(c, label).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
 		myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
 	})
-	if key != "" {
-		row.ContextMenu(func(m *myui.Menu) {
-			if m.Item(T("New connection here")).Chosen() {
-				st.Act.Do(func() { st.Act.NewHostInGroup(key) })
-			}
-			m.Separator()
-			if m.Item(T("Ungroup")).Chosen() {
-				st.Act.Do(func() { st.Act.Ungroup(key) })
-			}
-		})
-	}
+	// Every group's menu has the same two items; a group the window made
+	// itself cannot be dissolved, so that item is grayed out instead of gone.
+	builtin := key == ""
+	row.ContextMenu(func(m *myui.Menu) {
+		if m.Item(T("New connection here")).Chosen() {
+			st.Act.Do(func() { st.Act.NewHostInGroup(key) })
+		}
+		m.Separator()
+		if m.Item(T("Ungroup")).Disabled(builtin).Chosen() {
+			st.Act.Do(func() { st.Act.Ungroup(key) })
+		}
+	})
 	if row.Clicked() {
 		st.Act.Do(func() { st.Collapsed[key] = open })
 	}
@@ -431,6 +444,9 @@ func (st *State) hostMenu(m *myui.Menu, h host) {
 				st.Act.Connect(h, "")
 			}
 		})
+	}
+	if m.Item(T("New tab")).Chosen() {
+		st.Act.Do(func() { st.Act.ConnectNew(h, "") })
 	}
 	i := st.Act.HostIndex(h.ID())
 	if i < 0 {
@@ -496,6 +512,16 @@ func (st *State) sessionList(c *myui.Context) {
 				st.PaneAt(pi).Current = ti
 			})
 		}
+		// A session row brings its own menu too, the same one its tab has
+		// in part: another login of it, or the end of it.
+		row.ContextMenu(func(m *myui.Menu) {
+			if m.Item(T("New tab")).Chosen() {
+				st.Act.Do(func() { st.Act.OpenNew(s.ID()) })
+			}
+			if m.Item(T("Close tab")).Chosen() {
+				st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
+			}
+		})
 	}
 }
 

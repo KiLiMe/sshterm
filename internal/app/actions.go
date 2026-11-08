@@ -33,6 +33,14 @@ func (a *App) NewHostInGroup(group string) {
 	a.Form.Group = group
 }
 
+// NewHostOfKind opens the connection form on the tab a group of that kind
+// holds: the shells group makes local shells, so its tab is the shell one.
+func (a *App) NewHostOfKind(tab int) {
+	a.OpenForm()
+	a.ChooseTab(tab)
+	a.Invalidate()
+}
+
 // MoveHost puts a saved host in a group, empty for none.
 func (a *App) MoveHost(id, group string) bool {
 	i := a.HostIndex(id)
