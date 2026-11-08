@@ -521,6 +521,15 @@ func (st *State) serialPage(c *myui.Context) {
 		// has something to show.
 		st.Form.Baud = "115200"
 	}
+	if st.Form.DataBits == "" {
+		st.Form.DataBits = "8"
+	}
+	if st.Form.Parity == "" {
+		st.Form.Parity = "None"
+	}
+	if st.Form.StopBits == "" {
+		st.Form.StopBits = "1"
+	}
 	myui.Form(c, func() {
 		myui.Field(c, T("Name"), func() {
 			myui.TextInput(c.Key("form-name"), &st.Form.Name).Placeholder(T("Optional"))
@@ -530,6 +539,15 @@ func (st *State) serialPage(c *myui.Context) {
 		}).Error(st.fieldErr("serial"))
 		myui.Field(c, T("Speed"), func() {
 			myui.Select(c, &st.Form.Baud, []string{"115200", "57600", "38400", "19200", "9600"}).Width(150)
+		})
+		myui.Field(c, T("Data bits"), func() {
+			myui.Select(c, &st.Form.DataBits, []string{"8", "7", "6", "5"}).Width(150)
+		})
+		myui.Field(c, T("Parity"), func() {
+			myui.Select(c, &st.Form.Parity, []string{"None", "Even", "Odd", "Mark", "Space"}).Width(150)
+		})
+		myui.Field(c, T("Stop bits"), func() {
+			myui.Select(c, &st.Form.StopBits, []string{"1", "1.5", "2"}).Width(150)
 		})
 		myui.Field(c, T("Tab colour"), func() {
 			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {

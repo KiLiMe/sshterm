@@ -336,6 +336,45 @@ func TestShellHostSurvivesTheFile(t *testing.T) {
 	}
 }
 
+// A serial host keeps the framing of its line: 8N1 unless the equipment on
+// the other end needs another, and a host saved before the fields existed
+// answers 8N1 to the helpers rather than zeroes.
+func TestSerialFramingSurvivesTheFile(t *testing.T) {
+	configDir(t)
+	f := HostsFile{Hosts: []Host{
+		{Name: "console", Protocol: "serial", Serial: "COM3", Baud: 9600,
+			SerialBits: "7", SerialParity: "Even", SerialStop: "2"},
+		{Name: "old console", Protocol: "serial", Serial: "COM4"},
+		{Name: "garbled", Protocol: "serial", Serial: "COM5",
+			SerialBits: "9", SerialParity: "weird", SerialStop: "3"},
+	}}
+	if err := SaveHosts(f); err != nil {
+		t.Fatalf("SaveHosts: %v", err)
+	}
+	got, err := LoadHosts()
+	if err != nil {
+		t.Fatalf("LoadHosts: %v", err)
+	}
+	if len(got.Hosts) != 3 {
+		t.Fatalf("hosts came back as %+v", got.Hosts)
+	}
+	h := got.Hosts[0]
+	if h.SerialDataBits() != 7 || h.SerialParityName() != "Even" || h.SerialStopName() != "2" {
+		t.Fatalf("framing came back as %+v", h)
+	}
+	if h.BaudRate() != 9600 {
+		t.Fatalf("speed came back as %d", h.BaudRate())
+	}
+	for _, h := range got.Hosts[1:] {
+		if h.SerialDataBits() != 8 || h.SerialParityName() != "None" || h.SerialStopName() != "1" {
+			t.Fatalf("%s is not 8N1: %+v", h.Name, h)
+		}
+	}
+	if got.Hosts[1].BaudRate() != 115200 {
+		t.Fatalf("a host without a speed is not 115200: %d", got.Hosts[1].BaudRate())
+	}
+}
+
 func TestVaultSealsAndOpens(t *testing.T) {
 	sealed, err := SealVault("hunter2", "s3cret")
 	if err != nil {

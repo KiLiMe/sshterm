@@ -131,9 +131,11 @@ type Form struct {
 	// session asks for, Description is a note, SFTP a toggle.
 	Color, Terminal, System, Charset, Description string
 	SFTP                                          bool
-	// Serial is the device a serial session opens and Baud its speed,
-	// as they were typed.
-	Serial, Baud string
+	// Serial is the device a serial session opens and Baud its speed, as
+	// they were typed; DataBits, Parity and StopBits are the framing of the
+	// line, which a terminal changes for equipment older than 8N1.
+	Serial, Baud               string
+	DataBits, Parity, StopBits string
 	// Forwards are the tunnels the host opens while it is connected.
 	Forwards []store.Forward
 	// Command, Args and Dir are what a local shell session runs and where

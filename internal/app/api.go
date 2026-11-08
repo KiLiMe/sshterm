@@ -1005,12 +1005,17 @@ var tools = []tool{
 			"group": prop("string", "The group."), "color": prop("string", "The tab colour."),
 			"terminal": prop("string", "The TERM."), "system": prop("string", "The system."),
 			"charset": prop("string", "The charset."), "description": prop("string", "The note."),
-			"sftp":     prop("boolean", "Whether the host wants a file browser."),
-			"forwards": prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]."),
-			"command":  prop("string", "The program of a shell session."),
-			"args":     prop("string", "What that program is started with."),
-			"dir":      prop("string", "The directory a shell session starts in."),
-			"tags":     prop("array", "The words the filter matches besides the name."),
+			"sftp":      prop("boolean", "Whether the host wants a file browser."),
+			"forwards":  prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]."),
+			"command":   prop("string", "The program of a shell session."),
+			"args":      prop("string", "What that program is started with."),
+			"dir":       prop("string", "The directory a shell session starts in."),
+			"tags":      prop("array", "The words the filter matches besides the name."),
+			"serial":    prop("string", "The device of a serial session, as COM3."),
+			"baud":      prop("integer", "Its speed, 115200 when absent."),
+			"data_bits": prop("integer", "The bits in a character, 5 to 8."),
+			"parity":    prop("string", "None, Even, Odd, Mark or Space."),
+			"stop_bits": prop("string", "1, 1.5 or 2."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			for key, field := range map[string]*string{
@@ -1027,6 +1032,21 @@ var tools = []tool{
 			}
 			if v, ok := args["port"]; ok {
 				a.Form.Port = fmt.Sprint(int(argNumber(v)))
+			}
+			if v, ok := args["serial"]; ok {
+				a.Form.Serial, _ = v.(string)
+			}
+			if v, ok := args["baud"]; ok {
+				a.Form.Baud = fmt.Sprint(int(argNumber(v)))
+			}
+			if v, ok := args["data_bits"]; ok {
+				a.Form.DataBits = fmt.Sprint(int(argNumber(v)))
+			}
+			if v, ok := args["parity"]; ok {
+				a.Form.Parity, _ = v.(string)
+			}
+			if v, ok := args["stop_bits"]; ok {
+				a.Form.StopBits, _ = v.(string)
 			}
 			if _, ok := args["sftp"]; ok {
 				a.Form.SFTP = argBool(args, "sftp")
@@ -1051,6 +1071,9 @@ var tools = []tool{
 				"charset": a.Form.Charset, "description": a.Form.Description,
 				"sftp": a.Form.SFTP, "command": a.Form.Command, "args": a.Form.Args,
 				"dir": a.Form.Dir, "tags": a.Form.Tags,
+				"serial": a.Form.Serial, "baud": a.Form.Baud,
+				"data_bits": a.Form.DataBits, "parity": a.Form.Parity,
+				"stop_bits": a.Form.StopBits,
 			}, nil
 		},
 	},
@@ -1245,7 +1268,9 @@ func (a *App) hostView(h host) map[string]any {
 		"color": h.Color, "terminal": h.Terminal, "system": h.System,
 		"charset": h.Charset, "description": h.Description, "sftp": h.SFTP,
 		"protocol": h.Protocol, "serial": h.Serial, "baud": h.Baud,
-		"command": h.Command, "args": h.Args, "dir": h.Dir, "tags": h.Tags,
+		"data_bits": h.SerialDataBits(), "parity": h.SerialParityName(),
+		"stop_bits": h.SerialStopName(),
+		"command":   h.Command, "args": h.Args, "dir": h.Dir, "tags": h.Tags,
 		"key": h.Key != "", "password": a.secretOf(h) != "",
 		"open": a.hasSession(h.ID()),
 	}

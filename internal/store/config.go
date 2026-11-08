@@ -70,6 +70,12 @@ type Host struct {
 	// "/dev/ttyUSB0", and Baud is its speed; the port field is not used.
 	Serial string `json:"serial,omitempty"`
 	Baud   int    `json:"baud,omitempty"`
+	// SerialBits, SerialParity and SerialStop are the framing, as the
+	// dialog names it; empty is eight data bits, no parity and one stop
+	// bit, which is what a terminal is on a serial line.
+	SerialBits   string `json:"serialBits,omitempty"`
+	SerialParity string `json:"serialParity,omitempty"`
+	SerialStop   string `json:"serialStop,omitempty"`
 }
 
 // Forward is one tunnel: what listens here, and what it reaches over there.
@@ -119,6 +125,40 @@ func (h Host) BaudRate() int {
 		return h.Baud
 	}
 	return 115200
+}
+
+// SerialDataBits is the size of a character on the wire: eight, because a
+// terminal is a byte machine, unless the host chose another.
+func (h Host) SerialDataBits() int {
+	switch h.SerialBits {
+	case "5":
+		return 5
+	case "6":
+		return 6
+	case "7":
+		return 7
+	}
+	return 8
+}
+
+// SerialParityName is the parity check: none unless the host chose odd,
+// even, mark or space.
+func (h Host) SerialParityName() string {
+	switch h.SerialParity {
+	case "Odd", "Even", "Mark", "Space":
+		return h.SerialParity
+	}
+	return "None"
+}
+
+// SerialStopName is the number of stop bits: one unless the host chose
+// one and a half or two.
+func (h Host) SerialStopName() string {
+	switch h.SerialStop {
+	case "1.5", "2":
+		return h.SerialStop
+	}
+	return "1"
 }
 
 // ID is what tells two hosts apart: the same address is one tab. It is

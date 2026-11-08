@@ -14,7 +14,7 @@ import (
 
 // openForm starts a new host in the form.
 func (a *App) OpenForm() {
-	a.Form = ui.Form{Port: "22", Baud: "115200"}
+	a.Form = ui.Form{Port: "22", Baud: "115200", DataBits: "8", Parity: "None", StopBits: "1"}
 	a.clearFormErr()
 	a.Edit = -1
 	a.FromManage = false
@@ -104,6 +104,15 @@ func (a *App) PickPath(field string) {
 	}()
 }
 
+// unless answers empty when v is the default, so the file keeps only the
+// framing that differs from 8N1.
+func unless(v, def string) string {
+	if v == def {
+		return ""
+	}
+	return v
+}
+
 // editHost opens the form on the host at i.
 func (a *App) EditHost(i int) {
 	h := a.Hosts[i]
@@ -112,6 +121,9 @@ func (a *App) EditHost(i int) {
 		Host:        h.Host,
 		Serial:      h.Serial,
 		Baud:        strconv.Itoa(h.BaudRate()),
+		DataBits:    strconv.Itoa(h.SerialDataBits()),
+		Parity:      h.SerialParityName(),
+		StopBits:    h.SerialStopName(),
 		Port:        strconv.Itoa(h.DialPort()),
 		User:        h.User,
 		Key:         h.Key,
@@ -261,6 +273,9 @@ func (a *App) Submit() {
 	if a.NewTab == ui.TabSerial {
 		h.Protocol = "serial"
 		h.Serial = strings.TrimSpace(a.Form.Serial)
+		h.SerialBits = unless(strings.TrimSpace(a.Form.DataBits), "8")
+		h.SerialParity = unless(strings.TrimSpace(a.Form.Parity), "None")
+		h.SerialStop = unless(strings.TrimSpace(a.Form.StopBits), "1")
 		h.Host, h.Port, h.User, h.Key = "", 0, "", ""
 		h.Terminal, h.System, h.Charset = "", "", ""
 		h.Forwards, h.SFTP, h.Secret = nil, false, ""
@@ -272,13 +287,17 @@ func (a *App) Submit() {
 			return
 		}
 	}
-	if port := strings.TrimSpace(a.Form.Port); port != "" {
-		n, err := strconv.Atoi(port)
-		if err != nil || n < 1 || n > 65535 {
-			a.failForm("port", T("Port must be a number from 1 to 65535."))
-			return
+	// The device of a serial session and the program of a shell one are not
+	// reached by a port, so the form's default 22 stays out of the file.
+	if h.Protocol != "serial" && h.Protocol != "shell" {
+		if port := strings.TrimSpace(a.Form.Port); port != "" {
+			n, err := strconv.Atoi(port)
+			if err != nil || n < 1 || n > 65535 {
+				a.failForm("port", T("Port must be a number from 1 to 65535."))
+				return
+			}
+			h.Port = n
 		}
-		h.Port = n
 	}
 	if h.Host == "" && h.Protocol != "serial" && h.Protocol != "shell" {
 		a.failForm("host", T("Host is required."))
