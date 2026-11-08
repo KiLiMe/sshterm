@@ -79,12 +79,13 @@
 - [x] 本地终端可保存成 host（程序/参数/工作目录/标签，见 AGENTS.md「本地终端也是一种 host」）
 - [ ] 标签栏与按标签分组：`Host.Tags` 目前只参与筛选
 - [x] 文件浏览器（面板文件视图）
-- [ ] 3.1 真会话树 — 现在只是按 `Group` 平铺分组（`panel.go` 的
-      `hostTree`），要改成可折叠、可多级、可拖拽归类的树；
-      数据侧 `Host.Group` 改成 `Host.Path []string` 或 `"a/b"` 字符串
+- [x] 3.1 会话树 — `Host.Group` 用 `>` 分层（`prod>web`），`panel.go` 的
+      `groupRows` 递归画、`State.Collapsed` 折叠、组菜单与 `hosts.move`
+      归类（`148ea2d`、`cf52fc8`）；**还差拖拽归类**，数据侧仍是字符串
 - [ ] 3.2 布局预设 — 保存若干份 `layout.Node`，`layout.split` 之上加
       `layouts.list/save/apply`
-- [ ] 3.3 标签页备注与颜色 — 右键 tab 改名、上色，颜色进 workspace
+- [x] 3.3 标签页颜色 — 右键 tab 的「标签页颜色」（`sessions.colour`，写回
+      hosts.json）；**改名还没做**
 
 验收：新建一个「生产」分组，把三台机器拖进去，折叠后只剩一行。
 
@@ -123,7 +124,7 @@
 
 1. 1.1 Tab 补全（半小时，卡点已定位）
 2. 1.2 输出搜索（半天，用户最常要的）
-3. 3.1 会话树（半天，视觉上最像「IDE」的一块）
+3. 3.1 只剩拖拽归类（半天，视觉上最像「IDE」的一块只剩这一个口）
 4. 2.1 Zmodem（一天，协议活）
 5. 4.1 ssh-agent（半天，解锁一批现有功能）
 6. 其余按需

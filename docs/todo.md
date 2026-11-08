@@ -15,7 +15,7 @@
   之后输入行凭空多出几个字符（`uname` → `ere`，`echo comp` →
   `n-hello`），`log.Printf` 一次都没打印。
 - 已知事实：
-  - `sessions.input` 走 `s.Term.Send([]byte(text))`（`internal/app/api.go:269`）
+  - `sessions.input` 走 `s.Term.Send([]byte(text))`（`internal/app/api.go:296`）
   - `Terminal.Send` 是 `t.in.push(...)`（`mygo@v0.7.4/plugins/terminal/terminal.go:1062`），
     队列线程 `inputQueue.run` 把每项写进 `t.src`
   - `t.src = opts.Conn`（同文件 `terminal.go:654`），理论上是我们的
@@ -70,7 +70,7 @@
 | 串口固定 8N1 与六档速率 | 对话框只给了速率 | `internal/ui/dialogs.go` 的 `serialPage` |
 | 没开保管库时密码用 DPAPI | Windows 账户绑定，换账户读不出 | `internal/store/secret_windows.go` |
 | 主密码只在内存里 | 关窗即失效，每次启动都要输 | `internal/app/vault.go` |
-| 历史 500 行上限、文件搜索深度 4 / 300 命中 | 硬编码，够用但不可调 | `history.go` `historyMax`、`files.go` `searchMax` |
+| 历史 500 行上限、文件搜索深度 4 / 300 命中 / 3000 次访问 | 硬编码，够用但不可调 | `history.go` `historyMax`、`files.go` `searchMax`/`searchDepth`/`searchVisit` |
 | 中文漏翻会显示英文 | 故意的：`i18n.go` 查不到就返回原文 | `internal/i18n/i18n.go` |
 | 窗口大小不记忆 | 未做 | `docs/roadmap.md` 阶段 5 |
 | 面板一次只能看一个视图 | `PanelView` 是单值 | `internal/ui/ui.go` |
