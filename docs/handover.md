@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 120 个测试，全绿是底线
+go test ./...                                   # 127 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -37,42 +37,47 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 | 视图 → 主题 / 终端主题（九个家族 × 深/浅，`Default` 跟系统；终端可另挑一套，默认跟窗口） | 菜单或 设置 → 主题 | `internal/ui/themes.go` 的 `families`/`TerminalTheme`、`view()` 第一句的 `c.SetTheme`、`Act.Palette` |
 | 界面配置（面板位置与开关、视图、轨道关掉的按钮）落 `settings.json` 的 `ui` | — | `App.RememberUI`、`ui.ViewName`/`ParseView`/`RailSlotName` |
 | 标签条是方角分段（序号+图标+标题，当前页顶部 2px accent 线，✕ 只在当前/悬停页，右端 + 与 ▾ 列表） | — | `internal/ui/view.go` 的 `tabStrip`/`tab` |
+| SSH 算法按主机选（KEX/MAC/Cipher/HostKey，逗号分隔、提交前对 `ssh.SupportedAlgorithms()` 校验，错了把对话框切到 SSH 页） | 新建会话 → SSH 页 或 `hosts.add {kex…}` | `internal/app/ssh.go` 的 `algorithmList`/`checkAlgorithms`/`dialClient`、`internal/ui/dialogs.go` 的 `algorithmFields` |
+| 响铃开关（`settings.json` 的 `bell`，`ringBell` 走 `user32!MessageBeep`） | 设置 → 常规 → 终端 → 响铃 | `internal/app/bell.go`、`buildTerm` 的 `OnBell` |
+| 会话日志（每会话一个文件，`%AppData%\sshterm\logs`，本地 shell 不记） | 设置 → 常规 → 日志 | `internal/app/log.go`、`buildTerm` 里的 `logConn` |
 | 让面板什么都不显示、只看终端 | 视图 → 面板 → 再点一次勾着的视图（或左轨按钮） | `ui/menu.go` 的 `panelMenu`/`menuBeside` |
 
-提交号从 `6698826` 到 `8aa1257`，`git log --oneline` 一眼能看完，每条都写了行为变化。
+提交号从 `6698826` 到 `2784c38`，`git log --oneline` 一眼能看完，每条都写了行为变化。
 
 ---
 
 ## 2. 代码地图（行数，2026-11-08 实测）
 
 ```
-internal/ui/dialogs.go        789   连接/管理/密码/防提示/解锁卡片 + 五个协议页（左树只有「会话/终端」）
+internal/ui/dialogs.go        820   连接/管理/密码/防提示/解锁卡片 + 五个协议页（左树只有「会话/终端」）
 internal/session/session.go   773   Pane/Tab/Set 模型（窗格、树、快照）
-internal/ui/settings.go       263   设置页（左标分区、五张卡、取消/应用/确定）
-internal/ui/ui.go             613   State/Actions/Form/面板过滤排序与分组树
+internal/ui/settings.go       275   设置页（左标分区、六张卡、取消/应用/确定）
+internal/ui/ui.go             684   State/Actions/Form/面板过滤排序与分组树
 internal/ui/panel.go          489   会话树（递归画组）、文件/片段/触发器/历史视图外壳
-internal/app/actions.go       511   ui.Actions 的实现
-internal/app/ssh.go           407   ~/.ssh/config、拨号、host key、ProxyJump
+internal/app/actions.go       671   ui.Actions 的实现
+internal/app/ssh.go           466   ~/.ssh/config、拨号、host key、ProxyJump
 internal/ui/menu.go           413   菜单栏（会话/视图/帮助）、弹出菜单、子菜单（menuBeside）
 internal/ui/view.go           435   一帧的布局（nodeView 递归画树、dockRow、tabStrip + tab + tabMenu）
 internal/ui/palette.go        174   命令面板（commands/paletteHits/palette、分组、8 行 listRow、跟随选中项滚动）
 internal/ui/session.go          99   会话设置对话框（路径/参数/目录/标签）
 internal/ui/themes.go         365   窗口与终端主题（families/palettes/recolor/windowTheme/themeMenu/terminalMenu/settingsPalette/TerminalTheme）
-internal/app/conn.go          390   start/buildTerm + 五种协议的 connect 分支
+internal/app/conn.go          432   start/buildTerm + 五种协议的 connect 分支
 internal/app/files.go         337   目录清单、搜索、SFTP 客户端缓存
-internal/app/api.go           370   工具注册表（joinTools）、findTool/call/onUI、uiState/hostView
-internal/app/api_windowtools.go 293 settings/menu/dialog/form 四个域的工具
+internal/app/api.go           380   工具注册表（joinTools）、findTool/call/onUI、uiState/hostView
+internal/app/api_windowtools.go 381 settings/menu/dialog/form 四个域的工具
 internal/app/api_sessions.go  166   会话域的工具
 internal/layout/layout.go     232   折分树（JSON 即存盘格式）
 internal/app/triggers.go      210   输出模式 → 自动输入
 internal/app/forward.go       217   -L 隧道与 -D 的 SOCKS5（direct/socks/carry）
-internal/store/config.go      247   hosts.json
-internal/store/settings.go    130   settings.json（含 palette/font/termTheme）
+internal/store/config.go      256   hosts.json
+internal/store/settings.go    155   settings.json（含 palette/font/termTheme）
 internal/store/file.go         50   dataPath/readJSON/writeJSON
+internal/app/bell.go            23   响铃（MessageBeep）
+internal/app/log.go             94   会话日志（logConn）
 internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设置分区）
 ```
 
-全仓 Go 代码 15088 行、82 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
+全仓 Go 代码 16198 行、88 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
 
 ---
 

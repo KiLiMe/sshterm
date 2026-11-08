@@ -107,6 +107,7 @@
       `forwarder.serve` 分流到 `direct`/`socks`，`socksTarget` 读握手与 CONNECT（无认证，
       只 CONNECT），`socksAddr` 认 IPv4/域名/IPv6；对话框每行可加代理（`+ Add SOCKS proxy`），
       工具 `forwards.add {socks: true}`、`forwards.list` 带 `socks`/`label`
+- [x] 4.5 SSH 算法按主机选 — `Host.Kex`/`Mac`/`Cipher`/`HostKey`（逗号分隔、按顺序），`internal/app/ssh.go` 的 `algorithmList` 填进 `ssh.ClientConfig` 的 `KeyExchanges`/`Ciphers`/`MACs` 与 `HostKeyAlgorithms`，提交前用 `checkAlgorithms` 对 `ssh.SupportedAlgorithms()` 校验（库对不认识的名字是静默丢弃），错了把对话框切到 SSH 页
 - [ ] 4.3 跳板机的密码 — 现在 `ProxyJump` 只能用无口令密钥
 - [x] 4.4 串口参数 — 数据位 5–8、校验 None/Even/Odd/Mark/Space、
       停止位 1/1.5/2 都进了对话框，存进 `Host.SerialBits`/`SerialParity`/
@@ -128,6 +129,8 @@
 - [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外加 `Default`（跟系统）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`。**终端默认跟着窗口主题，也可另选一套**：`ui.TerminalTheme(key)` 给出同家族的背景/前景/光标与十六色（`ansi` 表）；`视图 → 终端主题 ▸` 与设置里的「终端配色」写 `settings.json` 的 `termPalette`（首项「跟随窗口主题」= 空），`termLook()` 的优先级是 `termPalette` → `termTheme` 三档 → 窗口的 `palette`，`Act.Palette`/`Act.TerminalPalette` 都即时 `applyLook()`
       **没做**：自定义主题（用户自备 JSON）
 - [x] **界面配置保存** — 面板的位置与开关、面板的视图、轨道上关掉的按钮存进 `settings.json` 的 `ui`（`App.RememberUI()` 在每次工具调用后与关窗时写，UI 改动调 `st.rememberChrome()`），启动时 `newApp` 回灌；主题与字体本来就在 `settings.json`
+- [x] **响铃开关** — `settings.json` 的 `bell`（空/`sound`，`none` 静音），`buildTerm` 的 `terminal.Options.OnBell` → `a.Do` → `ringBell()`（`user32!MessageBeep`，无 cgo）；设置 → 常规 → 终端 → 响铃
+- [x] **会话日志** — `settings.json` 的 `log`/`logDir`（空则 `%AppData%\sshterm\logs`），`buildTerm` 把 `Conn` 包进 `internal/app/log.go` 的 `logConn`（在 relay 外面，广播写出去的不记），每会话一个 `名字-yyyymmdd-hhmmss.log`；本地 shell 没有可读管道，不记
 - [ ] 快捷键表与自定义（现在散在 `menu.go` 与 `view.go`）
 - [ ] 多窗口（现在是单实例单窗口，`State` 全局单例）
 - [ ] 首次启动的引导（现在直接空窗口）
