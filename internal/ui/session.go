@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"strconv"
 	"strings"
 
 	"sshterm/internal/store"
@@ -9,37 +8,17 @@ import (
 	myui "github.com/egoist/mygo/ui"
 )
 
-// sessionTab is the session settings' tab of the strip, drawn whether they
-// are in front or not: their ✕ puts them away without keeping the edit.
+// sessionTab is the session settings' tab of the strip: the settings are
+// one more card open beside the sessions, and their ✕ puts them away
+// without keeping the edit.
 func (st *State) sessionTab(c *myui.Context) {
 	t := c.Theme()
-	sel := st.SessionOpen
-	n := 1
-	if p := st.PaneAt(st.Tabs.Focus); p != nil {
-		n = len(p.Tabs) + 1
-		if st.SettingsOpen {
-			n++
-		}
-	}
 	tab := myui.Row(c).Key("session-tab").Height(34).Shrink(0).Padding(0, 12).Gap(6).
 		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(T("Session settings")).
-		BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
-	if sel {
-		tab.Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
-	} else if tab.Hovered() {
-		tab.Background(t.SurfaceHover)
-	}
+		Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
 	tab.Children(func() {
-		myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
-		myui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(12, 12).TextColor(t.TextMuted)
-		ink := t.TextMuted
-		if sel {
-			ink = t.Text
-		}
-		myui.Text(c, T("Session settings")).FontSize(12).SingleLine().TextColor(ink)
-		if !sel && !tab.Hovered() {
-			return
-		}
+		myui.Icon(c, iconTermOn.svg).Size(12, 12).TextColor(t.TextMuted)
+		myui.Text(c, T("Session settings")).FontSize(12).SingleLine().TextColor(t.Text)
 		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
 			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
 		if x.Hovered() {
@@ -52,12 +31,6 @@ func (st *State) sessionTab(c *myui.Context) {
 			st.Act.Do(func() { st.SessionOpen = false })
 		}
 	})
-	if tab.Clicked() {
-		st.Act.Do(func() {
-			st.SettingsOpen = false
-			st.SessionOpen = true
-		})
-	}
 }
 
 // sessionPage is 会话 → 首选项 → 会话设置: the terminal the window opens for

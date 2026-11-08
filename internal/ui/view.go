@@ -110,15 +110,16 @@ func (st *State) work(c *myui.Context) {
 		return
 	}
 	t := c.Theme()
+	// One card at a time, and only its own tab: a strip that named both
+	// would say both are open, which they are not.
 	myui.Column(c).Fill().Background(t.Background).Children(func() {
-		switch {
-		case st.SettingsOpen:
-			st.tabStrip(c, st.Tabs.Focus, func() { st.settingsTab(c) }, func() { st.sessionTab(c) })
+		if st.SettingsOpen {
+			st.tabStrip(c, st.Tabs.Focus, func() { st.settingsTab(c) })
 			st.settingsPage(c)
-		default:
-			st.tabStrip(c, st.Tabs.Focus, func() { st.settingsTab(c) }, func() { st.sessionTab(c) })
-			st.sessionPage(c)
+			return
 		}
+		st.tabStrip(c, st.Tabs.Focus, func() { st.sessionTab(c) })
+		st.sessionPage(c)
 	})
 }
 

@@ -134,15 +134,10 @@ func (st *State) CloseSettings(keep bool) {
 // session's tab puts that one in front again (view.go's tab does that).
 func (st *State) settingsTab(c *myui.Context) {
 	t := c.Theme()
-	n := 1
-	if p := st.PaneAt(st.Tabs.Focus); p != nil {
-		n = len(p.Tabs) + 1
-	}
 	tab := myui.Row(c).Key("settings-tab").Height(34).Shrink(0).Padding(0, 12).Gap(6).
 		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(T("Settings")).
 		Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
 	tab.Children(func() {
-		myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
 		myui.Icon(c, iconGearOn.svg).Size(12, 12).TextColor(t.TextMuted)
 		myui.Text(c, T("Settings")).FontSize(12).SingleLine().TextColor(t.Text)
 		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
@@ -157,12 +152,6 @@ func (st *State) settingsTab(c *myui.Context) {
 			st.CloseSettings(true)
 		}
 	})
-	if tab.Clicked() {
-		st.Act.Do(func() {
-			st.SessionOpen = false
-			st.SettingsOpen = true
-		})
-	}
 }
 
 // settingsCard is one boxed group of settings, the title above its fields.

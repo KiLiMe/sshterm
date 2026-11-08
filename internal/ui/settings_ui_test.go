@@ -91,8 +91,9 @@ func TestTheSettingsLeaveThePanelBe(t *testing.T) {
 	}
 }
 
-// TestTheSessionSettingsAreATabToo: 会话设置 is a tab of the same strip, and
-// the settings' tab is one click from it.
+// TestTheSessionSettingsAreATabToo: 会话设置 is a tab of the same strip, the
+// only card one: the settings' tab is not beside it, so that a strip never
+// says two cards are open.
 func TestTheSessionSettingsAreATabToo(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
@@ -101,17 +102,12 @@ func TestTheSessionSettingsAreATabToo(t *testing.T) {
 	st := &State{Act: act, Tabs: session.New(), SessionOpen: true, MenuOpen: -1, MenuSub: -1}
 	st.Tabs.Add(shellSession("one"))
 	tt := myui.NewTester(func(c *myui.Context) { st.view(c) }, 900, 600)
-	for _, want := range []string{"one", i18n.T("Session settings"), i18n.T("Settings")} {
+	for _, want := range []string{"one", i18n.T("Session settings")} {
 		if !tt.HasText(want) {
 			t.Fatalf("the strip has no %q: %q", want, tt.Texts())
 		}
 	}
-	r, ok := tt.Find(i18n.T("Settings"))
-	if !ok {
-		t.Fatalf("no settings tab: %q", tt.Texts())
-	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-	if !st.SettingsOpen || st.SessionOpen {
-		t.Fatalf("the settings' tab left open=%v session=%v", st.SettingsOpen, st.SessionOpen)
+	if countOf(tt.Texts(), i18n.T("Settings")) > 0 {
+		t.Fatalf("the settings' tab is beside the session settings: %q", tt.Texts())
 	}
 }
