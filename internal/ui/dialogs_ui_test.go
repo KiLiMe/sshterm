@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"sshterm/internal/i18n"
 	"sshterm/internal/session"
 	"sshterm/internal/store"
 )
@@ -31,5 +32,68 @@ func TestSSHPageShowsAProxyAsAProxy(t *testing.T) {
 	}
 	if arrows != 1 {
 		t.Fatalf("%d arrows on the page, wanted one", arrows)
+	}
+}
+
+// TestTheDialogTreeListsOnlyPagesThatWork: the tree offers the session and,
+// for an SSH host, the terminal it is told about. Pages that would only say
+// "Not built yet" are not listed at all.
+func TestTheDialogTreeListsOnlyPagesThatWork(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH, NewSection: "session"}
+	tt := ui.NewTester(func(c *ui.Context) { st.dialogTree(c) }, 240, 400)
+	for _, want := range []string{i18n.T("Session"), i18n.T("Terminal")} {
+		if !tt.HasText(want) {
+			t.Fatalf("the tree has no %q", want)
+		}
+	}
+	for _, gone := range []string{i18n.T("Keyboard"), i18n.T("Bell"), i18n.T("Proxy")} {
+		if tt.HasText(gone) {
+			t.Fatalf("the tree still promises %q", gone)
+		}
+	}
+	// A shell on this machine is told no terminal, so it gets no page.
+	shell := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabShell, NewSection: "session"}
+	stt := ui.NewTester(func(c *ui.Context) { shell.dialogTree(c) }, 240, 400)
+	if stt.HasText(i18n.T("Terminal")) {
+		t.Fatal("a shell is offered a terminal page")
+	}
+}
+
+// TestTheTerminalPageIsTheServersTerm: the page holds the TERM the server is
+// told, and nothing that only looks like a setting.
+func TestTheTerminalPageIsTheServersTerm(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH, NewSection: "terminal"}
+	tt := ui.NewTester(func(c *ui.Context) { st.dialogPage(c) }, 700, 500)
+	if !tt.HasText(i18n.T("What the server is told TERM is.")) {
+		t.Fatal("the terminal page does not say what the field does")
+	}
+	if tt.HasText(i18n.T("Charset")) || tt.HasText(i18n.T("System")) {
+		t.Fatal("the terminal page offers settings nothing acts on")
+	}
+}
+
+// TestTelnetTakesItsOwnPort: turning to telnet brings 23 with it, unless the
+// user wrote a port of their own.
+func TestTelnetTakesItsOwnPort(t *testing.T) {
+	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH}
+	st.Form.Port = "22"
+	st.ChooseTab(TabTelnet)
+	if st.Form.Port != "23" {
+		t.Fatalf("telnet came up on %q, wanted 23", st.Form.Port)
+	}
+	st.Form.Port = "2323"
+	st.ChooseTab(TabSSH)
+	if st.Form.Port != "2323" {
+		t.Fatalf("a port the user wrote changed to %q", st.Form.Port)
+	}
+	st.ChooseTab(TabTCP)
+	if st.Form.Port != "2323" {
+		t.Fatalf("a plain socket dropped the port: %q", st.Form.Port)
 	}
 }

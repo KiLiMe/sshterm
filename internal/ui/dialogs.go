@@ -219,44 +219,24 @@ func (st *State) dialogTabs(c *myui.Context) {
 				myui.Text(c, name).FontSize(12).TextColor(ink)
 			})
 			if tab.Clicked() {
-				st.Act.Do(func() { st.NewTab = i })
+				st.Act.Do(func() { st.ChooseTab(i) })
 			}
 		}
 	})
 }
 
-// page is one line of the dialog's tree: a page the right side shows, or
-// a heading that only groups the pages under it.
+// page is one line of the dialog's tree: a page the right side shows.
 type page struct {
 	key   string
 	label string
-	depth int
-	head  bool
 }
 
 // pages is the tree of the new-session dialog, as the dialog shows it.
+// Only pages that hold something are listed: a heading over a page that
+// says "Not built yet" is a promise the window does not keep.
 var pages = []page{
 	{key: "session", label: "Session"},
-	{key: "terminal", label: "Terminal", head: true},
-	{key: "bell", label: "Bell", depth: 1},
-	{key: "mode", label: "Mode", depth: 1},
-	{key: "keyboard", label: "Keyboard", depth: 1},
-	{key: "security", label: "Security", depth: 1},
-	{key: "log", label: "Log", depth: 1},
-	{key: "window", label: "Window", head: true},
-	{key: "selection", label: "Selection", depth: 1},
-	{key: "ssh", label: "SSH", head: true},
-	{key: "connection", label: "Connection", depth: 1},
-	{key: "proxy", label: "Proxy", depth: 1},
-	{key: "auth", label: "Authentication", depth: 1},
-	{key: "agent", label: "Agent", depth: 1},
-	{key: "password", label: "Password", depth: 1},
-	{key: "kex", label: "Key exchange", depth: 1},
-	{key: "mac", label: "MAC hash", depth: 1},
-	{key: "pubkey", label: "Public key", depth: 1},
-	{key: "sftp", label: "SFTP", depth: 1},
-	{key: "x11", label: "X11", depth: 1},
-	{key: "modem", label: "X/Y/Z Modem", depth: 1},
+	{key: "terminal", label: "Terminal"},
 }
 
 // dialogTree is the left side of the dialog: the pages of the session.
@@ -266,45 +246,27 @@ func (st *State) dialogTree(c *myui.Context) {
 		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
 		myui.Scroll(c).Grow(1).Children(func() {
 			myui.Column(c).Padding(8, 10).Gap(1).Children(func() {
-				// The SSH pages are no part of a shell on this machine, a
-				// device or a plain socket: they are left out.
-				inSSH := false
 				for _, p := range pages {
 					p := p
-					if p.key == "ssh" {
-						inSSH = true
-					}
-					if inSSH && st.NewTab != TabSSH {
+					// The terminal page belongs to an SSH session only: a
+					// shell runs here, a device answers, a socket speaks no
+					// protocol, and telnet is told nothing but the size.
+					if p.key == "terminal" && !st.hasTerminal() {
 						continue
 					}
 					row := myui.Row(c).Key("page:"+p.key).Height(26).Shrink(0).Gap(6).Radius(5).
-						Padding(0, 8).AlignItems(myui.Center)
-					if p.depth > 0 {
-						row.PaddingStart(22)
-					}
+						Padding(0, 8).AlignItems(myui.Center).Cursor(myui.CursorPointer)
 					sel := st.NewSection == p.key
 					switch {
 					case sel:
 						row.Background(t.Selection)
-					case row.Hovered() && !p.head:
+					case row.Hovered():
 						row.Background(t.SurfaceHover)
 					}
-					if p.head {
-						row.Cursor(myui.CursorDefault)
-					} else {
-						row.Cursor(myui.CursorPointer)
-					}
 					row.Children(func() {
-						if p.head {
-							myui.Icon(c, iconDown.svg).Size(12, 12).TextColor(t.TextMuted)
-						}
-						ink := t.Text
-						if p.head {
-							ink = t.TextMuted
-						}
-						myui.Text(c, T(p.label)).FontSize(12).TextColor(ink).SingleLine()
+						myui.Text(c, T(p.label)).FontSize(12).TextColor(t.Text).SingleLine()
 					})
-					if !p.head && row.Clicked() {
+					if row.Clicked() {
 						st.Act.Do(func() { st.NewSection = p.key })
 					}
 				}
@@ -319,14 +281,13 @@ func (st *State) sshPage(c *myui.Context) {
 	myui.Form(c, func() {
 		st.nameHostPort(c)
 		st.colorGroup(c)
+		st.tagsField(c)
+		st.descriptionField(c)
 		if st.NewTab == TabTelnet {
-			st.tagsField(c)
-			st.descriptionField(c)
 			myui.Text(c, T("Telnet sends what you type in the clear.")).FontSize(11).
 				TextColor(c.Theme().TextMuted)
 			return
 		}
-		st.terminalFields(c)
 		st.sftpField(c)
 		st.forwardsField(c)
 		st.credentialFields(c)
@@ -371,27 +332,20 @@ func (st *State) descriptionField(c *myui.Context) {
 	})
 }
 
-// terminalFields is what the terminal is told the far side is, and the
-// tags the host is found by.
+// terminalFields is what the server is told the terminal is. System and
+// charset are remembered on the host but nothing acts on them, so they are
+// not offered until something does.
 func (st *State) terminalFields(c *myui.Context) {
 	myui.Field(c, T("Terminal"), func() {
 		myui.TextInput(c.Key("form-terminal"), &st.Form.Terminal).Placeholder("xterm-256color")
-	})
-	myui.Field(c, T("System"), func() {
-		myui.TextInput(c.Key("form-system"), &st.Form.System).Placeholder("linux")
-	})
-	myui.Field(c, T("Charset"), func() {
-		myui.TextInput(c.Key("form-charset"), &st.Form.Charset).Placeholder("UTF-8")
-	})
-	st.tagsField(c)
-	st.descriptionField(c)
+	}).Description(T("What the server is told TERM is."))
 }
 
 // sftpField is the switch that half-promises a file browser.
 func (st *State) sftpField(c *myui.Context) {
 	myui.Field(c, T("SFTP"), func() {
 		myui.Checkbox(c, &st.Form.SFTP, T("Show a file browser for this host"))
-	}).Description(T("Remembered; the browser is not written yet."))
+	}).Description(T("Browses this host's files in the Files view."))
 }
 
 // forwardsField is the tunnels of the host: a port on this machine and the
@@ -465,12 +419,20 @@ func (st *State) dialogPage(c *myui.Context) {
 		st.pageNote(c, tabLabel(st.NewTab), T("Not built yet."))
 		return
 	}
+	if st.NewSection == "terminal" && st.hasTerminal() {
+		st.terminalFields(c)
+		return
+	}
 	if st.NewSection != "" && st.NewSection != "session" {
 		st.pageNote(c, pageLabel(st.NewSection), T("Not built yet."))
 		return
 	}
 	page(c)
 }
+
+// hasTerminal tells whether a kind of session is told what terminal it is:
+// the SSH server is, and nothing else in this dialog is.
+func (st *State) hasTerminal() bool { return st.NewTab == TabSSH }
 
 // shellPage is the form of a shell on this machine: the program, what it
 // is started with and where, and nothing of a host reached over a network.
@@ -678,7 +640,34 @@ func (st *State) pageNote(c *myui.Context, title, note string) {
 	})
 }
 
-// tabLabel is what a kind of session is called in the dialog's tabs.
+// ChooseTab turns the dialog to a kind of session, and takes the port
+// along with it: a telnet host answers on 23 unless the user said another.
+func (st *State) ChooseTab(tab int) {
+	was := st.NewTab
+	st.NewTab = tab
+	// A port that is the old kind's default is not a choice the user
+	// made, so the new kind brings its own.
+	if st.Form.Port == "" || st.Form.Port == TabPort(was) {
+		st.Form.Port = TabPort(tab)
+	}
+	// The page the user was on may be none of the new kind's: a shell has
+	// no terminal page, so turning to one puts them back on the session.
+	if st.NewSection == "terminal" && !st.hasTerminal() {
+		st.NewSection = "session"
+	}
+}
+
+// TabPort is the port a kind of session answers on when it is not said.
+// A plain socket has none to guess: its placeholder shows an example.
+func TabPort(tab int) string {
+	switch tab {
+	case TabTelnet:
+		return "23"
+	case TabTCP:
+		return ""
+	}
+	return "22"
+}
 func tabLabel(tab int) string {
 	switch tab {
 	case TabShell:

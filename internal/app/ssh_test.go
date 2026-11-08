@@ -166,3 +166,14 @@ func TestSSHConfigValueIsNotTheDefault(t *testing.T) {
 		t.Fatalf("sshValue gave %q for a setting the file does not have", got)
 	}
 }
+
+// TestThePTYTakesTheHostsTerm: what the dialog's Terminal page says is what
+// the server is told, and the window's own name when it says nothing.
+func TestThePTYTakesTheHostsTerm(t *testing.T) {
+	if got := ptyTerm(""); got != "xterm-256color" {
+		t.Fatalf("an empty TERM became %q", got)
+	}
+	if got := ptyTerm("  screen-256color "); got != "screen-256color" {
+		t.Fatalf("the host's TERM was not kept: %q", got)
+	}
+}

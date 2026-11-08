@@ -170,15 +170,15 @@ var apiWindowtools = []tool{
 				a.OpenForm()
 				switch argStr(args, "tab") {
 				case "shell":
-					a.NewTab = ui.TabShell
+					a.ChooseTab(ui.TabShell)
 				case "ssh":
-					a.NewTab = ui.TabSSH
+					a.ChooseTab(ui.TabSSH)
 				case "telnet":
-					a.NewTab = ui.TabTelnet
+					a.ChooseTab(ui.TabTelnet)
 				case "serial":
-					a.NewTab = ui.TabSerial
+					a.ChooseTab(ui.TabSerial)
 				case "tcp":
-					a.NewTab = ui.TabTCP
+					a.ChooseTab(ui.TabTCP)
 				}
 			case "manage":
 				a.OpenManage()

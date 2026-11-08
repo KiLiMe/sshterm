@@ -83,10 +83,6 @@ func (st *State) panelBody(c *myui.Context) {
 		if m.Item(T("New session (N)")).Chosen() {
 			st.Act.Do(st.Act.OpenForm)
 		}
-		m.Submenu(T("Import (I)"), func(m *myui.Menu) {
-			m.Item(T("From ~/.ssh/config")).Disabled(true)
-			m.Item(T("From PuTTY")).Disabled(true)
-		})
 	}).Children(func() {
 		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
 			if st.PanelView == ViewSessions {
@@ -291,7 +287,7 @@ func (st *State) localRow(c *myui.Context) {
 	case row.Clicked():
 		st.Act.Do(func() { st.Selected = store.LocalID })
 	}
-	// A row always brings its own menu: the panel's (New session, Import)
+	// A row always brings its own menu: the panel's (New session)
 	// belongs to the space below the rows, not to a row one right clicks.
 	row.ContextMenu(func(m *myui.Menu) {
 		if m.Item(T("Open")).Chosen() {

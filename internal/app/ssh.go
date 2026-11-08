@@ -29,6 +29,9 @@ type config struct {
 	Port            int
 	Jump            string
 	InsecureHostKey bool
+	// Term is the TERM the server is told it is talking to; empty means
+	// the terminal this window is.
+	Term string
 }
 
 // sshConn adapts an SSH session to what the terminal plugin reads and
@@ -98,7 +101,7 @@ func dial(cfg config) (*sshConn, error) {
 		ssh.TTY_OP_ISPEED: 14400,
 		ssh.TTY_OP_OSPEED: 14400,
 	}
-	if err := sess.RequestPty("xterm-256color", 24, 80, modes); err != nil {
+	if err := sess.RequestPty(ptyTerm(cfg.Term), 24, 80, modes); err != nil {
 		client.Close()
 		return nil, fmt.Errorf("pty: %w", err)
 	}
@@ -107,6 +110,15 @@ func dial(cfg config) (*sshConn, error) {
 		return nil, fmt.Errorf("shell: %w", err)
 	}
 	return &sshConn{sess: sess, in: in, out: out, client: client, jump: jump}, nil
+}
+
+// ptyTerm is what the server is told TERM is: what the host asks for, or
+// the terminal this window is.
+func ptyTerm(want string) string {
+	if want = strings.TrimSpace(want); want != "" {
+		return want
+	}
+	return "xterm-256color"
 }
 
 // dialClient connects, through the jump host when ~/.ssh/config names a

@@ -123,8 +123,8 @@ func TestRailDropsAPlainButtonThatIsOff(t *testing.T) {
 }
 
 // TestALocalRowBringsItsOwnMenu: right clicking the local shell's row shows
-// that row's menu, not the panel's (New session, Import) — the latter is for
-// the space below the rows.
+// that row's menu, not the panel's (New session) — the latter is for the
+// space below the rows.
 func TestALocalRowBringsItsOwnMenu(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")

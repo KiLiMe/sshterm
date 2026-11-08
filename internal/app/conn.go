@@ -383,6 +383,8 @@ func sshConfigOf(h host, password string, insecure bool) config {
 		Key:             h.Key,
 		Password:        password,
 		InsecureHostKey: insecure,
+		// What the dialog's Terminal page says the server is talking to.
+		Term: h.Terminal,
 	}
 }
 
