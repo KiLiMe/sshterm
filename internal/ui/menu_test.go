@@ -33,6 +33,8 @@ type idle struct {
 	sent          string
 	down          string
 	up            bool
+	renamed       string
+	renamedSaved  bool
 }
 
 func (i *idle) Invalidate()                  {}
@@ -58,6 +60,9 @@ func (i *idle) Split(sideBySide bool) {
 func (i *idle) Do(fn func()) {
 	fn()
 }
+func (i *idle) OpenRename(key string)   { i.renamed = key }
+func (i *idle) SaveRename()             { i.renamedSaved = true }
+func (i *idle) CloseRename()            {}
 func (i *idle) RunSnippet(n int)        { i.ran = n }
 func (i *idle) DeleteSnippet(n int)     { i.removed = n }
 func (i *idle) DeleteTrigger(n int)     { i.removed = n }

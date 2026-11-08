@@ -74,3 +74,31 @@ func TestMovingATabKeepsTheFrontOne(t *testing.T) {
 		t.Fatalf("the tab in front is %q, want three", p.At().Host.Name)
 	}
 }
+
+// TestRenamingATabCallsItWhatTheBoxSays: the box opens with the name the
+// tab has, and saving keeps what was typed, in that tab only.
+func TestRenamingATabCallsItWhatTheBoxSays(t *testing.T) {
+	a := shellTabs("one", "two")
+	key := a.PaneAt(0).Tabs[0].Key()
+	a.OpenRename(key)
+	if !a.RenameOpen || a.RenameKey != key || a.RenameText != "one" {
+		t.Fatalf("opened %v on %q saying %q", a.RenameOpen, a.RenameKey, a.RenameText)
+	}
+	a.RenameText = "build"
+	a.SaveRename()
+	if a.RenameOpen {
+		t.Fatal("the box stayed open")
+	}
+	if got := a.PaneAt(0).Tabs[0].TabLabel(); got != "build" {
+		t.Fatalf("the tab says %q", got)
+	}
+	if got := a.PaneAt(0).Tabs[1].TabLabel(); got != "two" {
+		t.Fatalf("the other tab says %q", got)
+	}
+	a.OpenRename(a.PaneAt(0).Tabs[0].Key())
+	a.RenameText = ""
+	a.SaveRename()
+	if got := a.PaneAt(0).Tabs[0].TabLabel(); got != "one" {
+		t.Fatalf("clearing the name left %q", got)
+	}
+}

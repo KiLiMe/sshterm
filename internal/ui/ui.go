@@ -136,6 +136,12 @@ type Actions interface {
 	SaveEditor()
 	// CloseEditor puts the card away without writing.
 	CloseEditor()
+	// OpenRename asks what the tab with this key should be called.
+	OpenRename(key string)
+	// SaveRename keeps the name in the box, and nothing for an empty one.
+	SaveRename()
+	// CloseRename puts the box away, keeping the old name.
+	CloseRename()
 	// MoveTab puts the tab at from where to is, in the same pane, and
 	// leaves the tab in front in front: dragging a tab is not opening it.
 	MoveTab(pi, from, to int)
@@ -278,6 +284,12 @@ type State struct {
 	SortBy       string
 	// Files is what the panel's file view lists, of the session in front.
 	Files Files
+	// RenameOpen is the box over the tab with RenameKey: what the user
+	// calls it, which outranks the program's own title.
+	RenameOpen bool
+	RenameKey  string
+	RenameText string
+
 	// EditorOpen is the file editor card over the panes: the text of the
 	// file at EditorPath, as it was read (EditorSaved) and as it is now.
 	EditorOpen  bool

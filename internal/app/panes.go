@@ -104,6 +104,36 @@ func (a *App) closeKeyOrID(id string) bool {
 
 func (a *App) CloseAll() { a.Tabs.CloseAll(); a.afterClose() }
 
+// OpenRename asks what the tab with this key should be called, with the
+// name it has now in the box: renaming is editing, not typing from nothing.
+func (a *App) OpenRename(key string) {
+	pi, ti := a.Tabs.Find(key)
+	if pi < 0 {
+		return
+	}
+	s := a.PaneAt(pi).Tabs[ti]
+	a.RenameOpen, a.RenameKey, a.RenameText = true, key, s.TabLabel()
+	a.Invalidate()
+}
+
+// SaveRename keeps what the box holds as the tab's name. An empty box goes
+// back to what the program and the host say, which is what clearing the
+// name means.
+func (a *App) SaveRename() {
+	if pi, ti := a.Tabs.Find(a.RenameKey); pi >= 0 {
+		a.PaneAt(pi).Tabs[ti].SetName(a.RenameText)
+		a.SyncTitle(a.Tabs.Active())
+	}
+	a.RenameOpen, a.RenameKey, a.RenameText = false, "", ""
+	a.Invalidate()
+}
+
+// CloseRename puts the box away without keeping anything.
+func (a *App) CloseRename() {
+	a.RenameOpen, a.RenameKey, a.RenameText = false, "", ""
+	a.Invalidate()
+}
+
 // CloseOthers closes every tab of a pane but one: the menu offers it on the
 // tab the pointer is on, which is the one that stays.
 // MoveTab puts the tab at from where to is, in the same pane. The tab in

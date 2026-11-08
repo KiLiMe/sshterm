@@ -65,9 +65,12 @@ func (st *State) TitleText() string {
 	if s == nil {
 		return "sshterm"
 	}
-	// A program that names itself (OSC 0/2) names the band too: the tab
-	// already says it, and a window whose two titles disagree is a window
-	// that looks stuck.
+	// What the user called the tab comes first, then the program that named
+	// itself (OSC 0/2): the tab already says it, and a window whose two
+	// titles disagree is a window that looks stuck.
+	if name := s.Name(); name != "" {
+		return name
+	}
 	if name := s.RemoteTitle(); name != "" {
 		return name
 	}

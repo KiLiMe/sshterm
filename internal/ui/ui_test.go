@@ -308,6 +308,14 @@ func TestTheBandFollowsTheProgram(t *testing.T) {
 	if got := st.TitleText(); got != "root@box: ~/src" {
 		t.Fatalf("the band says %q", got)
 	}
+	if got := st.TitleText(); got != "root@box: ~/src" {
+		t.Fatalf("the band says %q", got)
+	}
+	s.SetName("deploy")
+	if got := st.TitleText(); got != "deploy" {
+		t.Fatalf("the band says %q after renaming", got)
+	}
+	s.SetName("")
 	s.SetTitle("")
 	if got := st.TitleText(); got != "box — root@10.0.0.1:22" {
 		t.Fatalf("the band fell back to %q", got)

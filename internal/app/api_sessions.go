@@ -74,6 +74,26 @@ var apiSessions = []tool{
 		},
 	},
 	{
+		name: "sessions.rename",
+		desc: "Call a tab what the name says; an empty name goes back to the program's and the host's.",
+		schema: obj(map[string]any{
+			"id":   prop("string", "The session's id."),
+			"name": prop("string", "What the tab should be called."),
+		}, "id", "name"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			id := argStr(args, "id")
+			pi, ti := a.Tabs.Find(id)
+			if pi < 0 {
+				return nil, fmt.Errorf("sessions: no session %q", id)
+			}
+			name := argStr(args, "name")
+			a.PaneAt(pi).Tabs[ti].SetName(name)
+			a.SyncTitle(a.Tabs.Active())
+			a.Invalidate()
+			return map[string]any{"id": id, "label": a.PaneAt(pi).Tabs[ti].TabLabel()}, nil
+		},
+	},
+	{
 		name:   "sessions.focus",
 		desc:   "Puts a tab in front, and its pane with it.",
 		schema: obj(map[string]any{"id": prop("string", "The session's id.")}, "id"),

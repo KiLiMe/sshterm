@@ -524,3 +524,26 @@ func TestATabsNameFollowsTheProgram(t *testing.T) {
 		t.Fatalf("a long title stays %d runes, ending %q", len(got), got[39])
 	}
 }
+
+// TestAUserNamesABeatTheProgramsTitle: renaming outranks the title the
+// program sets, and clearing the name gives the title back.
+func TestAUserNamesABeatTheProgramsTitle(t *testing.T) {
+	s := newSession("example.com")
+	was := s.TabLabel()
+	s.SetTitle("root@box: ~/src")
+	s.SetName("  deploy  ")
+	if got := s.TabLabel(); got != "deploy" {
+		t.Fatalf("the tab says %q", got)
+	}
+	if got := s.Name(); got != "deploy" {
+		t.Fatalf("the name is %q", got)
+	}
+	s.SetName("")
+	if got := s.TabLabel(); got != "root@box: ~/src" {
+		t.Fatalf("clearing the name left %q", got)
+	}
+	s.SetTitle("")
+	if got := s.TabLabel(); got != was {
+		t.Fatalf("with nothing set the tab says %q, want %q", got, was)
+	}
+}

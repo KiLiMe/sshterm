@@ -43,7 +43,11 @@ type Session struct {
 
 	mu    sync.Mutex
 	title string
-	dead  bool
+	// name is what the user called the tab, which outranks both the
+	// program's title and the host's name: a person renaming a tab means
+	// it.
+	name string
+	dead bool
 	// redials counts the times the session was opened again after a drop.
 	redials int
 	// size is the terminal size last reported, so the app asks for a frame
@@ -164,7 +168,10 @@ func (s *Session) TabLabel() string {
 	// A program that says its own name (OSC 0/2: vim, tmux, ssh, a shell
 	// naming the directory) is what the tab should say too, the way the
 	// window's title already follows it.
-	if t := strings.TrimSpace(s.title); t != "" {
+	if s.name != "" {
+		name = s.name
+	}
+	if t := strings.TrimSpace(s.title); t != "" && s.name == "" {
 		name = shortTitle(t)
 	}
 	if s.dead {
@@ -183,6 +190,21 @@ func shortTitle(title string) string {
 		return title
 	}
 	return string(runes[:most-1]) + "…"
+}
+
+// SetName is what the user called the tab; an empty name goes back to the
+// program's title and then to the host's.
+func (s *Session) SetName(name string) {
+	s.mu.Lock()
+	s.name = strings.TrimSpace(name)
+	s.mu.Unlock()
+}
+
+// Name is what the user called the tab, empty when nobody did.
+func (s *Session) Name() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.name
 }
 
 // RemoteTitle is the title the shell on the other end set, if any.

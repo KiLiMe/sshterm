@@ -53,6 +53,9 @@ func (st *State) view(c *myui.Context) {
 	if st.About {
 		st.aboutDialog(c)
 	}
+	if st.RenameOpen {
+		st.renameDialog(c)
+	}
 	if st.PaletteOpen {
 		st.palette(c)
 	}
@@ -453,6 +456,10 @@ func (st *State) tabMenu(c *myui.Context, m *myui.Menu, pi, ti int, s *session.S
 	// knows about, so it lives here and not in the view menu.
 	if m.Item(T("Broadcast input")).Checked(st.Broadcast).Chosen() {
 		st.Broadcast = !st.Broadcast
+	}
+	m.Separator()
+	if m.Item(T("Rename…")).Chosen() {
+		st.Act.Do(func() { st.Act.OpenRename(s.Key()) })
 	}
 	m.Separator()
 	if m.Item(T("Close tab")).Chosen() {
