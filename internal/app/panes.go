@@ -104,6 +104,43 @@ func (a *App) closeKeyOrID(id string) bool {
 
 func (a *App) CloseAll() { a.Tabs.CloseAll(); a.afterClose() }
 
+// TogglePin pins a tab to the front of its pane, or lets it go. The tab in
+// front stays in front: pinning is not switching.
+func (a *App) TogglePin(pi, ti int) {
+	p := a.PaneAt(pi)
+	if p == nil || ti < 0 || ti >= len(p.Tabs) {
+		return
+	}
+	s := p.Tabs[ti]
+	front := p.At()
+	s.SetPinned(!s.Pinned())
+	// The pinned ones go first, in their own order; the rest keep theirs.
+	rest := make([]*session.Session, 0, len(p.Tabs))
+	for _, t := range p.Tabs {
+		if t != s {
+			rest = append(rest, t)
+		}
+	}
+	at := 0
+	if s.Pinned() {
+		for at < len(rest) && rest[at].Pinned() {
+			at++
+		}
+	} else {
+		for at < len(rest) && !rest[at].Pinned() {
+			at++
+		}
+	}
+	p.Tabs = append(rest[:at], append([]*session.Session{s}, rest[at:]...)...)
+	for i, t := range p.Tabs {
+		if t == front {
+			p.Current = i
+			break
+		}
+	}
+	a.Invalidate()
+}
+
 // OpenRename asks what the tab with this key should be called, with the
 // name it has now in the box: renaming is editing, not typing from nothing.
 func (a *App) OpenRename(key string) {
@@ -162,7 +199,7 @@ func (a *App) CloseOthers(pi, keep int) {
 		return
 	}
 	for i := len(p.Tabs) - 1; i >= 0; i-- {
-		if i != keep {
+		if i != keep && !p.Tabs[i].Pinned() {
 			a.Tabs.CloseTab(pi, i)
 		}
 	}
@@ -180,7 +217,9 @@ func (a *App) CloseRight(pi, from int) {
 		return
 	}
 	for i := len(p.Tabs) - 1; i > from; i-- {
-		a.Tabs.CloseTab(pi, i)
+		if !p.Tabs[i].Pinned() {
+			a.Tabs.CloseTab(pi, i)
+		}
 	}
 	if p = a.PaneAt(pi); p != nil && p.Current >= len(p.Tabs) {
 		p.Current = len(p.Tabs) - 1

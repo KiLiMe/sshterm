@@ -547,3 +547,21 @@ func TestAUserNamesABeatTheProgramsTitle(t *testing.T) {
 		t.Fatalf("with nothing set the tab says %q, want %q", got, was)
 	}
 }
+
+// TestAProgramsOwnPathIsNoName: pwsh and cmd title themselves after their
+// executable; that is not a name a tab or a band should show.
+func TestAProgramsOwnPathIsNoName(t *testing.T) {
+	s := newSession("example.com")
+	was := s.TabLabel()
+	s.SetTitle(`I:\Scoop\ScoopDir\apps\pwsh\current\pwsh.exe`)
+	if got := s.TabLabel(); got != was {
+		t.Fatalf("the tab shows the path: %q", got)
+	}
+	if got := s.RemoteTitle(); got != "" {
+		t.Fatalf("the remote title is %q", got)
+	}
+	s.SetTitle("build-server")
+	if got := s.TabLabel(); got != "build-server" {
+		t.Fatalf("a real title is %q", got)
+	}
+}

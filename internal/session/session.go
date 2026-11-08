@@ -47,7 +47,11 @@ type Session struct {
 	// program's title and the host's name: a person renaming a tab means
 	// it.
 	name string
-	dead bool
+	// pinned keeps the tab at the front of its pane, out of the way of
+	// Close others and Close to the right: a tab a person pinned is one
+	// they did not mean to lose.
+	pinned bool
+	dead   bool
 	// redials counts the times the session was opened again after a drop.
 	redials int
 	// size is the terminal size last reported, so the app asks for a frame
@@ -139,7 +143,7 @@ func (s *Session) State() string {
 func (s *Session) Label() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	name := s.title
+	name := usefulTitle(s.title)
 	if name == "" {
 		name = s.Host.Label()
 	}
@@ -171,7 +175,7 @@ func (s *Session) TabLabel() string {
 	if s.name != "" {
 		name = s.name
 	}
-	if t := strings.TrimSpace(s.title); t != "" && s.name == "" {
+	if t := usefulTitle(s.title); t != "" && s.name == "" {
 		name = shortTitle(t)
 	}
 	if s.dead {
@@ -200,6 +204,20 @@ func (s *Session) SetName(name string) {
 	s.mu.Unlock()
 }
 
+// SetPinned pins the tab to the front of its pane, or lets it go.
+func (s *Session) SetPinned(pinned bool) {
+	s.mu.Lock()
+	s.pinned = pinned
+	s.mu.Unlock()
+}
+
+// Pinned reports whether the tab is one the user keeps.
+func (s *Session) Pinned() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pinned
+}
+
 // Name is what the user called the tab, empty when nobody did.
 func (s *Session) Name() string {
 	s.mu.Lock()
@@ -211,7 +229,18 @@ func (s *Session) Name() string {
 func (s *Session) RemoteTitle() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.title
+	return usefulTitle(s.title)
+}
+
+// usefulTitle is the title a tab and a band can show: a program that names
+// itself after its own path (pwsh and cmd do) is naming nothing a person
+// needs to read twice, so that goes back to the host's name.
+func usefulTitle(title string) string {
+	t := strings.TrimSpace(title)
+	if t == "" || strings.Contains(t, `\`) || strings.HasSuffix(strings.ToLower(t), ".exe") {
+		return ""
+	}
+	return t
 }
 
 func (s *Session) SetTitle(title string) {

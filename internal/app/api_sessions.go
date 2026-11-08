@@ -74,6 +74,26 @@ var apiSessions = []tool{
 		},
 	},
 	{
+		name: "sessions.pin",
+		desc: "Pin a tab to the front of its pane, or unpin it.",
+		schema: obj(map[string]any{
+			"id": prop("string", "The session's id."),
+			"on": prop("boolean", "True to pin, false to unpin."),
+		}, "id"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			id := argStr(args, "id")
+			pi, ti := a.Tabs.Find(id)
+			if pi < 0 {
+				return nil, fmt.Errorf("sessions: no session %q", id)
+			}
+			want := argBool(args, "on")
+			if a.PaneAt(pi).Tabs[ti].Pinned() != want {
+				a.TogglePin(pi, ti)
+			}
+			return map[string]any{"id": id, "pinned": want}, nil
+		},
+	},
+	{
 		name: "sessions.rename",
 		desc: "Call a tab what the name says; an empty name goes back to the program's and the host's.",
 		schema: obj(map[string]any{

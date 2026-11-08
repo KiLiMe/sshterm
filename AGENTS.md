@@ -124,7 +124,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
 | `internal/app/actions.go` | 671 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
 | `internal/app/api.go` | 380 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
-| `internal/app/api_*.go` | 55/163/232/138/166/113/85/66/40/48/415 | 61 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
+| `internal/app/api_*.go` | 55/163/252/138/166/113/85/66/40/48/415 | 62 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 529 | `~/.ssh/config`（`sshAliases`/`sshImport` 供导入用）、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 440 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
@@ -143,12 +143,12 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/files.go` | 337 | 文件视图的数据：列目录、SFTP 客户端缓存、目录内搜索 |
 | `internal/app/editor.go` | 88 | 编辑器的读写两半：`readFile`/`writeFile`（本地与 SFTP）、`OpenEditor`/`SaveEditor`/`CloseEditor` |
 | `internal/app/transfer.go` | 277 | 上传下载：原生对话框、`copyFile`、队列（`addTransfer` 留 20 条、在飞的永不丢）、`stopOn` 让取消停在下一次读 |
-| `internal/app/panes.go` | 275 | 本地 shell / 面板数据的桥；`CloseOthers`/`CloseRight`/`MoveTab`/`OpenRename`/`SaveRename` |
+| `internal/app/panes.go` | 314 | 本地 shell / 面板数据的桥；`CloseOthers`/`CloseRight`/`MoveTab`/`OpenRename`/`SaveRename` |
 | `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
 | `internal/ui/ui.go` | 726 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
-| `internal/ui/view.go` | 580 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip(c, i, extra...)`/`tab` 画方角分段标签（设置的卡是 `extra`），`tab` 与 `tabMenu` 分开；`findBar`/`closeFind` 是终端的查找条 |
+| `internal/ui/view.go` | 594 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip(c, i, extra...)`/`tab` 画方角分段标签（设置的卡是 `extra`），`tab` 与 `tabMenu` 分开；`findBar`/`closeFind` 是终端的查找条 |
 | `internal/ui/palette.go` | 174 | 命令面板：`commands()` 一张带 `group` 的表、`paletteHits()` 按小写子串过滤、`palette()` 用 `Modal` 画 8 行 `listRow`（跟随选中项滚动、每组一条组名），`openPalette`/`runPalette` |
 | `internal/ui/session.go` | 147 | 会话设置卡：`sessionTab` 是标签条里的那张、`sessionPage` 是终端路径/参数/工作目录/标签与 `SessionForm` 的副本 |
 | `internal/ui/themes.go` | 408 | 窗口主题：`families()` 九个家族各两套 `ink`、`palettes()`（`sync.Once`）、`recolor`、`windowTheme`、`themeMenu`、`settingsPalette`、`PaletteNames`/`PaletteLabel`；终端版 `TerminalThemeFor(key, dark)`/`TerminalTheme(key)`、`ansi` 十六色表、`systemDark`/`SystemDark`、`terminalMenu`、`settingsTermPalette` |
@@ -161,7 +161,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/ui/dialogs.go` | 820 | 连接/管理/关于/密码/主机密钥对话框、五个协议页（`sshPage`/`shellPage`/`serialPage`/`tcpPage`）、标签 chips |
 | `internal/ui/settings.go` | 312 | 设置页：左栏分区、六张卡（启动/语言/主题/重连/终端/日志）与取消/应用/确定 |
 | `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 489/132/439/81 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏（视图菜单三条：`Panel`/`Theme`/`Terminal theme`）、标题栏 |
-| `internal/session/session.go` | 814 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
+| `internal/session/session.go` | 843 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
 | `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 256/155/55/66 | hosts.json（含 shell host 与 tags）、settings.json（含 `palette`/`font`/`termTheme` 与界面配置 `ui`）、workspace.json、DPAPI |
 | `internal/store/dark_windows.go` | 61 | `SystemDarkMode()`：读系统明暗（advapi32，缓存 2 秒），「跟随系统」的主题靠它 |
 | `internal/store/file.go` | 50 | `dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |
@@ -171,13 +171,15 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 测试现状
 
-`go test ./...` 绿，154 个测试。二十三个测试文件：
+`go test ./...` 绿，156 个测试。二十三个测试文件：
 
 - `internal/ui/find_test.go`（1 个）：`TestTheFindFieldOutlivesThePass`——连续画三帧并每帧问 `SearchField.FocusWithin(c)`，守的是「`State` 里存 `Element` 会 panic、必须用 `Handle`」。
-- **标签可以自己起名**：标签页右键「重命名…」→ `Act.OpenRename(key)` → `internal/ui/rename.go` 的 `renameDialog`（360 宽的 Modal，`TextInput` 带 AutoFocus，Enter 保存）→ `Act.SaveRename` 调 `Session.SetName`。优先级是 **用户起的名字 → 程序的 OSC 标题（`shortTitle` 截 40 字）→ 主机名**，`TabLabel()` 与 `chrome.go` 的 `TitleText()` 同一条链（清空即回到程序与主机）；工具 `sessions.rename {id, name}`。名字只在内存里，不落盘。
+- **标签可以钉住**：标签页右键「固定标签页 / 取消固定」→ `Act.TogglePin(pi, ti)`（`internal/app/panes.go`）：钉住的排到窗格最前（同类之间保序，前台仍是原来那页），它不会因为别的标签被钉而移动；`CloseOthers`/`CloseRight` 跳过钉住的，`+`/▾ 与拖动的顺序都跟着模型走；钉住的那页标题左边多一个 6×6 accent 小方块。工具 `sessions.pin {id, on}`；钉在内存里，不落盘。
+- **标签可以自己起名**：标签页右键「重命名…」→ `Act.OpenRename(key)` → `internal/ui/rename.go` 的 `renameDialog`（360 宽的 Modal，`TextInput` 带 AutoFocus，Enter 保存）→ `Act.SaveRename` 调 `Session.SetName`。优先级是 **用户起的名字 → 程序的 OSC 标题（`usefulTitle` 先把「程序自己的路径」丢掉——pwsh 与 cmd 会拿 `C:\\…\\pwsh.exe` 当标题——再 `shortTitle` 截 40 字）→ 主机名**，`TabLabel()` 与 `chrome.go` 的 `TitleText()` 同一条链（清空即回到程序与主机）；工具 `sessions.rename {id, name}`。名字只在内存里，不落盘。
 - **标签名与窗口名都跟着程序走**：程序用 OSC 0/2 起的标题（vim、tmux、ssh、报目录的 shell）经 `opts.OnTitle` 进 `Session.SetTitle`，`TabLabel()` 优先用它（`shortTitle` 截到 40 字，否则一条长标题会把标签条撑开），`Label()` 与 `internal/ui/chrome.go` 的 `TitleText()` 也用它——标签说一套、标题栏说另一套是最像卡死的状态。
 - `internal/ui/editor_test.go`（1 个）：编辑器卡写出路径、刚读进来时不说「未保存」、改过才说。
 - `internal/app/editor_test.go`（2 个）：`OpenEditor`/`SaveEditor`/`CloseEditor` 对本地临时文件往返；读不到的文件也开卡并带错误。
+- `internal/ui/tab_pin_test.go`（1 个）：标签页右键菜单里有「固定标签页」，点了会到 `Act.TogglePin`。
 - `internal/ui/rename_test.go`（1 个）：重命名框点名要改的标签，点「Save」交给 `Act.SaveRename`。
 - `internal/app/panes_test.go`（4 个）：`CloseOthers` 留下被点的那一页并在前台、`CloseRight` 只留左边的、`MoveTab` 换位后前台仍是原来那一页、`OpenRename`/`SaveRename` 只改那一页（空名回到原名）（都用 shell 会话，不需要真连接）。
 - `internal/app/ssh_test.go`（15 个）：`~/.ssh/config` 解析（含导入：`sshAliases` 跳过通配符、`sshImport` 只补缺的）。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。

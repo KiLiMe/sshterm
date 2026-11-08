@@ -102,3 +102,31 @@ func TestRenamingATabCallsItWhatTheBoxSays(t *testing.T) {
 		t.Fatalf("clearing the name left %q", got)
 	}
 }
+
+// TestAPinnedTabGoesFirstAndOutlivesCloseOthers: pinning pulls the tab to
+// the front of its pane, and Close others leaves it alone.
+func TestAPinnedTabGoesFirstAndOutlivesCloseOthers(t *testing.T) {
+	a := shellTabs("one", "two", "three")
+	a.PaneAt(0).Current = 2
+	a.TogglePin(0, 2)
+	p := a.PaneAt(0)
+	if got := p.Tabs[0].TabLabel(); got != "three" {
+		t.Fatalf("the pinned tab is not first: %q", got)
+	}
+	if p.At().TabLabel() != "three" {
+		t.Fatal("pinning moved the tab in front")
+	}
+	a.CloseOthers(0, 1)
+	p = a.PaneAt(0)
+	left := []string{}
+	for _, s := range p.Tabs {
+		left = append(left, s.TabLabel())
+	}
+	if len(left) != 2 || left[0] != "three" || left[1] != "one" {
+		t.Fatalf("close others left %q", left)
+	}
+	a.TogglePin(0, 0)
+	if a.PaneAt(0).Tabs[0].Pinned() {
+		t.Fatal("unpinning left the tab pinned")
+	}
+}

@@ -136,6 +136,9 @@ type Actions interface {
 	SaveEditor()
 	// CloseEditor puts the card away without writing.
 	CloseEditor()
+	// TogglePin pins the tab at that place of that pane to the front, or
+	// lets it go.
+	TogglePin(pi, ti int)
 	// OpenRename asks what the tab with this key should be called.
 	OpenRename(key string)
 	// SaveRename keeps the name in the box, and nothing for an empty one.

@@ -17,6 +17,8 @@ var zh = map[string]string{
 	"Close":           "关闭",
 	"Save":            "保存",
 	"Rename…":         "重命名…",
+	"Pin tab":         "固定标签页",
+	"Unpin tab":       "取消固定",
 	"Rename tab":      "重命名标签页",
 	"Tab name":        "标签页名称",
 	"Empty puts back the name the program and the host give it.": "留空则用程序与主机给的名字。",

@@ -458,6 +458,15 @@ func (st *State) tabMenu(c *myui.Context, m *myui.Menu, pi, ti int, s *session.S
 		st.Broadcast = !st.Broadcast
 	}
 	m.Separator()
+	{
+		pin := T("Pin tab")
+		if s.Pinned() {
+			pin = T("Unpin tab")
+		}
+		if m.Item(pin).Chosen() {
+			st.Act.Do(func() { st.Act.TogglePin(pi, ti) })
+		}
+	}
 	if m.Item(T("Rename…")).Chosen() {
 		st.Act.Do(func() { st.Act.OpenRename(s.Key()) })
 	}
@@ -523,6 +532,11 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 		}
 		if ink := colorOf(s.Host.Color); ink.A > 0 {
 			myui.Box(c).Size(6, 6).Shrink(0).Radius(3).Background(ink)
+		}
+		// A pinned tab sits at the front of the strip; a small accent
+		// square is what says it will survive Close others.
+		if s.Pinned() {
+			myui.Box(c).Size(6, 6).Shrink(0).Radius(1).Background(t.Accent)
 		}
 		myui.Icon(c, pick(sel, iconTermOn, iconTerminal).svg).Size(12, 12).TextColor(t.TextMuted)
 		ink := t.TextMuted
