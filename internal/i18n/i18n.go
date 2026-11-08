@@ -77,11 +77,12 @@ var zh = map[string]string{
 	"Connected": "已连接", "Disconnected": "已断开",
 	"Closed": "已关闭",
 
-	"Session": "会话",
-	"View":    "视图",
-	"Quit":    "退出",
-	"File":    "文件",
-	"Help":    "帮助",
+	"Session":     "会话",
+	"View":        "视图",
+	"Quit":        "退出",
+	"Preferences": "首选项",
+	"File":        "文件",
+	"Help":        "帮助",
 
 	"About sshterm":                          "关于 sshterm",
 	"A terminal and an SSH client, on mygo.": "终端与 SSH 客户端，基于 mygo。",

@@ -18,7 +18,7 @@ const (
 	ViewSnippets
 	ViewTriggers
 	ViewHistory
-	// panelViewCount is how many views there are, the length of PanelOff.
+	// panelViewCount is how many views there are, the length of RailOff.
 	panelViewCount
 )
 

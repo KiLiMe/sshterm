@@ -217,9 +217,11 @@ type State struct {
 	// height beside the panes, "left" for the other side, and "left-top",
 	// "right-bottom" and the rest for half of one side.
 	PanelDock string
-	// PanelOff turns a view off for good: the rail button that opens it is
-	// not drawn and the panel cannot show it. All on unless it is set.
-	PanelOff  [panelViewCount]bool
+	// RailOff turns a button of the left rail off for good: it is not
+	// drawn, and a view it opens cannot show either. All on unless it is
+	// set; the last slots are the buttons that are not views (new
+	// connection, local shell, settings), see rail.go.
+	RailOff   [railButtonCount]bool
 	Query     string
 	Collapsed map[string]bool
 	SortBy    string

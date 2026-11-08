@@ -862,11 +862,11 @@ var tools = []tool{
 	{
 		name:   "menu.open",
 		desc:   "Opens a menu of the title band, as a click does, or closes the one that shows.",
-		schema: obj(map[string]any{"name": prop("string", "\"File\", \"View\" or \"Help\"; empty closes the menu.")}),
+		schema: obj(map[string]any{"name": prop("string", "\"Session\", \"View\" or \"Help\"; empty closes the menu.")}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			i := -1
 			switch strings.ToLower(argStr(args, "name")) {
-			case "file":
+			case "session", "file":
 				i = 0
 			case "view":
 				i = 1

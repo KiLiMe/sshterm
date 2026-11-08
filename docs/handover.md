@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 84 个测试，全绿是底线
+go test ./...                                   # 87 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -27,7 +27,7 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 | 可保存的本地 shell（程序/参数/目录/标签） | 本地终端页 + 浏览按钮 | `internal/app/conn.go` 的 `shellCommandOf`/`splitArgs`、`ui/dialogs.go:431` 的 `shellPage`、`internal/app/actions.go:86` 的 `PickPath` |
 | 最多四窗格，树状排布，比例随工作区保存 | 标签页右键 → 分屏 | `internal/layout`、`session.Split/PrunePanes` |
 | 分屏会**复制**前台会话来开新窗格 | 同上 | `App.Split/SplitOf/cloneInto`（`internal/app/panes.go`） |
-| 面板六个视图 + 六种停靠位 | 左轨 / 视图 → 面板（复选框：取消勾选连轨道按钮一起消失；最后一条重置活动布局；停靠位只在面板 `…` 的「移动至」与 `panel.dock`） | `panel.go`、`view.go` 的 `dockRow`、`menu.go` 的 `panelMenu`、`rail.go` 的 `viewButton` |
+| 面板六个视图 + 六种停靠位 | 左轨 / 视图 → 面板（复选框：取消勾选连轨道按钮一起消失；另有三项非视图按钮：新建连接/本地终端/设置；最后一条重置活动布局；停靠位只在面板 `…` 的「移动至」与 `panel.dock`） | `panel.go`、`view.go` 的 `dockRow`、`menu.go` 的 `panelMenu`、`rail.go` 的 `viewButton`/`railSlot` |
 | 本地与 SFTP 文件浏览、搜索、上传下载、拖入上传 | 面板「文件」 | `internal/app/files.go`、`transfer.go` |
 | 端口转发（本地 `-L`），随会话开、随会话关、重连后重开 | 主机表单 / `forwards.*` | `internal/app/forward.go` |
 | 断线重连（2s/5s/10s，三次） | 设置里可关 | `internal/app/redial.go` |
@@ -49,7 +49,7 @@ internal/ui/ui.go            592   State/Actions/Form/面板过滤排序与分�
 internal/ui/panel.go         472   会话树（递归画组）、文件/片段/触发器/历史视图外壳
 internal/app/actions.go      438   ui.Actions 的实现
 internal/app/ssh.go          407   ~/.ssh/config、拨号、host key、ProxyJump
-internal/ui/menu.go          385   菜单栏、弹出菜单、子菜单（menuBeside）
+internal/ui/menu.go          398   菜单栏、弹出菜单、子菜单（menuBeside）
 internal/ui/view.go          373   一帧的布局（nodeView 递归画树、dockRow、settingsView）
 internal/app/conn.go         369   start/buildTerm + 四种协议的 connect 分支
 internal/app/files.go        322   目录清单、搜索、SFTP 客户端缓存
@@ -104,6 +104,7 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 2. 脚本里的函数参数**不能叫 `$args`**（自动变量），会把 arguments 序列化成数组，报 `json: cannot unmarshal array into …`。
 3. `rg -r` 是 `--replace`，不是 recursive；用它搜会输出"匹配行 + 替换文本"的幻觉结果。
 4. **原生弹菜单截不到**：`ui.capture` 只画 CPU 位图。要截图验证菜单，先 `SetProcessDPIAware()`（PowerShell 默认 DPI-unaware，`SetCursorPos` 会被 1.5 倍虚拟化），再 `GetWindowRect` + `SetCursorPos`/`mouse_event`，窗口原点用真实坐标算（这一轮是 469,187）。
+5. **悬停要先让窗口在前台**：mygo 的 `Hovered()` 只在 `rt.pointerIn` 时成立，窗口不在前台时 `SetCursorPos` 移动的光标不算"在里面"，子菜单永远不出来——`SetForegroundWindow(handle)` 之后再移动（记到 `ui.state` 里看 `MenuHi` 是否为该项下标）。同一机子上跑着两个 `sshterm.exe` 时 `Get-Process sshterm | Select-Object -First 1` 会拿到旧窗口，鼠标和截图分居两个进程（这一轮就是这么卡了几分钟），先 `Get-Process sshterm | Select Id,MainWindowTitle` 挑标题对的那个。
 5. `Get-Process sshterm` 的 `MainWindowTitle` 不可靠（会显示别的进程的），要按 pid `EnumWindows` 找窗口。
 6. `git commit -m` 里带中文引号会被 PowerShell 拆词，用 `$msg = "…`n`n…"` 变量传。
 7. 截图早于重绘就是旧帧：`panel.show` 之后等一拍再 `ui.capture`。
@@ -117,7 +118,7 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（84 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕ |
+| 单测 | `go test ./...`（87 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕ |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |

@@ -14,16 +14,20 @@ import (
 // history.
 type idle struct {
 	Actions
-	lang string
-	hist bool
-	path string
+	lang     string
+	hist     bool
+	path     string
+	settings bool
 }
 
 func (i *idle) Invalidate()       {}
 func (i *idle) SetLang(l string)  { i.lang = l }
 func (i *idle) RefreshHistory()   { i.hist = true }
 func (i *idle) OpenPath(p string) { i.path = p }
-func (i *idle) Do(fn func())      { fn() }
+func (i *idle) OpenSettings()     { i.settings = true }
+func (i *idle) Do(fn func()) {
+	fn()
+}
 
 // band draws a window of the band's menus and notes, for the tests.
 func band(act *idle, st *State) *myui.Tester {
@@ -79,7 +83,7 @@ func TestPanelSubmenuHidesThePanel(t *testing.T) {
 	if st.PanelOpen {
 		t.Error("the panel still shows after its view was unticked")
 	}
-	if !st.PanelOff[ViewHosts] {
+	if !st.RailOff[ViewHosts] {
 		t.Error("the view still has its rail button after it was unticked")
 	}
 	if st.MenuOpen != -1 {
@@ -93,7 +97,7 @@ func TestPanelSubmenuBringsItBack(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelDock: "right-bottom", PanelOff: [panelViewCount]bool{ViewSnippets: true}}
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelDock: "right-bottom", RailOff: [railButtonCount]bool{ViewSnippets: true}}
 	tt := band(st.Act.(*idle), st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -111,7 +115,7 @@ func TestPanelSubmenuBringsItBack(t *testing.T) {
 		t.Fatalf("ticking the view again: %v", err)
 	}
 	tt.Frame()
-	if st.PanelOff[ViewSnippets] {
+	if st.RailOff[ViewSnippets] {
 		t.Error("the view is still off")
 	}
 	if !st.PanelOpen || st.PanelView != ViewSnippets {
@@ -129,7 +133,7 @@ func TestMenuItemTakesTheChoice(t *testing.T) {
 	i18n.Set("en")
 	defer i18n.Set(was)
 	act := &idle{}
-	st := &State{Act: act, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelView: ViewHosts, PanelDock: "right-bottom", PanelOff: [panelViewCount]bool{ViewHistory: true}}
+	st := &State{Act: act, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelView: ViewHosts, PanelDock: "right-bottom", RailOff: [railButtonCount]bool{ViewHistory: true}}
 	tt := band(act, st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -161,8 +165,8 @@ func TestPanelResetGoesBackToTheRailSide(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	off := [panelViewCount]bool{ViewHosts: true, ViewHistory: true}
-	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: false, PanelDock: "right-bottom", PanelOff: off}
+	off := [railButtonCount]bool{ViewHosts: true, ViewHistory: true}
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: false, PanelDock: "right-bottom", RailOff: off}
 	tt := band(st.Act.(*idle), st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -180,10 +184,80 @@ func TestPanelResetGoesBackToTheRailSide(t *testing.T) {
 		t.Fatalf("choosing Reset active layout: %v", err)
 	}
 	tt.Frame()
-	if st.PanelOff != [panelViewCount]bool{} {
-		t.Errorf("the views are still off: %v", st.PanelOff)
+	if st.RailOff != [railButtonCount]bool{} {
+		t.Errorf("the views are still off: %v", st.RailOff)
 	}
 	if !st.PanelOpen || st.PanelDock != "left" || st.PanelView != ViewHosts {
 		t.Errorf("open=%v dock=%q view=%d, want the panel on the hosts, left", st.PanelOpen, st.PanelDock, st.PanelView)
+	}
+}
+
+// TestTheSessionMenuHoldsThePreferences: the first menu is the session's: it
+// opens the settings through Preferences, and it still quits.
+func TestTheSessionMenuHoldsThePreferences(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	act := &idle{}
+	st := &State{Act: act, Tabs: session.New(), MenuOpen: 0, MenuSub: -1}
+	items := st.menuItems(0)
+	if len(items) != 3 || items[0].label != i18n.T("Preferences") || items[2].label != i18n.T("Quit") {
+		t.Fatalf("the session menu is %v", items)
+	}
+	if len(items[0].sub) != 1 || items[0].sub[0].label != i18n.T("Settings") {
+		t.Fatalf("the preferences submenu is %v", items[0].sub)
+	}
+	items[0].sub[0].run()
+	if !act.settings {
+		t.Fatalf("the settings item did not open the settings")
+	}
+}
+
+// TestPanelMenuTurnsTheRailOnAndOff: the buttons that open no view are in the
+// panel menu too, and unticking one takes it off the rail.
+func TestPanelMenuTurnsTheRailOnAndOff(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, PanelDock: "left"}
+	if len(st.RailOff) != railButtonCount {
+		t.Fatalf("the rail has %d slots, want %d", len(st.RailOff), railButtonCount)
+	}
+	var newConn, shell, gear *menuItem
+	for i := range st.panelMenu() {
+		it := st.panelMenu()[i]
+		switch it.label {
+		case i18n.T("New connection…"):
+			newConn = &it
+		case i18n.T("Local shell"):
+			shell = &it
+		case i18n.T("Settings…"):
+			gear = &it
+		}
+	}
+	if newConn == nil || shell == nil || gear == nil {
+		t.Fatalf("the panel menu misses a plain button: %v", st.panelMenu())
+	}
+	if newConn.checked != true {
+		t.Fatalf("a button of the rail starts off: %v", newConn.checked)
+	}
+	st.RailOff[railNewConnection] = true
+	newConn = nil
+	for i := range st.panelMenu() {
+		it := st.panelMenu()[i]
+		if it.label == i18n.T("New connection…") {
+			newConn = &it
+		}
+	}
+	if newConn.checked {
+		t.Fatalf("the new connection button is still ticked while it is off the rail")
+	}
+	newConn.run()
+	if st.RailOff[railNewConnection] {
+		t.Fatalf("ticking it did not bring the button back")
+	}
+	gear.run()
+	if !st.RailOff[railSettings] || st.PanelOpen != true || st.PanelView != ViewHosts {
+		t.Fatalf("turning the settings off touched the panel: %v %v", st.RailOff, st.PanelOpen)
 	}
 }

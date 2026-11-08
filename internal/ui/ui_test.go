@@ -116,8 +116,8 @@ func TestHostsInSkipsNothing(t *testing.T) {
 }
 
 func TestPanelMenuTicksTheButtonsThatAreOn(t *testing.T) {
-	off := [panelViewCount]bool{ViewSessions: true}
-	st := &State{PanelOpen: true, PanelDock: "left-top", PanelOff: off}
+	off := [railButtonCount]bool{ViewSessions: true}
+	st := &State{PanelOpen: true, PanelDock: "left-top", RailOff: off}
 	items := st.panelMenu()
 	var hosts, sessions, at, reset string
 	for _, it := range items {

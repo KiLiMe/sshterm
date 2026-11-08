@@ -28,7 +28,7 @@ type menuItem struct {
 
 // menus draws the band's menus, at its left, in the order of a menu bar.
 func (st *State) menus(c *myui.Context) {
-	for i, label := range [3]string{T("File"), T("View"), T("Help")} {
+	for i, label := range [3]string{T("Session"), T("View"), T("Help")} {
 		st.MenuButtons[i] = st.menuLabel(c, i, label)
 	}
 }
@@ -88,7 +88,7 @@ func (st *State) CloseMenu() {
 func (st *State) MenuName() string {
 	switch st.MenuOpen {
 	case 0:
-		return "File"
+		return "Session"
 	case 1:
 		return "View"
 	case 2:
@@ -101,10 +101,14 @@ func (st *State) MenuName() string {
 func (st *State) menuItems(i int) []menuItem {
 	switch i {
 	case 0:
-		// Quitting is the only thing the file menu still has to do: the
-		// connections are on the rail, the tabs in their own menu, the
-		// settings on the rail's button.
+		// The session menu is about the window as a whole: the preferences,
+		// and quitting. The connections are on the rail, the tabs in their
+		// own menu.
 		return []menuItem{
+			{label: T("Preferences"), sub: []menuItem{
+				{label: T("Settings"), run: func() { st.Act.Do(st.Act.OpenSettings) }},
+			}},
+			{sep: true},
 			{label: T("Quit"), run: func() { st.Act.Quit() }},
 		}
 	case 1:
@@ -318,27 +322,27 @@ var panelViews = []struct {
 	{ViewHistory, "History"},
 }
 
-// panelMenu is the panel submenu: one checkbox per view, ticked while the
-// view has its button on the rail. Unticking a view takes its rail button
-// away, and the panel with it while that view is the one it shows; ticking
-// it again brings the button back and shows the view. The last item puts
-// everything back the way the window starts.
+// panelMenu is the panel submenu: one checkbox per rail button, ticked
+// while that button is on the rail. Unticking one takes its button away, and
+// the panel with it while that view is the one it shows; ticking it again
+// brings the button back and shows the view. The last item puts everything
+// back the way the window starts.
 func (st *State) panelMenu() []menuItem {
-	out := make([]menuItem, 0, len(panelViews)+2)
+	out := make([]menuItem, 0, railButtonCount+4)
 	for _, v := range panelViews {
 		view := v.key
 		out = append(out, menuItem{
 			label:   T(v.label),
-			checked: !st.PanelOff[view],
+			checked: !st.RailOff[view],
 			run: func() {
-				if !st.PanelOff[view] {
-					st.PanelOff[view] = true
+				if !st.RailOff[view] {
+					st.RailOff[view] = true
 					if st.PanelOpen && st.PanelView == view {
 						st.PanelOpen = false
 					}
 					return
 				}
-				st.PanelOff[view] = false
+				st.RailOff[view] = false
 				st.railOpens(view)
 				switch view {
 				case ViewFiles:
@@ -349,9 +353,25 @@ func (st *State) panelMenu() []menuItem {
 			},
 		})
 	}
+	// The buttons that open no view: ticking one only turns it on the rail.
+	for _, b := range []struct {
+		label string
+		slot  int
+	}{
+		{"New connection…", railNewConnection},
+		{"Local shell", railLocalShell},
+		{"Settings…", railSettings},
+	} {
+		slot := b.slot
+		out = append(out, menuItem{
+			label:   T(b.label),
+			checked: !st.RailOff[slot],
+			run:     func() { st.RailOff[slot] = !st.RailOff[slot] },
+		})
+	}
 	out = append(out, menuItem{sep: true})
 	out = append(out, menuItem{label: T("Reset active layout"), run: func() {
-		st.PanelOff = [panelViewCount]bool{}
+		st.RailOff = [railButtonCount]bool{}
 		st.PanelOpen, st.PanelView, st.PanelDock = true, ViewHosts, "left"
 	}})
 	return out

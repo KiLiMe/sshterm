@@ -40,7 +40,7 @@ func TestRailDropsAViewThatIsOff(t *testing.T) {
 	i18n.Set("en")
 	defer i18n.Set(was)
 	act := &idle{}
-	st := &State{Act: act, Tabs: session.New(), PanelOff: [panelViewCount]bool{ViewSessions: true}}
+	st := &State{Act: act, Tabs: session.New(), RailOff: [railButtonCount]bool{ViewSessions: true}}
 	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
 	tt.Frame()
 	tt.ClickAt(23, 8+26+4+13)
@@ -72,5 +72,33 @@ func TestHostRowsAreNotDoubled(t *testing.T) {
 	}
 	if rows["console"] != 1 || rows["web01"] != 1 {
 		t.Fatalf("rows came out as %v", rows)
+	}
+}
+
+// opening is an idle Actions that remembers which of the rail's plain
+// buttons ran.
+type opening struct {
+	idle
+	opened string
+}
+
+func (o *opening) OpenLocal()    { o.opened = "shell" }
+func (o *opening) OpenForm()     { o.opened = "form" }
+func (o *opening) OpenSettings() { o.opened = "settings" }
+
+// TestRailDropsAPlainButtonThatIsOff: turning the new connection button off
+// in the panel menu leaves its slot to the local shell below it.
+func TestRailDropsAPlainButtonThatIsOff(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	act := &opening{}
+	st := &State{Act: act, Tabs: session.New(), RailOff: [railButtonCount]bool{railNewConnection: true}}
+	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
+	tt.Frame()
+	// Three view buttons, then the slot the new connection used to fill.
+	tt.ClickAt(23, 8+3*(26+4)+13)
+	if act.opened != "shell" {
+		t.Fatalf("the fourth slot opened %q, want the local shell", act.opened)
 	}
 }

@@ -8,6 +8,15 @@ import (
 	myui "github.com/egoist/mygo/ui"
 )
 
+// The rail also has buttons that are not views of the panel: the View menu
+// turns those off as well, in the slots after the views.
+const (
+	railNewConnection = panelViewCount + iota
+	railLocalShell
+	railSettings
+	railButtonCount
+)
+
 // pick is the icon to draw for a state: the filled one while it shows.
 func pick(on bool, yes, no *icon) *icon {
 	if on {
@@ -38,10 +47,20 @@ func (st *State) railOpens(view int) {
 // drawn while the view is turned off in the View menu, and it shows its
 // filled icon while that view is the one the panel lists.
 func (st *State) viewButton(c *myui.Context, view int, label string, off, on *icon, fn func()) {
-	if st.PanelOff[view] {
+	if st.RailOff[view] {
 		return
 	}
 	shown := st.PanelOpen && st.PanelView == view
+	railButton(c, pick(shown, on, off), label, shown, func() { st.Act.Do(fn) })
+}
+
+// railSlot is a rail button that opens no view of the panel: the View menu
+// can turn it off too, and it shows its filled icon while what it opens is
+// up.
+func (st *State) railSlot(c *myui.Context, slot int, label string, off, on *icon, shown bool, fn func()) {
+	if st.RailOff[slot] {
+		return
+	}
 	railButton(c, pick(shown, on, off), label, shown, func() { st.Act.Do(fn) })
 }
 
@@ -75,11 +94,11 @@ func (st *State) rail(c *myui.Context) {
 			st.railOpens(ViewFiles)
 			st.Act.OpenPath(st.Files.Path)
 		})
-		railButton(c, iconAdd, T("New connection…"), false, func() {
-			st.Act.Do(st.Act.OpenForm)
+		st.railSlot(c, railNewConnection, T("New connection…"), iconAdd, iconAdd, false, func() {
+			st.Act.OpenForm()
 		})
-		railButton(c, iconCode, T("Local shell"), false, func() {
-			st.Act.Do(st.Act.OpenLocal)
+		st.railSlot(c, railLocalShell, T("Local shell"), iconCode, iconCode, false, func() {
+			st.Act.OpenLocal()
 		})
 		st.viewButton(c, ViewSnippets, T("Snippets"), iconBooklet, iconBooklet, func() {
 			st.railOpens(ViewSnippets)
@@ -92,8 +111,8 @@ func (st *State) rail(c *myui.Context) {
 			st.Act.RefreshHistory()
 		})
 		myui.Spacer(c)
-		railButton(c, pick(st.SettingsOpen, iconGearOn, iconSettings), T("Settings…"), st.SettingsOpen, func() {
-			st.Act.Do(st.Act.OpenSettings)
+		st.railSlot(c, railSettings, T("Settings…"), pick(st.SettingsOpen, iconGearOn, iconSettings), iconSettings, st.SettingsOpen, func() {
+			st.Act.OpenSettings()
 		})
 	})
 }
