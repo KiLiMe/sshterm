@@ -80,10 +80,7 @@
 
 ## 三、技术债
 
-- `internal/app/api.go` 现在 1457 行、52 个工具挤在一个 `var tools []tool`：
-  按域拆成 `api_hosts.go` / `api_files.go` / `api_layout.go` 很值得，
-  但要在 `tool` 结构稳定之后。
-- `internal/ui/dialogs.go` 926 行，六个对话框 + 五个协议页一个文件；拆分标准同上。
+- ~~`internal/app/api.go` 1457 行、52 个工具挤在一个 `var tools []tool`~~：已拆成 11 个 `api_*.go`（每个域一个文件），`api.go` 只剩 370 行注册表与辅助；`internal/ui/dialogs.go` 也从 977 行减到 752 行（设置页搬去 `internal/ui/settings.go`）。剩的长函数：`internal/app/mcp.go` 的 `serveMCP` 76 行、`internal/ui/menu.go` 的 `menuPopup` 75 行、`internal/app/files.go` 的 `searchTree` 75 行、`internal/app/conn.go` 的 `connect` 68 行、`internal/ui/panel.go` 的 `hostRow` 67 / `panel` 64 行。
 - **UI 布局没有单测**：只能 `-mcp` + `ui.capture` 截图核。每次改布局都要
   重跑一次截图，这是当前的验收手段，别偷懒。
 - `i18n` 是手工 map，漏一条不报警（规则：新增文案必须同时进 map）。

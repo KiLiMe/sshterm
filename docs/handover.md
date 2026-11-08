@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 88 个测试，全绿是底线
+go test ./...                                   # 89 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -42,22 +42,28 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 ## 2. 代码地图（行数，2026-11-08 实测）
 
 ```
-internal/app/api.go          1457   52 个控制工具（最大的文件，最该拆）
-internal/ui/dialogs.go        944   连接/管理/设置/密码/防提示/解锁卡片 + 五个协议页
+internal/ui/dialogs.go        752   连接/管理/密码/防提示/解锁卡片 + 五个协议页
 internal/session/session.go   773   Pane/Tab/Set 模型（窗格、树、快照）
-internal/ui/ui.go            592   State/Actions/Form/面板过滤排序与分组树
-internal/ui/panel.go         472   会话树（递归画组）、文件/片段/触发器/历史视图外壳
-internal/app/actions.go      438   ui.Actions 的实现
-internal/app/ssh.go          407   ~/.ssh/config、拨号、host key、ProxyJump
-internal/ui/menu.go          398   菜单栏、弹出菜单、子菜单（menuBeside）
-internal/ui/view.go          373   一帧的布局（nodeView 递归画树、dockRow、settingsView）
-internal/app/conn.go         369   start/buildTerm + 四种协议的 connect 分支
-internal/app/files.go        322   目录清单、搜索、SFTP 客户端缓存
-internal/layout/layout.go    232   折分树（JSON 即存盘格式）
-internal/app/triggers.go     210   输出模式 → 自动输入
+internal/ui/settings.go       236   设置页（左标分区、四张卡、取消/应用/确定）
+internal/ui/ui.go             601   State/Actions/Form/面板过滤排序与分组树
+internal/ui/panel.go          474   会话树（递归画组）、文件/片段/触发器/历史视图外壳
+internal/app/actions.go       489   ui.Actions 的实现
+internal/app/ssh.go           407   ~/.ssh/config、拨号、host key、ProxyJump
+internal/ui/menu.go           398   菜单栏、弹出菜单、子菜单（menuBeside）
+internal/ui/view.go           379   一帧的布局（nodeView 递归画树、dockRow、tab + tabMenu）
+internal/app/conn.go          386   start/buildTerm + 五种协议的 connect 分支
+internal/app/files.go         322   目录清单、搜索、SFTP 客户端缓存
+internal/app/api.go           370   工具注册表（joinTools）、findTool/call/onUI、uiState/hostView
+internal/app/api_windowtools.go 277 settings/menu/dialog/form 四个域的工具
+internal/app/api_sessions.go  166   会话域的工具
+internal/layout/layout.go     232   折分树（JSON 即存盘格式）
+internal/app/triggers.go      210   输出模式 → 自动输入
+internal/store/config.go      234   hosts.json
+internal/store/file.go         50   dataPath/readJSON/writeJSON
+internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设置分区）
 ```
 
-全仓 Go 代码 12306 行、56 个文件（不含 `tmp_*`），其中 10681 行不是测试。
+全仓 Go 代码 13392 行、74 个文件（含测试，不含 `tmp_*`）；控制工具仍 52 个，分布在 11 个 `internal/app/api_*.go` 里。
 
 ---
 
@@ -118,7 +124,7 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（88 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕ |
+| 单测 | `go test ./...`（89 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮、`Tester` 点传输条的 ✕、`Tester` 点设置左标 |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |
@@ -139,7 +145,7 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 - **阶段 4 协议**：ssh-agent 与 passphrase 密钥（现在只有无口令密钥）；`-D` SOCKS5、跳板机密码。
 - **阶段 5 打磨**：字体与主题、快捷键、多窗口（窗口大小与位置不用做：mygo 的 `StateKey: "main"` 已记进 `%AppData%\sshterm\window-state.json`）。
 
-细节与验收标准在 `docs/roadmap.md`；现在的痛点、已知问题的**原因**、技术债（api.go 1401 行、dialogs.go 944 行、UI 无布局单测、i18n 手工 map、App 与 State 双份状态）在 `docs/todo.md`。
+细节与验收标准在 `docs/roadmap.md`；现在的痛点、已知问题的**原因**、技术债（剩下的长函数：`serveMCP` 76 行、`menuPopup` 75 行、`searchTree` 75 行、`connect` 68 行、`hostRow` 67 行、UI 无布局单测、i18n 手工 map、App 与 State 双份状态）在 `docs/todo.md`。
 
 ---
 
@@ -163,7 +169,7 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 ```
 提交     75d1b68 sshterm: the todo and the roadmap point at the tree as it is
 测试     84（app 13 / ui 20 / session 23 / layout 10 / store 18）
-工具     52（internal/app/api.go）
+工具     52（internal/app/api_*.go 十一个文件）
 规格     go 1.27.3，mygo v0.7.4，无 cgo、无 webview
 发行件   D:\Sou\sshterm\sshterm.exe（-H windowsgui）
 ```

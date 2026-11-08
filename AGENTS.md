@@ -109,8 +109,9 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
 | `internal/app/run.go` | 109 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 179 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
-| `internal/app/actions.go` | 467 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…） |
-| `internal/app/api.go` | 1457 | 52 个控制工具的 schema 与实现 |
+| `internal/app/actions.go` | 489 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
+| `internal/app/api.go` | 370 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
+| `internal/app/api_*.go` | 55/134/166/138/109/107/85/66/40/48/277 | 52 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
 | `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 386 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
@@ -130,22 +131,25 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 592 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
-| `internal/ui/view.go` | 373 | 一帧的全部布局（`nodeView` 递归画折分树） |
+| `internal/ui/ui.go` | 601 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
+| `internal/ui/view.go` | 379 | 一帧的全部布局（`nodeView` 递归画折分树）；`tab` 与 `tabMenu` 分开 |
+| `internal/ui/rows.go` | 24 | `listRow`：文件/片段/触发器/历史/设置分区共用的可选行（选中、悬停、指针） |
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
 | `internal/ui/transfer.go` | 86 | 传输队列：最近四行进度、在飞的每行一个 ✕、多出来的报「还有 N 个」 |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
-| `internal/ui/dialogs.go` | 983 | 连接/管理/设置/关于/密码/主机密钥对话框、五个协议页、标签 chips |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 472/122/398/52 | 右面板（`groupRows` 递归画会话树）、左右轨、菜单栏、标题栏 |
+| `internal/ui/dialogs.go` | 752 | 连接/管理/关于/密码/主机密钥对话框、五个协议页（`sshPage`/`shellPage`/`serialPage`/`tcpPage`）、标签 chips |
+| `internal/ui/settings.go` | 236 | 设置页：左栏分区、四张卡（启动/语言/重连/终端）与取消/应用/确定 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 474/138/398/52 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏、标题栏 |
 | `internal/session/session.go` | 773 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
-| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 219/132/78/66 | hosts.json（含 shell host 与 tags）、settings.json、workspace.json、DPAPI |
-| `internal/store/snippets.go` `triggers.go` `history.go` | 65/72/62 | snippets.json、triggers.json、history.json |
+| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 234/107/55/66 | hosts.json（含 shell host 与 tags）、settings.json、workspace.json、DPAPI |
+| `internal/store/file.go` | 50 | `dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |
+| `internal/store/snippets.go` `triggers.go` `history.go` | 37/44/37 | snippets.json、triggers.json、history.json |
 | `internal/store/vault.go` | 95 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |
 | `internal/i18n/i18n.go` + `lang_*.go` | 260/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
-`go test ./...` 绿，87 个测试。九个测试文件：
+`go test ./...` 绿，89 个测试。十个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
 - `internal/app/transfer_test.go`（3 个）：传输队列的账本——满了删最老一条已结束的、在飞的永不删（20 条在飞再加一条得 21）、`stopOn` 在 `stop()` 之后的下一次读返回 `context.Canceled`（`io.Copy` 同样停下）。
@@ -156,8 +160,9 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - `internal/ui/menu_test.go`（6 个）：`myui.NewTester` 画菜单条 + 弹出菜单，覆盖「视图 → 面板」子菜单（六个视图复选框、重置活动布局）与普通条目——**写 UI 单测的模板**（`idle` 嵌 `ui.Actions` 接口只实现用到的方法，`State` 必须带 `Tabs: session.New()` 与 `MenuOpen/MenuSub: -1`；`idle.Do(fn)` 直接 `fn()`，否则走 `st.Act.Do` 的按钮会空指针）。`TestTheSessionMenuHoldsThePreferences` 直接看 `menuItems(0)`（`Preferences ▸ Settings` + `Quit`，跑一下设置项看 `act.settings`）；`TestPanelMenuTurnsTheRailOnAndOff` 验非视图的三个复选框（取消勾选后 `RailOff[railNewConnection]` 真、勾回来又假，关设置不动面板）。
 - `internal/ui/panel_test.go`（5 个）：`TestHostRowsAreNotDoubled` 用 `Tester.Texts()` 数每个字符串出现次数，保证未分组的 host 只画一行（夹具里的 host 名别跟组名撞，否则文本自然出现两次）；`TestRailOpensThePanelBesideIt` 在 46 宽的 `Tester` 里 `ClickAt(23, 8+26+4+13)` 点第二个轨道按钮，断言 `PanelDock` 被锚到 `"left"`、`left-bottom` 不被搬走；`TestRailDropsAViewThatIsOff` 把 `RailOff[ViewSessions]` 置真，点第二个槽位落到的却是 Files（按钮不画，槽位被下面的顶上）；`TestRailDropsAPlainButtonThatIsOff` 把 `RailOff[railNewConnection]` 置真，第四个槽位（`8+3*(26+4)+13`）归了本地 shell（测试替身 `type opening struct { idle; opened string }` 记下 `OpenLocal/OpenForm/OpenSettings` 哪一个跑了）；`TestRailGoesWhenEveryButtonIsOff` 把 `RailOff` 全置真，`rail(c)` 一个标签都不画（开头 `railEmpty()` 就返回）。
 - `internal/ui/transfer_test.go`（2 个）：`Tester` 里画 `transferBar`——在飞的那行有且只有一个 ✕、点了调 `Act.CancelTransfer(id)`（测试替身 `type cancelling struct { idle; stopped []int }`）；六条里只画最新四条 + `T("%d more")`。`Tester.Find` 返回 `(Rect, bool)`（`Rect` 是 `struct{ X, Y, W, H float32 }`，`element.go:530`），点它用 `tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)`——`Rect` 没有 `Click`/`CenterX` 方法。
+- `internal/ui/settings_ui_test.go`（1 个）：`TestSettingsPagePicksASection` 在 860×560 的 `Tester` 里画 `settingsPage`，点 `Security` 那一行使 `SettingsSection` 从 0 变 2；`idle` 因此多实现一个 `VaultLocked() bool`（安全页会问它，否则空指针）。
 
-**UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。
+**UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。设置页也有一个：`internal/ui/settings_ui_test.go` 的 `TestSettingsPagePicksASection`（`idle` 需要 `VaultLocked()`，安全页会问它）在 860×560 的 `Tester` 里点 `Security` 那一行，验 `SettingsSection` 跟着变。
 
 ## 文档
 
@@ -171,7 +176,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 注释解释 why，不复述代码；每个包的头注释写职责边界。
 - 换行 LF：`.gitattributes` 是 `* text=auto eol=lf`。
 - 提交信息风格：`sshterm: <小写描述短语>`，空行后分段讲行为变化与修掉的 bug（`git log` 前几条就是模板）。
-- 落盘：`%AppData%\sshterm\hosts.json`（config.go:182）、`settings.json`（settings.go:57）、`workspace.json`（workspace.go）、`snippets.json`、`triggers.json`、`history.json`、`window-state.json`（mygo 的窗口位置/大小）；密码走 DPAPI（secret_windows.go），文件 0600。
+- 落盘：`%AppData%\sshterm\hosts.json`（config.go:213）、`settings.json`（settings.go:63）、`workspace.json`（workspace.go）、`snippets.json`、`triggers.json`、`history.json`、`window-state.json`（mygo 的窗口位置/大小）；路径与 JSON 读写全走 `internal/store/file.go` 的 `dataPath`/`readJSON`/`writeJSON`（缺文件不算错，写时 0700/0600 + 缩进）；密码走 DPAPI（secret_windows.go），文件 0600。
 - **保管库**（`internal/app/vault.go` + `internal/store/vault.go`）：`settings.Vault` 开着时密码用 scrypt(1<<15,8,1) + AES-GCM 封装成 `vault1:<base64 salt|nonce|ct>`，主密码只在内存（`App.vault`，`vaultMu` 保护）且从不落盘；读密码一律走 `a.secretOf(h)`（锁定时返回空 → 连接会问密码），写密码走 `a.sealSecret`/`KeepPassword`。**换主密码必须先把所有密码用旧密码读进内存再换**（`SetVault` 里的 `plain []string`），否则新密码解不开旧封装、静默保留旧 seal。
 
 ## 第三种协议：串口
