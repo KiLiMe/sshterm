@@ -122,80 +122,48 @@ func TestRailDropsAPlainButtonThatIsOff(t *testing.T) {
 	}
 }
 
-// TestALocalRowBringsItsOwnMenu: right clicking the local shell's row shows
-// that row's menu, not the panel's (New session) — the latter is for the
-// space below the rows.
-func TestALocalRowBringsItsOwnMenu(t *testing.T) {
+// TestEveryRowBringsTheSameMenu: the panel's rows all show one menu, the
+// same items in the same order; what a row cannot do is grayed out, not
+// dropped, so the menu does not change shape from row to row.
+func TestEveryRowBringsTheSameMenu(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
-	tt := NewPanelTesterFor(st)
-	if err := tt.RightClick(i18n.T("Local shell")); err != nil {
-		t.Fatalf("right clicking the local shell: %v", err)
-	}
-	items := tt.Menu()
-	want := []string{i18n.T("Open"), i18n.T("New tab"), i18n.T("Edit…")}
-	if len(items) != len(want) {
-		t.Fatalf("the local shell's menu is %q, want %q", items, want)
-	}
-	for i := range want {
-		if items[i] != want[i] {
-			t.Fatalf("the local shell's menu is %q, want %q (item %d)", items, want, i)
-		}
-	}
-}
-
-// TestAHostInAGroupBringsItsOwnMenu: a saved host keeps Open, Edit, Move to
-// and Delete whether it sits in a group or not.
-func TestAHostInAGroupBringsItsOwnMenu(t *testing.T) {
-	was := i18n.Lang()
-	i18n.Set("en")
-	defer i18n.Set(was)
-	st := &State{Act: &indexed{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1,
-		Hosts: []store.Host{{Name: "web01", Host: "10.0.0.1", Group: "prod"}}}
-	tt := NewPanelTesterFor(st)
-	if err := tt.RightClick("web01"); err != nil {
-		t.Fatalf("right clicking web01: %v", err)
-	}
-	items := tt.Menu()
 	// mygo lists a submenu's line as its name and then "-".
 	want := []string{i18n.T("Open"), i18n.T("New tab"), i18n.T("Edit…"), i18n.T("Move to"), "-", i18n.T("Delete")}
-	if len(items) != len(want) {
-		t.Fatalf("the host's menu is %q, want %q", items, want)
-	}
-	for i := range want {
-		if items[i] != want[i] {
-			t.Fatalf("the host's menu is %q, want %q (item %d)", items, want, i)
-		}
-	}
-}
 
-// TestTheShellsGroupBringsTheGroupsMenu: the group of local shells is a
-// group like the saved ones, so its line has a group's menu and not the
-// panel's (New session), which belongs to the space below the rows.
-func TestTheShellsGroupBringsTheGroupsMenu(t *testing.T) {
-	was := i18n.Lang()
-	i18n.Set("en")
-	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
-	tt := NewPanelTesterFor(st)
-	if err := tt.RightClick(i18n.T("Shell sessions")); err != nil {
-		t.Fatalf("right clicking the shells group: %v", err)
-	}
-	items := tt.Menu()
-	want := []string{i18n.T("New connection here"), "-", i18n.T("Ungroup")}
-	if len(items) != len(want) {
-		t.Fatalf("the shells group's menu is %q, want %q", items, want)
-	}
-	for i := range want {
-		if items[i] != want[i] {
-			t.Fatalf("the shells group's menu is %q, want %q (item %d)", items, want, i)
+	check := func(name string, st *State) {
+		t.Helper()
+		tt := NewPanelTesterFor(st)
+		if err := tt.RightClick(name); err != nil {
+			t.Fatalf("right clicking %q: %v", name, err)
+		}
+		items := tt.Menu()
+		if len(items) != len(want) {
+			t.Fatalf("%s's menu is %q, want %q", name, items, want)
+		}
+		for i := range want {
+			if items[i] != want[i] {
+				t.Fatalf("%s's menu is %q, want %q (item %d)", name, items, want, i)
+			}
 		}
 	}
+
+	hosts := []store.Host{{Name: "web01", Host: "10.0.0.1", Group: "prod"}}
+	base := func(act Actions) *State {
+		return &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
+			PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+			Hosts: hosts}
+	}
+	check(i18n.T("Local shell"), base(&idle{}))
+	check("cmd", base(&idle{}))
+	check("web01", base(&indexed{}))
+
+	// The Sessions view has rows of its own, with the same menu.
+	withTab := base(&idle{})
+	withTab.PanelView = ViewSessions
+	withTab.Tabs.Add(&session.Session{Host: store.Host{Name: "web01", Host: "10.0.0.1"}})
+	check("web01", withTab)
 }
 
 // TestANewTabOnAHostRowDialsItAgain: the host menu's New tab is the double
@@ -220,27 +188,27 @@ func TestANewTabOnAHostRowDialsItAgain(t *testing.T) {
 	}
 }
 
-// TestASessionRowBringsItsOwnMenu: the tabs of the Sessions view have a row
-// menu of their own, not the panel's New session.
-func TestASessionRowBringsItsOwnMenu(t *testing.T) {
+// TestTheShellsGroupBringsTheGroupsMenu: the group of local shells is a
+// group like the saved ones, so its line has a group's menu and not the
+// panel's (New session), which belongs to the space below the rows.
+func TestTheShellsGroupBringsTheGroupsMenu(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewSessions,
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
 		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
-	st.Tabs.Add(&session.Session{Host: store.Host{Name: "web01", Host: "10.0.0.1"}})
 	tt := NewPanelTesterFor(st)
-	if err := tt.RightClick("web01"); err != nil {
-		t.Fatalf("right clicking the session row: %v", err)
+	if err := tt.RightClick(i18n.T("Shell sessions")); err != nil {
+		t.Fatalf("right clicking the shells group: %v", err)
 	}
 	items := tt.Menu()
-	want := []string{i18n.T("New tab"), i18n.T("Close tab")}
+	want := []string{i18n.T("New connection here"), "-", i18n.T("Ungroup")}
 	if len(items) != len(want) {
-		t.Fatalf("the session row's menu is %q, want %q", items, want)
+		t.Fatalf("the shells group's menu is %q, want %q", items, want)
 	}
 	for i := range want {
 		if items[i] != want[i] {
-			t.Fatalf("the session row's menu is %q, want %q (item %d)", items, want, i)
+			t.Fatalf("the shells group's menu is %q, want %q (item %d)", items, want, i)
 		}
 	}
 }

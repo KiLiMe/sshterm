@@ -299,15 +299,11 @@ func (st *State) localRow(c *myui.Context) {
 	// A row always brings its own menu: the panel's (New session)
 	// belongs to the space below the rows, not to a row one right clicks.
 	row.ContextMenu(func(m *myui.Menu) {
-		if m.Item(T("Open")).Chosen() {
-			st.Act.Do(st.Act.OpenLocal)
-		}
-		if m.Item(T("New tab")).Chosen() {
-			st.Act.Do(st.Act.OpenLocalNew)
-		}
-		if m.Item(T("Edit…")).Chosen() {
-			st.Act.Do(st.Act.OpenSessionSettings)
-		}
+		st.rowMenu(m, rowActions{
+			open:   st.Act.OpenLocal,
+			newTab: st.Act.OpenLocalNew,
+			edit:   st.Act.OpenSessionSettings,
+		})
 	})
 }
 
@@ -353,12 +349,10 @@ func (st *State) shellRow(c *myui.Context, shell string) {
 		st.Act.Do(func() { st.Selected = id })
 	}
 	row.ContextMenu(func(m *myui.Menu) {
-		if m.Item(T("Open")).Chosen() {
-			st.Act.Do(func() { st.Act.OpenShell(shell, false) })
-		}
-		if m.Item(T("New tab")).Chosen() {
-			st.Act.Do(func() { st.Act.OpenShellNew(shell) })
-		}
+		st.rowMenu(m, rowActions{
+			open:   func() { st.Act.OpenShell(shell, false) },
+			newTab: func() { st.Act.OpenShellNew(shell) },
+		})
 	})
 }
 
@@ -435,45 +429,70 @@ func (st *State) hostRow(c *myui.Context, h host, depth int) {
 	}
 }
 
-// hostMenu is the menu of one host of the panel: open it, edit it, move it
-// into another group, or delete it.
+// hostMenu is the menu of one host of the panel: open it, open another tab
+// of it, edit it, move it into another group, or delete it.
 func (st *State) hostMenu(m *myui.Menu, h host) {
-	if m.Item(T("Open")).Chosen() {
-		st.Act.Do(func() {
+	a := rowActions{
+		open: func() {
 			if !st.Act.Show(h.ID()) {
 				st.Act.Connect(h, "")
 			}
-		})
+		},
+		newTab: func() { st.Act.ConnectNew(h, "") },
 	}
-	if m.Item(T("New tab")).Chosen() {
-		st.Act.Do(func() { st.Act.ConnectNew(h, "") })
-	}
-	i := st.Act.HostIndex(h.ID())
-	if i < 0 {
-		return
-	}
-	if m.Item(T("Edit…")).Chosen() {
-		st.Act.Do(func() { st.Act.EditHost(i) })
-	}
-	id, was := h.ID(), h.Group
-	m.Submenu(T("Move to"), func(s *myui.Menu) {
-		for _, g := range GroupChoices(st.Hosts) {
-			g := g
-			if s.Item(g).Radio(strings.EqualFold(g, was)).Chosen() {
-				st.Act.Do(func() { st.Act.MoveHost(id, g) })
+	if i := st.Act.HostIndex(h.ID()); i >= 0 {
+		a.edit = func() { st.Act.EditHost(i) }
+		a.remove = func() { st.Act.DeleteHost(i) }
+		id, was := h.ID(), h.Group
+		a.moveTo = func(s *myui.Menu) {
+			for _, g := range GroupChoices(st.Hosts) {
+				g := g
+				if s.Item(g).Radio(strings.EqualFold(g, was)).Chosen() {
+					st.Act.Do(func() { st.Act.MoveHost(id, g) })
+				}
+			}
+			if was != "" {
+				s.Separator()
+				if s.Item(T("Ungrouped")).Chosen() {
+					st.Act.Do(func() { st.Act.MoveHost(id, "") })
+				}
 			}
 		}
-		if was != "" {
-			s.Separator()
-			if s.Item(T("Ungrouped")).Chosen() {
-				st.Act.Do(func() { st.Act.MoveHost(id, "") })
-			}
+	}
+	st.rowMenu(m, a)
+}
+
+// rowActions is what a row's menu can do; a nil one is shown grayed out, so
+// every row's menu is the same five items in the same order.
+type rowActions struct {
+	open   func()
+	newTab func()
+	edit   func()
+	moveTo func(m *myui.Menu)
+	remove func()
+}
+
+// rowMenu is the menu of every row of the panel: open, another tab, edit,
+// move to a group, delete. What a row cannot do is grayed out rather than
+// gone, so the menu does not change shape from row to row.
+func (st *State) rowMenu(m *myui.Menu, a rowActions) {
+	chose := func(it *myui.MenuItem, fn func()) {
+		if it.Disabled(fn == nil).Chosen() {
+			st.Act.Do(fn)
 		}
-	})
+	}
+	chose(m.Item(T("Open")), a.open)
+	chose(m.Item(T("New tab")), a.newTab)
+	chose(m.Item(T("Edit…")), a.edit)
+	if a.moveTo != nil {
+		m.Submenu(T("Move to"), a.moveTo)
+	} else {
+		m.Submenu(T("Move to"), func(s *myui.Menu) {
+			s.Item(T("Ungrouped")).Disabled(true)
+		}).Disabled(true)
+	}
 	m.Separator()
-	if m.Item(T("Delete")).Chosen() {
-		st.Act.Do(func() { st.Act.DeleteHost(i) })
-	}
+	chose(m.Item(T("Delete")), a.remove)
 }
 
 // sessionList is the tabs open, pane by pane.
@@ -512,15 +531,17 @@ func (st *State) sessionList(c *myui.Context) {
 				st.PaneAt(pi).Current = ti
 			})
 		}
-		// A session row brings its own menu too, the same one its tab has
-		// in part: another login of it, or the end of it.
+		// A session row brings its own menu too, the same rows have: another
+		// login of it, and deleting the row ends the session.
 		row.ContextMenu(func(m *myui.Menu) {
-			if m.Item(T("New tab")).Chosen() {
-				st.Act.Do(func() { st.Act.OpenNew(s.ID()) })
-			}
-			if m.Item(T("Close tab")).Chosen() {
-				st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
-			}
+			st.rowMenu(m, rowActions{
+				open: func() {
+					st.Tabs.Focus = pi
+					st.PaneAt(pi).Current = ti
+				},
+				newTab: func() { st.Act.OpenNew(s.ID()) },
+				remove: func() { st.Act.CloseTab(pi, ti) },
+			})
 		})
 	}
 }
