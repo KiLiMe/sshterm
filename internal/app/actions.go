@@ -101,7 +101,6 @@ func (a *App) SaveSession(s store.Session) {
 	if err := store.SaveSettings(a.Settings); err != nil {
 		log.Printf("save settings: %v", err)
 	}
-	a.LocalShell = a.localShellName()
 	a.Invalidate()
 }
 

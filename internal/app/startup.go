@@ -8,6 +8,27 @@ import (
 	"sshterm/internal/ui"
 )
 
+// seedShellHosts adds the local terminals to the hosts the first time the
+// window runs, so that they are hosts like a server's: rename them with the
+// form, move them between groups, delete them. A hosts file that already
+// names a local shell is left alone -- the user may have made their own, or
+// deleted the seeded ones on purpose.
+func seedShellHosts(hosts []store.Host) ([]store.Host, bool) {
+	for _, h := range hosts {
+		if h.Protocol == "shell" {
+			return hosts, false
+		}
+	}
+	out := make([]store.Host, 0, len(hosts)+3)
+	out = append(out, hosts...)
+	out = append(out,
+		store.Host{Name: T("Local shell"), Protocol: "shell", Group: "Shell"},
+		store.Host{Name: "cmd", Protocol: "shell", Command: "cmd.exe", Group: "Shell"},
+		store.Host{Name: "powershell", Protocol: "shell", Command: "powershell.exe", Group: "Shell"},
+	)
+	return out, true
+}
+
 // onClosed remembers the tabs the window had, so that "last session" can
 // open them again, and then lets every session go.
 func (a *App) onClosed() {

@@ -149,13 +149,19 @@ func TestEveryRowBringsTheSameMenu(t *testing.T) {
 		}
 	}
 
-	hosts := []store.Host{{Name: "web01", Host: "10.0.0.1", Group: "prod"}}
+	// The local terminals are hosts too (seeded into hosts.json), so they
+	// are checked here the way a server row is.
+	hosts := []store.Host{
+		{Name: "web01", Host: "10.0.0.1", Group: "prod"},
+		{Name: "Local shell", Protocol: "shell", Group: "Shell"},
+		{Name: "cmd", Protocol: "shell", Command: "cmd.exe", Group: "Shell"},
+	}
 	base := func(act Actions) *State {
 		return &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-			PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+			PanelDock: "left", SortBy: "name", MenuOpen: -1, MenuSub: -1,
 			Hosts: hosts}
 	}
-	check(i18n.T("Local shell"), base(&idle{}))
+	check("Local shell", base(&idle{}))
 	check("cmd", base(&idle{}))
 	check("web01", base(&indexed{}))
 
@@ -174,7 +180,7 @@ func TestANewTabOnAHostRowDialsItAgain(t *testing.T) {
 	defer i18n.Set(was)
 	act := &indexed{}
 	st := &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+		PanelDock: "left", SortBy: "name", MenuOpen: -1, MenuSub: -1,
 		Hosts: []store.Host{{Name: "web01", Host: "10.0.0.1"}}}
 	tt := NewPanelTesterFor(st)
 	if err := tt.RightClick("web01"); err != nil {
@@ -188,27 +194,28 @@ func TestANewTabOnAHostRowDialsItAgain(t *testing.T) {
 	}
 }
 
-// TestTheShellsGroupBringsTheGroupsMenu: the group of local shells is a
-// group like the saved ones, so its line has a group's menu and not the
-// panel's (New session), which belongs to the space below the rows.
+// TestTheShellGroupBringsTheGroupsMenu: the group of local terminals is a
+// group like the saved ones, its line has a group's menu, and it can be
+// dissolved -- it is not the window's own any more.
 func TestTheShellsGroupBringsTheGroupsMenu(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
 	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
-		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
+		PanelDock: "left", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+		Hosts: []store.Host{{Name: "Local shell", Protocol: "shell", Group: "Shell"}}}
 	tt := NewPanelTesterFor(st)
-	if err := tt.RightClick(i18n.T("Shell sessions")); err != nil {
-		t.Fatalf("right clicking the shells group: %v", err)
+	if err := tt.RightClick("Shell"); err != nil {
+		t.Fatalf("right clicking the shell group: %v", err)
 	}
 	items := tt.Menu()
 	want := []string{i18n.T("New connection here"), "-", i18n.T("Ungroup")}
 	if len(items) != len(want) {
-		t.Fatalf("the shells group's menu is %q, want %q", items, want)
+		t.Fatalf("the shell group's menu is %q, want %q", items, want)
 	}
 	for i := range want {
 		if items[i] != want[i] {
-			t.Fatalf("the shells group's menu is %q, want %q (item %d)", items, want, i)
+			t.Fatalf("the shell group's menu is %q, want %q (item %d)", items, want, i)
 		}
 	}
 }

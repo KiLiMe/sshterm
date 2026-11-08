@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 133 个测试，全绿是底线
+go test ./...                                   # 135 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -33,7 +33,7 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 | 断线重连（2s/5s/10s，三次） | 设置里可关 | `internal/app/redial.go` |
 | 广播输入、片段、触发器、输入历史 | 标签页右键 / 视图 → 面板 / 面板 | `relay.go`、`snippets.go`、`triggers.go`、`history.go` |
 | 主密码保管库（scrypt + AES-GCM，启动即问） | 设置 → 安全认证 | `store/vault.go`、`app/vault.go` |
-| 会话 → 首选项 → 会话设置：默认本地终端的路径/参数/工作目录/标签（`settings.json` 的 `session`；无 shell 下拉） | 菜单 或 `settings.set {session}` | `internal/ui/session.go`、`internal/app/conn.go` 的 `localOptions` |
+| 会话 → 首选项 → 会话设置：默认本地终端的路径/参数/工作目录/标签（`settings.json` 的 `session`；无 shell 下拉） | 菜单 或 `settings.set {session}` | `internal/ui/session.go`、`internal/app/conn.go` 的 `localOptions`、`seedShellHosts`（`internal/app/startup.go`） |
 | 视图 → 主题 / 终端主题（九个家族 × 深/浅，`Default` 跟系统；终端可另挑一套，默认跟窗口） | 菜单或 设置 → 主题 | `internal/ui/themes.go` 的 `families`/`TerminalTheme`、`view()` 第一句的 `c.SetTheme`、`Act.Palette` |
 | 界面配置（面板位置与开关、视图、轨道关掉的按钮）落 `settings.json` 的 `ui` | — | `App.RememberUI`、`ui.ViewName`/`ParseView`/`RailSlotName` |
 | 标签条是方角分段（序号+图标+标题，当前页顶部 2px accent 线，✕ 只在当前/悬停页，右端 + 与 ▾ 列表） | — | `internal/ui/view.go` 的 `tabStrip`/`tab` |
@@ -115,7 +115,7 @@ internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设
 5. `State.Selected` 是 string，比较要拼同样的 key（`"history:"+i`）。
 6. 设置页是**标签页**不是卡片：`body()` 里 `if st.SettingsOpen { settingsView; return }`，面板整块不画；`CloseSettings(true)` 存盘、`false` 还原 `SettingsBefore`。
 7. `App` 内嵌 `*ui.State`，`a.Hosts` 就是 `a.State.Hosts`；但 `a.Reconnect` 是**方法**（不可寻址），字段要写 `a.State.Reconnect`。
-8. **面板树的根节点 host 只能画一次**：`hostTree` 先 `tree.Hosts = nil` 再 `groupRows`，否则未分组的 host 在树里画一次、又在「Ungrouped」下画一次（一个 host 两行）。`internal/ui/panel_test.go` 的 `TestHostRowsAreNotDoubled` 守着。另外每一行都自带右键菜单：本地终端与 shell 行是「打开 / 新建标签页」，host 行是「打开 / 编辑… / 移动至 ▸ / 删除」，面板自己的「新建会话」只属于行下方的空白（`TestALocalRowBringsItsOwnMenu`、`TestAHostInAGroupBringsItsOwnMenu`）。新建会话窗口的左树只列真页（`pages`：会话/终端），终端页只有一个 TERM（`ptyTerm` 交给 `RequestPty`），换页签时端口跟着走（`ChooseTab`/`TabPort`：telnet 23、TCP 空）。
+8. **面板树的根节点 host 只能画一次**：`hostTree` 先 `tree.Hosts = nil` 再 `groupRows`，否则未分组的 host 在树里画一次、又在「Ungrouped」下画一次（一个 host 两行）。`internal/ui/panel_test.go` 的 `TestHostRowsAreNotDoubled` 守着。另外每一行都自带右键菜单，且**所有能打开的行都是同五项**（打开 / 新建标签页 / 编辑… / 移动至 ▸ / 删除，办不到的灰着），面板自己的「新建会话」只属于行下方的空白；三台壳主机由 `seedShellHosts` 落进 `hosts.json`，所以它们与服务器是同一行（`TestEveryRowBringsTheSameMenu`）。新建会话窗口的左树只列真页（`pages`：会话/终端），终端页只有一个 TERM（`ptyTerm` 交给 `RequestPty`），换页签时端口跟着走（`ChooseTab`/`TabPort`：telnet 23、TCP 空）。
 9. **`myui.Select` 直接显示选项原串**（`ui/api_gen.go:1849` + `ui/widgets.go:662`），校验位/停止位这种给 `SerialParity`、`SerialStop` 存的英文（`Even`、`1.5`）不会进翻译表；翻反而会变成死键。
 
 ### 3.4 验证与工具链

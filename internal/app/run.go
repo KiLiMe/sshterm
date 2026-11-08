@@ -3,7 +3,6 @@ package app
 import (
 	"log"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -48,11 +47,21 @@ func newApp(o Options) *App {
 	if err != nil {
 		log.Printf("hosts: %v", err)
 	}
+	// The local terminals are written into the hosts the first time, so
+	// that they are rows like any other: the form renames them, the menus
+	// move and delete them, and no group of the window's own is left over.
+	hosts, seeded := seedShellHosts(saved.Hosts)
+	if seeded {
+		saved.Hosts = hosts
+		if err := saveHosts(saved); err != nil {
+			log.Printf("hosts: %v", err)
+		}
+	}
 	set := loadSettings()
 	i18n.Set(set.Lang)
 	set.Startup = set.StartupMode()
 	st := &ui.State{
-		Hosts:     saved.Hosts,
+		Hosts:     hosts,
 		Settings:  set,
 		Remember:  set.SavePasswords,
 		Tabs:      session.New(),
@@ -69,10 +78,6 @@ func newApp(o Options) *App {
 	a.loadHistory()
 	st.Act = a
 	st.LangLabel = st.LabelOf(st.Settings.Lang)
-	st.LocalShell, _ = defaultShell()
-	if s := set.Session; s != nil && s.Program != "" {
-		st.LocalShell = filepath.Base(s.Program)
-	}
 	// A vault that sealed something is asked for once the window is up: it
 	// is what opens the saved passwords, and the run starts without them.
 	st.VaultPrompt = set.Vault && a.VaultCountSealed() > 0

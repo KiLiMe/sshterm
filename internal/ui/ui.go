@@ -227,9 +227,6 @@ type State struct {
 	// Tabs is the panes of the window, the tabs in them, and which one has
 	// the keyboard.
 	Tabs *session.Set
-	// LocalShell is the program the local terminal runs, named as the panel
-	// shows it (`pwsh`, `cmd`), empty when it is not known.
-	LocalShell string
 	// Hosts are the saved hosts the panel lists.
 	Hosts []store.Host
 

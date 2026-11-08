@@ -80,8 +80,16 @@ func (a *App) startShell(pane, shell string) {
 // startShellHost opens a saved local shell: the program the form names,
 // with its arguments, started in the directory it says.
 func (a *App) startShellHost(h host, pane string) {
-	a.start(&session.Session{Host: h, Pane: pane},
-		terminal.Options{Command: shellCommandOf(h), Dir: h.Dir})
+	opts := terminal.Options{Command: shellCommandOf(h), Dir: h.Dir}
+	if strings.TrimSpace(h.Command) == "" && strings.TrimSpace(h.Shell) == "" {
+		// A shell host that names no program runs what Session settings say:
+		// the seeded Local shell is that host, not a row of the window's own.
+		opts = a.localOptions()
+		if h.Dir != "" {
+			opts.Dir = h.Dir
+		}
+	}
+	a.start(&session.Session{Host: h, Pane: pane}, opts)
 }
 
 // shellCommandOf is the program and the arguments of a shell host: the

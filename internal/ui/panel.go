@@ -6,8 +6,6 @@ import (
 	myui "github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
-
-	"sshterm/internal/store"
 )
 
 // What the panel lists.
@@ -146,12 +144,11 @@ var panelDocks = []struct{ key, label string }{
 	{"right", "Right"},
 }
 
-// hostTree is the local shells and the saved hosts, in their groups, the
-// ungrouped ones last.
+// hostTree is the saved hosts, in their groups, the ungrouped ones last.
+// The local terminals are hosts too, written once by seedShellHosts, so a
+// group of the window's own -- one no menu could rename or dissolve -- is
+// not drawn above them.
 func (st *State) hostTree(c *myui.Context) {
-	if st.shellsMatch() {
-		st.shellGroup(c)
-	}
 	list := st.HostsIn()
 	if len(list) == 0 {
 		st.panelNote(c, T("No hosts yet. Add one with +."))
@@ -197,165 +194,6 @@ func (st *State) groupRows(c *myui.Context, n *groupNode, depth int) {
 	}
 }
 
-// shellsMatch is whether the filter lets the local shells through.
-func (st *State) shellsMatch() bool {
-	q := strings.ToLower(strings.TrimSpace(st.Query))
-	if q == "" {
-		return true
-	}
-	return strings.Contains("shell", q) || strings.Contains("local", q) ||
-		strings.Contains("cmd", q) || strings.Contains("powershell", q) ||
-		strings.Contains(strings.ToLower(T("Shell sessions")), q) ||
-		strings.Contains(strings.ToLower(T("Local shell")), q)
-}
-
-// shells are the local shells the panel offers beside the local terminal:
-// the shell the local terminal runs is not listed twice.
-var shells = []string{"cmd", "powershell"}
-
-// shellGroup is the local shells, above the saved hosts.
-func (st *State) shellGroup(c *myui.Context) {
-	t := c.Theme()
-	open := !st.Collapsed["shells"]
-	row := myui.Row(c).Key("group:shells").Height(28).Shrink(0).Padding(0, 8).Gap(6).
-		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
-	if row.Hovered() {
-		row.Background(t.SurfaceHover)
-	}
-	row.Children(func() {
-		myui.Icon(c, pick(open, iconDown, iconRight).svg).Size(14, 14).TextColor(t.TextMuted)
-		myui.Icon(c, pick(open, iconFolderOn, iconFolder).svg).Size(14, 14).TextColor(t.Accent)
-		myui.Text(c, T("Shell sessions")).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
-	})
-	if row.Clicked() {
-		st.Act.Do(func() { st.Collapsed["shells"] = open })
-	}
-	// The group's menu, the same shape every group's has: a new connection in
-	// it, and dissolving it, which the built-in ones cannot.
-	row.ContextMenu(func(m *myui.Menu) {
-		if m.Item(T("New connection here")).Chosen() {
-			st.Act.Do(func() { st.Act.NewHostOfKind(TabShell) })
-		}
-		m.Separator()
-		m.Item(T("Ungroup")).Disabled(true)
-	})
-	if !open {
-		return
-	}
-	st.localRow(c)
-	for _, s := range shells {
-		if s == st.LocalShell {
-			// The local terminal already runs this one.
-			continue
-		}
-		st.shellRow(c, s)
-	}
-}
-
-// clearSelected lets the pressed shade of a click go once the pointer leaves
-// the row, so a single click leaves no marker behind.
-func (st *State) clearSelected(id string, row myui.Element) {
-	if st.Selected == id && !row.Hovered() {
-		st.Selected = ""
-	}
-}
-
-// localRow is the local terminal: the shell the window runs when no shell
-// is named, with the program it runs beside it. A click chooses the row; a
-// double click opens a terminal in a new tab.
-func (st *State) localRow(c *myui.Context) {
-	t := c.Theme()
-	n := st.Count(store.LocalID)
-	row := myui.Row(c).Key(store.LocalID).Height(28).Shrink(0).Padding(0, 8).Gap(6).
-		Radius(6).AlignItems(myui.Center).PaddingStart(26).Cursor(myui.CursorPointer)
-	st.clearSelected(store.LocalID, row)
-	switch {
-	case st.activeID() == store.LocalID:
-		row.Background(t.Selection)
-	case st.Selected == store.LocalID:
-		row.Background(t.SurfacePressed)
-	case row.Hovered():
-		row.Background(t.SurfaceHover)
-	}
-	row.Children(func() {
-		myui.Icon(c, iconTerminal.svg).Size(14, 14).TextColor(t.TextMuted)
-		myui.Text(c, T("Local shell")).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
-		if st.LocalShell != "" {
-			myui.Text(c, st.LocalShell).FontSize(10).TextColor(t.TextMuted)
-		}
-		if n > 1 {
-			myui.Text(c, "×"+strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
-		}
-	})
-	switch {
-	case row.DoubleClicked():
-		st.Act.Do(func() {
-			st.Selected = store.LocalID
-			st.Act.OpenNew(store.LocalID)
-		})
-	case row.Clicked():
-		st.Act.Do(func() { st.Selected = store.LocalID })
-	}
-	// A row always brings its own menu: the panel's (New session)
-	// belongs to the space below the rows, not to a row one right clicks.
-	row.ContextMenu(func(m *myui.Menu) {
-		st.rowMenu(m, rowActions{
-			open:   st.Act.OpenLocal,
-			newTab: st.Act.OpenLocalNew,
-			edit:   st.Act.OpenSessionSettings,
-		})
-	})
-}
-
-// shellRow is one local shell: a click chooses it, a double click opens a
-// tab of it.
-func (st *State) shellRow(c *myui.Context, shell string) {
-	t := c.Theme()
-	id := store.ShellID(shell, false)
-	n := st.Count(id)
-	row := myui.Row(c).Key(id).Height(28).Shrink(0).Padding(0, 8).Gap(6).
-		Radius(6).AlignItems(myui.Center).PaddingStart(26).Cursor(myui.CursorPointer)
-	st.clearSelected(id, row)
-	switch {
-	case st.activeID() == id:
-		row.Background(t.Selection)
-	case st.Selected == id:
-		row.Background(t.SurfacePressed)
-	case row.Hovered():
-		row.Background(t.SurfaceHover)
-	}
-	row.Children(func() {
-		if shell == "powershell" {
-			// The blue mark the shell's own icon has.
-			myui.Box(c).Size(14, 14).Shrink(0).Radius(2).Background(t.Accent).
-				AlignItems(myui.Center).Justify(myui.Center).Children(func() {
-				myui.Text(c, "PS").FontSize(7).Bold().TextColor(t.AccentText)
-			})
-		} else {
-			myui.Icon(c, iconTerminal.svg).Size(14, 14).TextColor(t.TextMuted)
-		}
-		myui.Text(c, shell).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
-		if n > 1 {
-			myui.Text(c, "×"+strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
-		}
-	})
-	switch {
-	case row.DoubleClicked():
-		st.Act.Do(func() {
-			st.Selected = id
-			st.Act.OpenNew(id)
-		})
-	case row.Clicked():
-		st.Act.Do(func() { st.Selected = id })
-	}
-	row.ContextMenu(func(m *myui.Menu) {
-		st.rowMenu(m, rowActions{
-			open:   func() { st.Act.OpenShell(shell, false) },
-			newTab: func() { st.Act.OpenShellNew(shell) },
-		})
-	})
-}
-
 // groupRow is a group's line, which folds its hosts.
 func (st *State) groupRow(c *myui.Context, key, label string, n, depth int) {
 	t := c.Theme()
@@ -388,6 +226,14 @@ func (st *State) groupRow(c *myui.Context, key, label string, n, depth int) {
 	})
 	if row.Clicked() {
 		st.Act.Do(func() { st.Collapsed[key] = open })
+	}
+}
+
+// clearSelected lets the pressed shade of a click go once the pointer leaves
+// the row, so a single click leaves no marker behind.
+func (st *State) clearSelected(id string, row myui.Element) {
+	if st.Selected == id && !row.Hovered() {
+		st.Selected = ""
 	}
 }
 

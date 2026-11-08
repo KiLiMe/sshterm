@@ -17,7 +17,7 @@ import (
 // fills with the view it asks about.
 func baseList(act Actions) *State {
 	return &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelDock: "left",
-		LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
+		SortBy: "name", MenuOpen: -1, MenuSub: -1}
 }
 
 // menuOf right clicks the row that says name and returns what the menu says,
