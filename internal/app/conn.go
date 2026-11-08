@@ -296,12 +296,10 @@ func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 	}
 	// The terminal answers a program's color questions (OSC 4, 10, 11,
 	// 12), so it needs the colors before the first frame draws, not after.
+	font, theme := a.termLook()
+	opts.Font = font
 	if opts.Theme == nil {
-		if a.Dark {
-			opts.Theme = terminal.DarkTheme()
-		} else {
-			opts.Theme = terminal.LightTheme()
-		}
+		opts.Theme = theme
 	}
 	opts.OnTitle = func(title string) {
 		s.SetTitle(title)
@@ -314,13 +312,32 @@ func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 	}
 	term, err := terminal.New(opts)
 	if err != nil {
-		term, err = terminal.New(terminal.Options{Conn: errorConn(err)})
+		term, err = terminal.New(terminal.Options{Conn: errorConn(err), Font: font, Theme: theme})
 		if err != nil {
 			log.Printf("terminal: %v", err)
 			return
 		}
 	}
 	s.Term = term
+}
+
+// termLook is the font and the colors of a new terminal, from the settings:
+// the system's font at 13 DIPs when they name none, and the window's colors
+// unless the terminal has a theme of its own.
+func (a *App) termLook() (terminal.Font, *terminal.Theme) {
+	s := a.Settings
+	dark := a.Dark
+	switch s.TermTheme {
+	case "dark":
+		dark = true
+	case "light":
+		dark = false
+	}
+	font := terminal.Font{Family: s.Font, Size: float32(s.FontSize), LineHeight: float32(s.LineHeight)}
+	if dark {
+		return font, terminal.DarkTheme()
+	}
+	return font, terminal.LightTheme()
 }
 
 // errorConn shows a dial error in the terminal instead of a window that

@@ -897,6 +897,8 @@ var tools = []tool{
 			return map[string]any{
 				"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords,
 				"startup": a.Settings.StartupMode(), "last": a.lastSessions(),
+				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
+				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme,
 				"hosts": path,
 			}, nil
 		},
@@ -905,9 +907,13 @@ var tools = []tool{
 		name: "settings.set",
 		desc: "Changes a setting.",
 		schema: obj(map[string]any{
-			"lang":     prop("string", "\"en\" or \"zh\"."),
-			"remember": prop("boolean", "Whether passwords are kept."),
-			"startup":  prop("string", "\"none\", \"last\" or \"shell\"."),
+			"lang":        prop("string", "\"en\" or \"zh\"."),
+			"remember":    prop("boolean", "Whether passwords are kept."),
+			"startup":     prop("string", "\"none\", \"last\" or \"shell\"."),
+			"font":        prop("string", "Family of the terminal's text: monospace when empty."),
+			"font_size":   prop("number", "Size of that text in DIPs, 9 to 28."),
+			"line_height": prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
+			"theme":       prop("string", "\"light\", \"dark\", or empty to follow the window."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			if l := argStr(args, "lang"); l != "" {
@@ -928,9 +934,37 @@ var tools = []tool{
 					return nil, fmt.Errorf("settings: the startup is none, last or shell, not %q", s)
 				}
 			}
+			if _, ok := args["font"]; ok {
+				a.Settings.Font = argStr(args, "font")
+			}
+			if _, ok := args["font_size"]; ok {
+				n := argNumber(args["font_size"])
+				if n < 9 || n > 28 {
+					return nil, fmt.Errorf("settings: the font size is 9 to 28 DIPs, not %v", n)
+				}
+				a.Settings.FontSize = n
+			}
+			if _, ok := args["line_height"]; ok {
+				n := argNumber(args["line_height"])
+				if n < 0.8 || n > 2 {
+					return nil, fmt.Errorf("settings: the line height is 0.8 to 2, not %v", n)
+				}
+				a.Settings.LineHeight = n
+			}
+			if t, ok := args["theme"]; ok {
+				s, _ := t.(string)
+				switch s {
+				case "", "light", "dark":
+					a.Settings.TermTheme = s
+				default:
+					return nil, fmt.Errorf("settings: the theme is light, dark or empty, not %q", s)
+				}
+			}
 			a.SaveSettings()
 			a.Invalidate()
-			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords, "startup": a.Settings.StartupMode()}, nil
+			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords, "startup": a.Settings.StartupMode(),
+				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
+				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme}, nil
 		},
 	},
 	{

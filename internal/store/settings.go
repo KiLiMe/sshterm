@@ -20,7 +20,25 @@ type Settings struct {
 	// Vault is whether passwords are sealed with a master password instead
 	// of with this account: on, they are, and the password is asked for.
 	Vault bool `json:"vault,omitempty"`
+	// Font is the family of the terminal's text, a list of families as a
+	// CSS family is: the system's monospaced font when empty.
+	Font string `json:"font,omitempty"`
+	// FontSize is the size of that text in DIPs: 13 when it is not set.
+	FontSize float64 `json:"fontSize,omitempty"`
+	// LineHeight is the height of the terminal's rows, as a multiple of
+	// the font's own line height: 1 when it is not set.
+	LineHeight float64 `json:"lineHeight,omitempty"`
+	// TermTheme is "light" or "dark" for the terminal's colors, whatever
+	// the window's theme is; empty follows the window.
+	TermTheme string `json:"termTheme,omitempty"`
 }
+
+// The size and the row height of the terminal's text when the settings name
+// neither, and the ones the settings show and save.
+const (
+	DefaultFontSize   = 13.0
+	DefaultLineHeight = 1.0
+)
 
 // ReconnectOn is the reconnect setting, with what an unset one means.
 func (s Settings) ReconnectOn() bool {
@@ -60,6 +78,22 @@ func SettingsPath() (string, error) {
 // LoadSettings reads the settings back, the language of the system when the
 // file is not there yet or says nothing about it.
 func LoadSettings(fallback string) Settings {
+	return loadSettings(fallback).withDefaults()
+}
+
+// withDefaults fills in what the settings name neither of: the system's
+// language, and the size and row height of the terminal's text.
+func (s Settings) withDefaults() Settings {
+	if s.FontSize <= 0 {
+		s.FontSize = DefaultFontSize
+	}
+	if s.LineHeight <= 0 {
+		s.LineHeight = DefaultLineHeight
+	}
+	return s
+}
+
+func loadSettings(fallback string) Settings {
 	s := Settings{Lang: fallback}
 	path, err := SettingsPath()
 	if err != nil {

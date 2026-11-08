@@ -838,6 +838,45 @@ func (st *State) settingsGeneral(c *myui.Context) {
 		myui.Checkbox(c, &st.Reconnect, T("Reconnect automatically"))
 		st.settingsNote(c, "A session whose connection drops dials again, three times, before it stays dead.")
 	})
+	st.settingsCard(c, "Terminal", func() {
+		// One row a field, as the other cards do: a label of the same width
+		// and the control after it.
+		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+			myui.Text(c, T("Font")).Width(90)
+			myui.TextInput(c.Key("settings-font"), &st.Settings.Font).
+				Placeholder(T("monospace")).Width(280)
+		})
+		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+			myui.Text(c, T("Size")).Width(90)
+			myui.NumberInput(c, &st.Settings.FontSize, 9, 28, 1).Width(90)
+		})
+		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+			myui.Text(c, T("Line height")).Width(90)
+			myui.NumberInput(c, &st.Settings.LineHeight, 0.8, 2, 0.05).Width(90)
+		})
+		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+			myui.Text(c, T("Theme")).Width(90)
+			// The options are the labels the select shows, so the choice is
+			// found by the label that came back, as the panel's place is.
+			labels := []string{T("Window"), T("Dark"), T("Light")}
+			keys := []string{"", "dark", "light"}
+			now := 0
+			for i, k := range keys {
+				if k == st.Settings.TermTheme {
+					now = i
+				}
+			}
+			pick := labels[now]
+			if myui.Select(c, &pick, labels).Width(160).Changed() {
+				for i, l := range labels {
+					if l == pick {
+						st.Settings.TermTheme = keys[i]
+					}
+				}
+			}
+		})
+		st.settingsNote(c, "The font, its size and the colors of the terminal: the open ones change at once, and the next ones start this way.")
+	})
 }
 
 // settingsPanelSection is where the panel sits and what it lists.

@@ -8,6 +8,7 @@ import (
 	"sshterm/internal/i18n"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/terminal"
 	"sshterm/internal/store"
 	"sshterm/internal/ui"
 )
@@ -416,6 +417,34 @@ func (a *App) SaveSettings() {
 	}
 	if err := saveSettings(a.Settings); err != nil {
 		log.Printf("save settings: %v", err)
+	}
+	// The terminals that are open take the new font and colors at once,
+	// so that the page shows what it does while it is open.
+	a.applyLook()
+}
+
+// applyLook gives every open terminal the font and colors the settings name
+// now. The terminal guards its own state, so this is safe from the UI
+// thread while one is drawing. The session's Terminal interface is what the
+// model needs, not what a terminal can be told, so the two setters are
+// asked for by type.
+type lookSetter interface {
+	SetFont(terminal.Font)
+	SetTheme(theme, dark *terminal.Theme)
+}
+
+func (a *App) applyLook() {
+	font, theme := a.termLook()
+	for _, p := range a.Tabs.Panes {
+		for _, s := range p.Tabs {
+			if s.Term == nil {
+				continue
+			}
+			if t, ok := s.Term.(lookSetter); ok {
+				t.SetFont(font)
+				t.SetTheme(theme, nil)
+			}
+		}
 	}
 }
 

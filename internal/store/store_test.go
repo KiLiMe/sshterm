@@ -117,6 +117,24 @@ func TestSettings(t *testing.T) {
 	}
 }
 
+// TestTerminalLookSurvivesTheFile keeps the font, its size, the row height
+// and the terminal's theme across a save and a load, and fills in the size
+// and the row height that a file naming neither leaves out.
+func TestTerminalLookSurvivesTheFile(t *testing.T) {
+	configDir(t)
+	if s := LoadSettings("en"); s.FontSize != DefaultFontSize || s.LineHeight != DefaultLineHeight {
+		t.Fatalf("settings from nowhere have a size of %v and a row height of %v", s.FontSize, s.LineHeight)
+	}
+	want := Settings{Lang: "en", Font: "Cascadia Mono", FontSize: 16, LineHeight: 1.25, TermTheme: "light"}
+	if err := SaveSettings(want); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	got := LoadSettings("zh")
+	if got.Font != want.Font || got.FontSize != want.FontSize || got.LineHeight != want.LineHeight || got.TermTheme != want.TermTheme {
+		t.Fatalf("the terminal's look came back as %+v, want %+v", got, want)
+	}
+}
+
 func TestStartupMode(t *testing.T) {
 	for _, tc := range []struct{ set, want string }{
 		{"", StartupLast},

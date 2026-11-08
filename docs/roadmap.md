@@ -119,7 +119,7 @@
 - [x] 记住窗口大小与位置 — 不用写：mygo 的 `WindowOptions.StateKey: "main"`
       自己记（`internal/app/run.go:72`），落 `%AppData%\sshterm\window-state.json`
       （`main` 与 `connection-dialog` 两条，含最大化状态）
-- [ ] 字体、字号、主题（mygo 已有 `terminal.Font` 与 `Theme`，只差设置项）
+- [x] **字体、字号、行高、配色** — 设置→常规→终端（`settings.json` 的 `font`/`fontSize`/`lineHeight`/`termTheme`；`App.applyLook()` 对已开的终端立即生效）；窗口的字体仍是 mygo 的默认，只换了终端
 - [ ] 快捷键表与自定义（现在散在 `menu.go` 与 `view.go`）
 - [ ] 多窗口（现在是单实例单窗口，`State` 全局单例）
 - [ ] 首次启动的引导（现在直接空窗口）
