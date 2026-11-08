@@ -42,7 +42,9 @@ func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
 		m.Submenu(T("Move to"), func(s *myui.Menu) {
 			for _, d := range panelDocks {
 				d := d
-				if !strings.HasPrefix(d.key, "left-") && !strings.HasPrefix(d.key, "right-") {
+				// The rail is a strip on the window's own edge; the panel
+				// takes a whole side of the window, never half of one.
+				if d.key != "left" && d.key != "right" {
 					continue
 				}
 				if s.Item(T(d.label)).Radio(st.PanelDock == d.key).Chosen() {
@@ -94,13 +96,13 @@ func (st *State) railButtonOf(c *myui.Context, slot, view int, ic *icon, label s
 // Show tool names entry makes wider.
 func (st *State) railLabel(c *myui.Context, label string, on bool, draw func() myui.Element) {
 	t := c.Theme()
-	myui.Column(c).Key("rail-" + label).Width(104).Shrink(0).Gap(2).AlignItems(myui.Center).Children(func() {
+	myui.Column(c).Key("rail-" + label).Width(80).Shrink(0).Gap(1).AlignItems(myui.Center).Children(func() {
 		draw()
 		color := t.TextMuted
 		if on {
 			color = t.Text
 		}
-		myui.Text(c, label).FontSize(9).TextColor(color).MaxWidth(102).SingleLine()
+		myui.Text(c, label).FontSize(9).TextColor(color).MaxWidth(78).SingleLine()
 	})
 }
 
@@ -165,7 +167,7 @@ func (st *State) rail(c *myui.Context) {
 	t := c.Theme()
 	width := float32(46)
 	if st.RailLabels {
-		width = 116
+		width = 92
 	}
 	myui.Column(c).Key("rail").Width(width).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
 		Gap(4).AlignItems(myui.Center).Background(t.Background).
