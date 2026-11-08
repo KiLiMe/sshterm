@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 166 个测试，全绿是底线
+go test ./...                                   # 168 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
