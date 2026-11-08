@@ -33,6 +33,16 @@ type Options struct {
 
 // Run opens the window and runs it until it closes.
 func Run(o Options) {
+	a := newApp(o)
+	mygo.App.WhenReady(func() { a.up(o) })
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// newApp reads the files and assembles the window's state; the window itself
+// comes later, in up.
+func newApp(o Options) *App {
 	saved, err := loadHosts()
 	if err != nil {
 		log.Printf("hosts: %v", err)
@@ -62,49 +72,50 @@ func Run(o Options) {
 	// A vault that sealed something is asked for once the window is up: it
 	// is what opens the saved passwords, and the run starts without them.
 	st.VaultPrompt = set.Vault && a.VaultCountSealed() > 0
+	return a
+}
 
-	mygo.App.WhenReady(func() {
-		a.Win = mygo.NewWindow(mygo.WindowOptions{
-			Title:     "sshterm",
-			Width:     1000,
-			Height:    620,
-			MinWidth:  520,
-			MinHeight: 320,
-			StateKey:  "main",
-			// The page draws the title bar, so the tabs and the panel reach
-			// the top of the window.
-			TitleBarStyle:  mygo.TitleBarHidden,
-			TitleBarHeight: 40,
-			Content:        myui.View(func(c *myui.Context) { ui.View(c, a.State) }),
-		})
-		a.Win.OnClosed(a.onClosed)
-		if o.MCP != "" {
-			a.serveMCP(o.MCP)
-		}
-		if o.MCPStdio {
-			go a.serveStdio()
-		}
-		if o.Capture != "" {
-			go func() {
-				// The first frames lay the window out; a screenshot before
-				// that shows the empty background.
-				time.Sleep(1500 * time.Millisecond)
-				png, err := a.Win.CapturePage()
-				if err != nil {
-					log.Printf("capture: %v", err)
-				} else if err := os.WriteFile(o.Capture, png, 0o644); err != nil {
-					log.Printf("capture: %v", err)
-				}
-				a.Win.Close()
-			}()
-		}
-		if o.Host != "" {
-			a.Connect(host{Host: o.Host, Port: o.Port, User: o.User, Key: o.Key}, o.Password)
-		} else {
-			a.startup()
-		}
+// up opens the window and starts what the flags asked for.
+func (a *App) up(o Options) {
+	a.Win = mygo.NewWindow(mygo.WindowOptions{
+		Title:     "sshterm",
+		Width:     1000,
+		Height:    620,
+		MinWidth:  520,
+		MinHeight: 320,
+		StateKey:  "main",
+		// The page draws the title bar, so the tabs and the panel reach
+		// the top of the window.
+		TitleBarStyle:  mygo.TitleBarHidden,
+		TitleBarHeight: 40,
+		Content:        myui.View(func(c *myui.Context) { ui.View(c, a.State) }),
 	})
-	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
+	a.Win.OnClosed(a.onClosed)
+	if o.MCP != "" {
+		a.serveMCP(o.MCP)
 	}
+	if o.MCPStdio {
+		go a.serveStdio()
+	}
+	if o.Capture != "" {
+		go a.captureTo(o.Capture)
+	}
+	if o.Host != "" {
+		a.Connect(host{Host: o.Host, Port: o.Port, User: o.User, Key: o.Key}, o.Password)
+	} else {
+		a.startup()
+	}
+}
+
+// captureTo writes one screenshot and closes the window. The first frames
+// lay the window out; a screenshot before that shows the empty background.
+func (a *App) captureTo(path string) {
+	time.Sleep(1500 * time.Millisecond)
+	png, err := a.Win.CapturePage()
+	if err != nil {
+		log.Printf("capture: %v", err)
+	} else if err := os.WriteFile(path, png, 0o644); err != nil {
+		log.Printf("capture: %v", err)
+	}
+	a.Win.Close()
 }

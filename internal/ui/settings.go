@@ -22,58 +22,78 @@ var settingsIcons = []*icon{iconSettings, iconSplitSide, iconLock, iconBooklet}
 // the middle of one: the sections down the left, the one picked as cards on
 // the right, and the three buttons that keep them or drop them under that.
 func (st *State) settingsPage(c *myui.Context) {
-	t := c.Theme()
 	if st.SettingsSection < 0 || st.SettingsSection >= len(settingsSections) {
 		st.SettingsSection = 0
 	}
 	myui.Row(c).Fill().FillHeight().AlignItems(myui.Stretch).Children(func() {
-		myui.Column(c).Width(210).Shrink(0).FillHeight().Gap(2).Padding(10).
-			Background(t.Surface).BorderWidth(0, 0, 0, 1).Children(func() {
-			myui.Text(c, T("Settings")).FontSize(15).Bold().Padding(8, 8)
-			for i, name := range settingsSections {
-				i, name := i, name
-				row := listRow(c, "settings:"+strconv.Itoa(i), 36, i == st.SettingsSection, func() {
-					myui.Icon(c, settingsIcons[i].svg).Size(16, 16).TextColor(t.TextMuted)
-					myui.Text(c, T(name)).FontSize(13)
-				})
-				if row.Clicked() {
-					st.SettingsSection = i
-				}
-			}
-		})
+		st.settingsNav(c)
 		myui.Column(c).Fill().FillHeight().Children(func() {
-			myui.Row(c).FillWidth().Shrink(0).Gap(10).Padding(14, 24).AlignItems(myui.Center).
-				Children(func() {
-					myui.Text(c, T(settingsSections[st.SettingsSection])).FontSize(20).Bold()
-					myui.Spacer(c)
-					myui.Button(c, T("Close")).OnClick(func() { st.CloseSettings(true) })
-				})
-			myui.Scroll(c).Grow(1).FillHeight().Children(func() {
-				myui.Column(c).FillWidth().Gap(12).Padding(0, 24).Children(func() {
-					switch st.SettingsSection {
-					case 0:
-						st.settingsGeneral(c)
-					case 1:
-						st.settingsPanelSection(c)
-					case 2:
-						st.settingsSecurity(c)
-					default:
-						st.settingsAbout(c)
-					}
-					myui.Spacer(c).Height(12)
-				})
-			})
-			myui.Row(c).FillWidth().Shrink(0).Gap(8).Padding(14, 24).Justify(myui.End).
-				Children(func() {
-					myui.Button(c, T("Cancel")).OnClick(func() { st.CloseSettings(false) })
-					myui.Button(c, T("Apply")).OnClick(func() {
-						st.Act.SaveSettings()
-						st.SettingsBefore = st.Settings
-					})
-					myui.PrimaryButton(c, T("OK")).OnClick(func() { st.CloseSettings(true) })
-				})
+			st.settingsHead(c)
+			st.settingsBody(c)
+			st.settingsFoot(c)
 		})
 	})
+}
+
+// settingsNav is the column of sections on the left.
+func (st *State) settingsNav(c *myui.Context) {
+	t := c.Theme()
+	myui.Column(c).Width(210).Shrink(0).FillHeight().Gap(2).Padding(10).
+		Background(t.Surface).BorderWidth(0, 0, 0, 1).Children(func() {
+		myui.Text(c, T("Settings")).FontSize(15).Bold().Padding(8, 8)
+		for i, name := range settingsSections {
+			i, name := i, name
+			row := listRow(c, "settings:"+strconv.Itoa(i), 36, i == st.SettingsSection, func() {
+				myui.Icon(c, settingsIcons[i].svg).Size(16, 16).TextColor(t.TextMuted)
+				myui.Text(c, T(name)).FontSize(13)
+			})
+			if row.Clicked() {
+				st.SettingsSection = i
+			}
+		}
+	})
+}
+
+// settingsHead is the section's name on the right, and the way out.
+func (st *State) settingsHead(c *myui.Context) {
+	myui.Row(c).FillWidth().Shrink(0).Gap(10).Padding(14, 24).AlignItems(myui.Center).
+		Children(func() {
+			myui.Text(c, T(settingsSections[st.SettingsSection])).FontSize(20).Bold()
+			myui.Spacer(c)
+			myui.Button(c, T("Close")).OnClick(func() { st.CloseSettings(true) })
+		})
+}
+
+// settingsBody is the cards of the section on show.
+func (st *State) settingsBody(c *myui.Context) {
+	myui.Scroll(c).Grow(1).FillHeight().Children(func() {
+		myui.Column(c).FillWidth().Gap(12).Padding(0, 24).Children(func() {
+			switch st.SettingsSection {
+			case 0:
+				st.settingsGeneral(c)
+			case 1:
+				st.settingsPanelSection(c)
+			case 2:
+				st.settingsSecurity(c)
+			default:
+				st.settingsAbout(c)
+			}
+			myui.Spacer(c).Height(12)
+		})
+	})
+}
+
+// settingsFoot is cancel, apply and OK, at the bottom of the page.
+func (st *State) settingsFoot(c *myui.Context) {
+	myui.Row(c).FillWidth().Shrink(0).Gap(8).Padding(14, 24).Justify(myui.End).
+		Children(func() {
+			myui.Button(c, T("Cancel")).OnClick(func() { st.CloseSettings(false) })
+			myui.Button(c, T("Apply")).OnClick(func() {
+				st.Act.SaveSettings()
+				st.SettingsBefore = st.Settings
+			})
+			myui.PrimaryButton(c, T("OK")).OnClick(func() { st.CloseSettings(true) })
+		})
 }
 
 // CloseSettings leaves the page, keeping what was changed or putting the copy
@@ -136,45 +156,49 @@ func (st *State) settingsGeneral(c *myui.Context) {
 		myui.Checkbox(c, &st.Reconnect, T("Reconnect automatically"))
 		st.settingsNote(c, "A session whose connection drops dials again, three times, before it stays dead.")
 	})
-	st.settingsCard(c, "Terminal", func() {
-		// One row a field, as the other cards do: a label of the same width
-		// and the control after it.
-		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
-			myui.Text(c, T("Font")).Width(90)
-			myui.TextInput(c.Key("settings-font"), &st.Settings.Font).
-				Placeholder(T("monospace")).Width(280)
-		})
-		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
-			myui.Text(c, T("Size")).Width(90)
-			myui.NumberInput(c, &st.Settings.FontSize, 9, 28, 1).Width(90)
-		})
-		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
-			myui.Text(c, T("Line height")).Width(90)
-			myui.NumberInput(c, &st.Settings.LineHeight, 0.8, 2, 0.05).Width(90)
-		})
-		myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
-			myui.Text(c, T("Theme")).Width(90)
-			// The options are the labels the select shows, so the choice is
-			// found by the label that came back, as the panel's place is.
-			labels := []string{T("Window"), T("Dark"), T("Light")}
-			keys := []string{"", "dark", "light"}
-			now := 0
-			for i, k := range keys {
-				if k == st.Settings.TermTheme {
-					now = i
-				}
-			}
-			pick := labels[now]
-			if myui.Select(c, &pick, labels).Width(160).Changed() {
-				for i, l := range labels {
-					if l == pick {
-						st.Settings.TermTheme = keys[i]
-					}
-				}
-			}
-		})
-		st.settingsNote(c, "The font, its size and the colors of the terminal: the open ones change at once, and the next ones start this way.")
+	st.settingsCard(c, "Terminal", func() { st.settingsTerminal(c) })
+}
+
+// settingsTerminal is the font, its size and line height, and the colours of
+// the terminal: the open ones change at once.
+func (st *State) settingsTerminal(c *myui.Context) {
+	// One row a field, as the other cards do: a label of the same width
+	// and the control after it.
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Font")).Width(90)
+		myui.TextInput(c.Key("settings-font"), &st.Settings.Font).
+			Placeholder(T("monospace")).Width(280)
 	})
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Size")).Width(90)
+		myui.NumberInput(c, &st.Settings.FontSize, 9, 28, 1).Width(90)
+	})
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Line height")).Width(90)
+		myui.NumberInput(c, &st.Settings.LineHeight, 0.8, 2, 0.05).Width(90)
+	})
+	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
+		myui.Text(c, T("Theme")).Width(90)
+		// The options are the labels the select shows, so the choice is
+		// found by the label that came back, as the panel's place is.
+		labels := []string{T("Window"), T("Dark"), T("Light")}
+		keys := []string{"", "dark", "light"}
+		now := 0
+		for i, k := range keys {
+			if k == st.Settings.TermTheme {
+				now = i
+			}
+		}
+		pick := labels[now]
+		if myui.Select(c, &pick, labels).Width(160).Changed() {
+			for i, l := range labels {
+				if l == pick {
+					st.Settings.TermTheme = keys[i]
+				}
+			}
+		}
+	})
+	st.settingsNote(c, "The font, its size and the colors of the terminal: the open ones change at once, and the next ones start this way.")
 }
 
 // settingsPanelSection is where the panel sits and what it lists.
