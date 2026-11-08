@@ -5,6 +5,7 @@ package ui
 
 import (
 	"strconv"
+	"strings"
 
 	myui "github.com/egoist/mygo/ui"
 
@@ -14,6 +15,17 @@ import (
 // settingsSections are the sections of the settings page, in the order the
 // list on its left shows them.
 var settingsSections = []string{"General", "Panel", "Security", "About"}
+
+// SettingsSectionOf is the section a name means, for the tools and the
+// tests: a name it does not know is the first one, as the page opens.
+func SettingsSectionOf(name string) int {
+	for i, s := range settingsSections {
+		if strings.EqualFold(s, name) {
+			return i
+		}
+	}
+	return 0
+}
 
 // settingsIcons is the picture beside each section of that list.
 var settingsIcons = []*icon{iconSettings, iconSplitSide, iconLock, iconBooklet}
@@ -115,6 +127,36 @@ func (st *State) CloseSettings(keep bool) {
 		st.Act.SetLang(was.Lang)
 	}
 	st.Act.Invalidate()
+}
+
+// settingsTab is the settings' tab in the strip the sessions are in: the
+// settings are a tab of the window, closed by its own ✕, and clicking a
+// session's tab puts that one in front again (view.go's tab does that).
+func (st *State) settingsTab(c *myui.Context) {
+	t := c.Theme()
+	n := 1
+	if p := st.PaneAt(st.Tabs.Focus); p != nil {
+		n = len(p.Tabs) + 1
+	}
+	tab := myui.Row(c).Key("settings-tab").Height(34).Shrink(0).Padding(0, 12).Gap(6).
+		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(T("Settings")).
+		Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
+	tab.Children(func() {
+		myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
+		myui.Icon(c, iconGearOn.svg).Size(12, 12).TextColor(t.TextMuted)
+		myui.Text(c, T("Settings")).FontSize(12).SingleLine().TextColor(t.Text)
+		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
+			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
+		if x.Hovered() {
+			x.Background(t.SurfacePressed)
+		}
+		x.Children(func() {
+			myui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
+		})
+		if x.Clicked() {
+			st.CloseSettings(true)
+		}
+	})
 }
 
 // settingsCard is one boxed group of settings, the title above its fields.

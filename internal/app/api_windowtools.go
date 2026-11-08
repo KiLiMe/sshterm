@@ -33,6 +33,27 @@ var apiWindowtools = []tool{
 		},
 	},
 	{
+		name:   "settings.open",
+		desc:   "Opens the settings tab, on the section named: general, panel, security or about.",
+		schema: obj(map[string]any{"section": prop("string", "The section to show; general when it is not named.")}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.OpenSettings()
+			if name := argStr(args, "section"); name != "" {
+				a.SettingsSection = ui.SettingsSectionOf(name)
+			}
+			return map[string]any{"open": a.SettingsOpen, "section": a.SettingsSection}, nil
+		},
+	},
+	{
+		name:   "settings.close",
+		desc:   "Closes the settings tab, keeping what was set.",
+		schema: obj(nil),
+		fn: func(a *App, _ map[string]any) (any, error) {
+			a.CloseSettings(true)
+			return map[string]any{"open": a.SettingsOpen}, nil
+		},
+	},
+	{
 		name: "settings.set",
 		desc: "Changes a setting.",
 		schema: obj(map[string]any{

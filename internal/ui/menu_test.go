@@ -50,6 +50,7 @@ func (i *idle) ConnectNew(h host, pw string) { i.connected = h.ID() }
 func (i *idle) NewHostOfKind(tab int)        { i.kinded = tab }
 func (i *idle) SyncTitle(s *session.Session) {}
 func (i *idle) RememberUI()                  {}
+func (i *idle) TrackSize(s *session.Session) {}
 func (i *idle) TerminalPalette(n string)     { i.termPalette = n }
 func (i *idle) Split(sideBySide bool) {
 	i.split = true

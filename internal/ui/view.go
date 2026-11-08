@@ -116,30 +116,7 @@ func (st *State) body(c *myui.Context) {
 func (st *State) settingsView(c *myui.Context) {
 	t := c.Theme()
 	myui.Column(c).Fill().Background(t.Background).Children(func() {
-		myui.Row(c).Height(36).Shrink(0).FillWidth().Padding(6, 8, 0, 8).Gap(2).
-			AlignItems(myui.Center).Background(t.Surface).
-			BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-			tab := myui.Row(c).Key("settings-tab").Height(26).Shrink(0).
-				Padding(0, 6, 0, 10).Gap(6).Radius(6).AlignItems(myui.Center).
-				Cursor(myui.CursorPointer).Background(t.Background).
-				Border(1, t.Border).Tooltip(T("Settings"))
-			tab.Children(func() {
-				myui.Icon(c, iconGearOn.svg).Size(12, 12).TextColor(t.TextMuted)
-				myui.Text(c, T("Settings")).FontSize(12).SingleLine().TextColor(t.Text)
-				x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).
-					Cursor(myui.CursorPointer).AlignItems(myui.Center).
-					Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
-				if x.Hovered() {
-					x.Background(t.SurfacePressed)
-				}
-				x.Children(func() {
-					myui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
-				})
-				if x.Clicked() {
-					st.CloseSettings(true)
-				}
-			})
-		})
+		st.tabStrip(c, st.Tabs.Focus, func() { st.settingsTab(c) })
 		st.settingsPage(c)
 	})
 }
@@ -234,7 +211,7 @@ func (st *State) paneView(c *myui.Context, i int) {
 
 // tabStrip is a pane's tabs, the button that adds one, and the list of the
 // ones the strip is too narrow to show.
-func (st *State) tabStrip(c *myui.Context, i int) {
+func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
 	p := st.PaneAt(i)
 	t := c.Theme()
 	ts := st.tabScrollOf(p)
@@ -265,6 +242,10 @@ func (st *State) tabStrip(c *myui.Context, i int) {
 					// than leave it clipped past the strip's end.
 					tab.ScrollIntoView()
 				}
+			}
+			// The settings are one more tab of the strip, at its end.
+			for _, tab := range extra {
+				tab()
 			}
 			ts.current = p.Current
 		})
@@ -366,7 +347,9 @@ func (st *State) tabMenu(c *myui.Context, m *myui.Menu, pi, ti int, s *session.S
 // the accent drawn over its top edge.
 func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Element {
 	t := c.Theme()
-	sel := pi == st.Tabs.Focus && ti == st.PaneAt(pi).Current
+	// The settings are a tab of the same strip; while they are in front,
+	// no session tab is, and a click on one brings it back.
+	sel := !st.SettingsOpen && pi == st.Tabs.Focus && ti == st.PaneAt(pi).Current
 	tab := myui.Row(c).Key(s.Key()).Height(34).Shrink(0).Padding(0, 12).Gap(6).
 		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
 	switch {
@@ -421,7 +404,10 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 		st.tabMenu(c, m, pi, ti, s, focusTab)
 	})
 	if tab.Clicked() {
-		st.Act.Do(focusTab)
+		st.Act.Do(func() {
+			st.SettingsOpen = false
+			focusTab()
+		})
 	}
 	return tab
 }
