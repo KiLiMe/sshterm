@@ -333,7 +333,7 @@ func TestRemoteTitleWins(t *testing.T) {
 	if got := s.Label(); got != "root@box: ~/src" {
 		t.Fatalf("label is %q", got)
 	}
-	if got := s.TabLabel(); got != "root@example.com" {
+	if got := s.TabLabel(); got != "root@box: ~/src" {
 		t.Fatalf("the tab follows the remote title: %q", got)
 	}
 	if got := s.RemoteTitle(); got != "root@box: ~/src" {
@@ -499,5 +499,28 @@ func TestRestoreOfNothingIsOneEmptyPane(t *testing.T) {
 	set := Restore(Snapshot{})
 	if len(set.Panes) != 1 || set.Layout == nil || !set.Layout.IsLeaf() {
 		t.Fatalf("restoring nothing gave %+v", set.Panes)
+	}
+}
+
+// TestATabsNameFollowsTheProgram: a shell that names itself (OSC 0/2) names
+// its tab too, short enough to keep the strip from growing.
+func TestATabsNameFollowsTheProgram(t *testing.T) {
+	s := &Session{Host: store.Host{Name: "box", Host: "10.0.0.1"}}
+	was := s.TabLabel()
+	s.SetTitle("  root@box: ~/src ")
+	if got := s.TabLabel(); got != "root@box: ~/src" {
+		t.Fatalf("the tab says %q", got)
+	}
+	s.SetTitle("")
+	if got := s.TabLabel(); got != was {
+		t.Fatalf("an empty title left %q, want %q", got, was)
+	}
+	long := ""
+	for i := 0; i < 60; i++ {
+		long += "x"
+	}
+	s.SetTitle(long)
+	if got := []rune(s.TabLabel()); len(got) != 40 || got[39] != '\u2026' {
+		t.Fatalf("a long title stays %d runes, ending %q", len(got), got[39])
 	}
 }

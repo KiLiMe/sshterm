@@ -7,6 +7,7 @@ package session
 import (
 	"io"
 	"strconv"
+	"strings"
 	"sync"
 
 	"sshterm/internal/i18n"
@@ -160,10 +161,28 @@ func (s *Session) TabLabel() string {
 			name = i18n.T("Local shell")
 		}
 	}
+	// A program that says its own name (OSC 0/2: vim, tmux, ssh, a shell
+	// naming the directory) is what the tab should say too, the way the
+	// window's title already follows it.
+	if t := strings.TrimSpace(s.title); t != "" {
+		name = shortTitle(t)
+	}
 	if s.dead {
 		name += " ✕"
 	}
 	return name
+}
+
+// shortTitle keeps a program's title from dragging the tab across the strip:
+// a tab is at most 260 DIP wide, and its label is not the place to fight
+// for the rest.
+func shortTitle(title string) string {
+	const most = 40
+	runes := []rune(title)
+	if len(runes) <= most {
+		return title
+	}
+	return string(runes[:most-1]) + "…"
 }
 
 // RemoteTitle is the title the shell on the other end set, if any.

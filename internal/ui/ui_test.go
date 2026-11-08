@@ -3,6 +3,8 @@ package ui
 import (
 	"testing"
 
+	"sshterm/internal/i18n"
+	"sshterm/internal/session"
 	"sshterm/internal/store"
 )
 
@@ -287,5 +289,27 @@ func TestGroupTreeSkipsEmpty(t *testing.T) {
 	}
 	if got := groupTree(nil); len(got.Kids) != 0 {
 		t.Fatalf("no hosts gave %v", got.Kids)
+	}
+}
+
+// TestTheBandFollowsTheProgram: a shell that names itself names the band
+// as well as the tab, so the two titles never disagree.
+func TestTheBandFollowsTheProgram(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	s := &session.Session{Host: store.Host{Name: "box", Host: "10.0.0.1", User: "root"}}
+	st := &State{Tabs: session.New()}
+	st.Tabs.Add(s)
+	if got := st.TitleText(); got != "box — root@10.0.0.1:22" {
+		t.Fatalf("the band says %q with no title set", got)
+	}
+	s.SetTitle("root@box: ~/src")
+	if got := st.TitleText(); got != "root@box: ~/src" {
+		t.Fatalf("the band says %q", got)
+	}
+	s.SetTitle("")
+	if got := st.TitleText(); got != "box — root@10.0.0.1:22" {
+		t.Fatalf("the band fell back to %q", got)
 	}
 }
