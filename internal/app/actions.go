@@ -146,11 +146,12 @@ func (a *App) TerminalPalette(name string) {
 // the same way: the panel's side and view, whether it is up, and the rail
 // buttons that are turned off.
 func (a *App) RememberUI() {
-	open := a.PanelOpen
+	open, labels := a.PanelOpen, a.RailLabels
 	u := store.UI{
 		Dock:      a.PanelDock,
 		PanelOpen: &open,
 		PanelView: ui.ViewName(a.PanelView),
+		Labels:    &labels,
 	}
 	for slot, off := range a.RailOff {
 		if name := ui.RailSlotName(slot); off && name != "" {

@@ -305,9 +305,6 @@ func (st *State) settingsPanelSection(c *myui.Context) {
 		}
 		st.settingsNote(c, "Which side the panel takes: the whole height of one, or half of one.")
 	})
-	st.settingsCard(c, "Views", func() {
-		st.settingsNote(c, "The panel keeps its place and the view it was left on; the tabs of every view are on the rail.")
-	})
 }
 
 // settingsSecurity is what protects the saved passwords.

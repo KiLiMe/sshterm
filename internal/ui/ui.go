@@ -310,6 +310,10 @@ type State struct {
 	// oldest first: the panel shows the newest few under the file view.
 	Transfers []*Transfer
 
+	// RailLabels is whether the rail writes the name of each button under
+	// its icon: the buttons are the same, the strip is wider.
+	RailLabels bool
+
 	// SearchOpen is the card that looks inside the files under a folder:
 	// the text, the folder, the two choices and the types, and the lines
 	// it found. SearchAt is the row the keys are on, -1 for none.

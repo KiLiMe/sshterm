@@ -93,6 +93,9 @@ func newApp(o Options) *App {
 		if u.PanelOpen != nil {
 			st.PanelOpen = *u.PanelOpen
 		}
+		if u.Labels != nil {
+			st.RailLabels = *u.Labels
+		}
 		for _, name := range u.Rail {
 			if slot := ui.RailSlotFromName(name); slot >= 0 {
 				st.RailOff[slot] = true

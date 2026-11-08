@@ -291,6 +291,8 @@ var zh = map[string]string{
 	"[user@]host":                            "[用户@]主机地址",
 
 	"Search in files":               "在文件里搜索",
+	"Show tool names":               "显示工具名称",
+	`Hide "%s"`:                     `隐藏"%s"`,
 	"Copy on select":                "选中即复制",
 	"Copy what the pointer selects": "指针选中的内容直接复制",
 	"Right click":                   "右键",

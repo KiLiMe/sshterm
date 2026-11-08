@@ -95,6 +95,19 @@ var apiLayout = []tool{
 		},
 	},
 	{
+		name: "panel.labels",
+		desc: "Writes the name under each rail button, or takes the names away again.",
+		schema: obj(map[string]any{
+			"on": prop("boolean", "True for the names, false for the icons alone."),
+		}, "on"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.RailLabels = argBool(args, "on")
+			a.RememberUI()
+			a.Invalidate()
+			return map[string]any{"labels": a.RailLabels}, nil
+		},
+	},
+	{
 		name: "panel.dock",
 		desc: "Puts the panel on a side of the window, the whole height or half of it.",
 		schema: obj(map[string]any{

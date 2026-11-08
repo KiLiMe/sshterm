@@ -80,6 +80,8 @@ type UI struct {
 	// Rail are the rail buttons that were turned off, as ui.RailSlotName
 	// names them.
 	Rail []string `json:"rail,omitempty"`
+	// Labels writes the name of each rail button under its icon.
+	Labels *bool `json:"railLabels,omitempty"`
 }
 
 // The size and the row height of the terminal's text when the settings name

@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	myui "github.com/egoist/mygo/ui"
@@ -33,6 +34,76 @@ func railButton(c *myui.Context, ic *icon, label string, on bool, fn func()) {
 	}
 }
 
+// railMenu is what a secondary click on a rail button offers: where the
+// panel of that view goes, whether the button stays on the rail at all, and
+// whether the rail writes the names under the icons.
+func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
+	if view >= 0 {
+		m.Submenu(T("Move to"), func(s *myui.Menu) {
+			for _, d := range panelDocks {
+				d := d
+				if !strings.HasPrefix(d.key, "left-") && !strings.HasPrefix(d.key, "right-") {
+					continue
+				}
+				if s.Item(T(d.label)).Radio(st.PanelDock == d.key).Chosen() {
+					st.Act.Do(func() {
+						st.railOpens(view)
+						st.PanelDock = d.key
+						st.rememberChrome()
+					})
+				}
+			}
+		})
+	}
+	if m.Item(fmt.Sprintf(T(`Hide "%s"`), name)).Chosen() {
+		st.Act.Do(func() {
+			st.RailOff[slot] = true
+			if view >= 0 && st.PanelOpen && st.PanelView == view {
+				st.PanelOpen = false
+			}
+			st.rememberChrome()
+		})
+	}
+	if m.Item(T("Show tool names")).Checked(st.RailLabels).Chosen() {
+		st.Act.Do(func() {
+			st.RailLabels = !st.RailLabels
+			st.rememberChrome()
+		})
+	}
+}
+
+// railButtonOf is a rail button with the menu of its own: slot is where it
+// lives in RailOff, view the panel view it opens (-1 for none).
+func (st *State) railButtonOf(c *myui.Context, slot, view int, ic *icon, label string, on bool, fn func()) {
+	draw := func() myui.Element {
+		b := iconButton(c, ic, label, on)
+		b.ContextMenu(func(m *myui.Menu) { st.railMenu(m, slot, view, label) })
+		if b.Clicked() {
+			st.Act.Do(fn)
+		}
+		return b
+	}
+	if !st.RailLabels {
+		draw()
+		return
+	}
+	st.railLabel(c, label, on, draw)
+}
+
+// railLabel puts the name of a button under its icon, for the strip the
+// Show tool names entry makes wider.
+func (st *State) railLabel(c *myui.Context, label string, on bool, draw func() myui.Element) {
+	t := c.Theme()
+	myui.Column(c).Key("rail-" + label).Width(104).Shrink(0).Gap(2).AlignItems(myui.Center).Children(func() {
+		draw()
+		color := t.TextMuted
+		if on {
+			color = t.Text
+		}
+		myui.Text(c, label).FontSize(9).TextColor(color).MaxWidth(102).SingleLine()
+	})
+}
+
 // railOpens shows the panel on the side the rail is on: the left one, beside
 // the button that opened it. A dock the user picked on that side (the
 // halves) stays, anything on the right comes over.
@@ -58,7 +129,7 @@ func (st *State) viewButton(c *myui.Context, view int, label string, off, on *ic
 		return
 	}
 	shown := st.PanelOpen && st.PanelView == view
-	railButton(c, pick(shown, on, off), label, shown, func() { st.Act.Do(fn) })
+	st.railButtonOf(c, view, view, pick(shown, on, off), label, shown, fn)
 }
 
 // railSlot is a rail button that opens no view of the panel: the View menu
@@ -68,7 +139,7 @@ func (st *State) railSlot(c *myui.Context, slot int, label string, off, on *icon
 	if st.RailOff[slot] {
 		return
 	}
-	railButton(c, pick(shown, on, off), label, shown, func() { st.Act.Do(fn) })
+	st.railButtonOf(c, slot, -1, pick(shown, on, off), label, shown, fn)
 }
 
 // railEmpty is whether every button of the rail was turned off: the strip
@@ -92,7 +163,11 @@ func (st *State) rail(c *myui.Context) {
 		return
 	}
 	t := c.Theme()
-	myui.Column(c).Key("rail").Width(46).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
+	width := float32(46)
+	if st.RailLabels {
+		width = 116
+	}
+	myui.Column(c).Key("rail").Width(width).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
 		Gap(4).AlignItems(myui.Center).Background(t.Background).
 		BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Children(func() {
 		st.railView(c, ViewHosts, T("Saved connections"), iconFolder, iconFolderOn, nil)
