@@ -217,6 +217,7 @@ var zh = map[string]string{
 	"Remembered; the browser is not written yet.": "会记住，浏览器还没做。",
 	"Ungrouped": "未分组",
 	"Open":      "打开",
+	"New tab":   "新建标签页",
 	"Edit…":     "编辑…",
 
 	"No hosts yet. Add one with +.": "还没有主机，用 + 添加。",

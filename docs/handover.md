@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 114 个测试，全绿是底线
+go test ./...                                   # 116 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -110,7 +110,7 @@ internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设
 5. `State.Selected` 是 string，比较要拼同样的 key（`"history:"+i`）。
 6. 设置页是**标签页**不是卡片：`body()` 里 `if st.SettingsOpen { settingsView; return }`，面板整块不画；`CloseSettings(true)` 存盘、`false` 还原 `SettingsBefore`。
 7. `App` 内嵌 `*ui.State`，`a.Hosts` 就是 `a.State.Hosts`；但 `a.Reconnect` 是**方法**（不可寻址），字段要写 `a.State.Reconnect`。
-8. **面板树的根节点 host 只能画一次**：`hostTree` 先 `tree.Hosts = nil` 再 `groupRows`，否则未分组的 host 在树里画一次、又在「Ungrouped」下画一次（一个 host 两行）。`internal/ui/panel_test.go` 的 `TestHostRowsAreNotDoubled` 守着。
+8. **面板树的根节点 host 只能画一次**：`hostTree` 先 `tree.Hosts = nil` 再 `groupRows`，否则未分组的 host 在树里画一次、又在「Ungrouped」下画一次（一个 host 两行）。`internal/ui/panel_test.go` 的 `TestHostRowsAreNotDoubled` 守着。另外每一行都自带右键菜单：本地终端与 shell 行是「打开 / 新建标签页」，host 行是「打开 / 编辑… / 移动至 ▸ / 删除」，面板自己的「新建会话 / 导入」只属于行下方的空白（`TestALocalRowBringsItsOwnMenu`、`TestAHostInAGroupBringsItsOwnMenu`）。
 9. **`myui.Select` 直接显示选项原串**（`ui/api_gen.go:1849` + `ui/widgets.go:662`），校验位/停止位这种给 `SerialParity`、`SerialStop` 存的英文（`Even`、`1.5`）不会进翻译表；翻反而会变成死键。
 
 ### 3.4 验证与工具链

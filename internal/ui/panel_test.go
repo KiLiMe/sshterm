@@ -121,3 +121,59 @@ func TestRailDropsAPlainButtonThatIsOff(t *testing.T) {
 		t.Fatalf("the fourth slot opened %q, want the local shell", act.opened)
 	}
 }
+
+// TestALocalRowBringsItsOwnMenu: right clicking the local shell's row shows
+// that row's menu, not the panel's (New session, Import) — the latter is for
+// the space below the rows.
+func TestALocalRowBringsItsOwnMenu(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
+		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1}
+	tt := NewPanelTesterFor(st)
+	if err := tt.RightClick(i18n.T("Local shell")); err != nil {
+		t.Fatalf("right clicking the local shell: %v", err)
+	}
+	items := tt.Menu()
+	if len(items) != 2 || items[0] != i18n.T("Open") || items[1] != i18n.T("New tab") {
+		t.Fatalf("the local shell's menu is %v, want Open and New tab", items)
+	}
+}
+
+// TestAHostInAGroupBringsItsOwnMenu: a saved host keeps Open, Edit, Move to
+// and Delete whether it sits in a group or not.
+func TestAHostInAGroupBringsItsOwnMenu(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &indexed{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts,
+		PanelDock: "left", LocalShell: "pwsh", SortBy: "name", MenuOpen: -1, MenuSub: -1,
+		Hosts: []store.Host{{Name: "web01", Host: "10.0.0.1", Group: "prod"}}}
+	tt := NewPanelTesterFor(st)
+	if err := tt.RightClick("web01"); err != nil {
+		t.Fatalf("right clicking web01: %v", err)
+	}
+	items := tt.Menu()
+	// mygo lists a submenu's line as its name and then "-".
+	want := []string{i18n.T("Open"), i18n.T("Edit…"), i18n.T("Move to"), "-", i18n.T("Delete")}
+	if len(items) != len(want) {
+		t.Fatalf("the host's menu is %q, want %q", items, want)
+	}
+	for i := range want {
+		if items[i] != want[i] {
+			t.Fatalf("the host's menu is %q, want %q (item %d)", items, want, i)
+		}
+	}
+}
+
+// indexed is an idle that knows the first host it is asked about, so the
+// host menu goes past Open.
+type indexed struct{ idle }
+
+func (i *indexed) HostIndex(id string) int { return 0 }
+
+// NewPanelTesterFor draws the panel of st in a window of its own.
+func NewPanelTesterFor(st *State) *myui.Tester {
+	return myui.NewTester(func(c *myui.Context) { st.panel(c) }, 400, 600)
+}

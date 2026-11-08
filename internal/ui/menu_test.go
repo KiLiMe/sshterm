@@ -20,6 +20,7 @@ type idle struct {
 	path          string
 	settings      bool
 	local         bool
+	shelled       string
 	split         bool
 	palette       string
 	termPalette   string
@@ -35,6 +36,9 @@ func (i *idle) OpenSettings()                { i.settings = true }
 func (i *idle) OpenSessionSettings()         { i.sessionOpened = true }
 func (i *idle) SaveSession(s store.Session)  { i.saved = s }
 func (i *idle) OpenLocal()                   { i.local = true }
+func (i *idle) OpenLocalNew()                { i.local = true }
+func (i *idle) OpenShellNew(s string)        { i.shelled = s }
+func (i *idle) HostIndex(id string) int      { return -1 }
 func (i *idle) SyncTitle(s *session.Session) {}
 func (i *idle) RememberUI()                  {}
 func (i *idle) TerminalPalette(n string)     { i.termPalette = n }

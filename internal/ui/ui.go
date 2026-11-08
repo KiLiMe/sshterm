@@ -39,6 +39,10 @@ type Actions interface {
 	OpenLocal()
 	// OpenNew opens another tab of the panel entry, even when one is open.
 	OpenNew(id string)
+	// OpenLocalNew opens another tab of the local shell, even when one is
+	// open; OpenShellNew does the same for a named shell.
+	OpenLocalNew()
+	OpenShellNew(shell string)
 	// OpenShell opens a local shell by name: "cmd" or "powershell".
 	OpenShell(shell string, admin bool)
 	// NewHostInGroup starts a host in the connection dialog, already in

@@ -291,6 +291,16 @@ func (st *State) localRow(c *myui.Context) {
 	case row.Clicked():
 		st.Act.Do(func() { st.Selected = store.LocalID })
 	}
+	// A row always brings its own menu: the panel's (New session, Import)
+	// belongs to the space below the rows, not to a row one right clicks.
+	row.ContextMenu(func(m *myui.Menu) {
+		if m.Item(T("Open")).Chosen() {
+			st.Act.Do(st.Act.OpenLocal)
+		}
+		if m.Item(T("New tab")).Chosen() {
+			st.Act.Do(st.Act.OpenLocalNew)
+		}
+	})
 }
 
 // shellRow is one local shell: a click chooses it, a double click opens a
@@ -334,6 +344,14 @@ func (st *State) shellRow(c *myui.Context, shell string) {
 	case row.Clicked():
 		st.Act.Do(func() { st.Selected = id })
 	}
+	row.ContextMenu(func(m *myui.Menu) {
+		if m.Item(T("Open")).Chosen() {
+			st.Act.Do(func() { st.Act.OpenShell(shell, false) })
+		}
+		if m.Item(T("New tab")).Chosen() {
+			st.Act.Do(func() { st.Act.OpenShellNew(shell) })
+		}
+	})
 }
 
 // groupRow is a group's line, which folds its hosts.
