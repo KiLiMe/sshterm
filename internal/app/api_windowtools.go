@@ -1,0 +1,277 @@
+// api_windowtools.go is the tools of the window itself: the settings, the
+// menus, the dialogs and their forms.
+package app
+
+import (
+	"fmt"
+	"sshterm/internal/store"
+	"sshterm/internal/ui"
+	"strings"
+)
+
+var apiWindowtools = []tool{
+	{
+		name:   "settings.get",
+		desc:   "The settings the app keeps, and where it keeps them.",
+		schema: obj(nil),
+		fn: func(a *App, _ map[string]any) (any, error) {
+			path, _ := configPath()
+			return map[string]any{
+				"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords,
+				"startup": a.Settings.StartupMode(), "last": a.lastSessions(),
+				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
+				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme,
+				"hosts": path,
+			}, nil
+		},
+	},
+	{
+		name: "settings.set",
+		desc: "Changes a setting.",
+		schema: obj(map[string]any{
+			"lang":        prop("string", "\"en\" or \"zh\"."),
+			"remember":    prop("boolean", "Whether passwords are kept."),
+			"startup":     prop("string", "\"none\", \"last\" or \"shell\"."),
+			"font":        prop("string", "Family of the terminal's text: monospace when empty."),
+			"font_size":   prop("number", "Size of that text in DIPs, 9 to 28."),
+			"line_height": prop("number", "Rows as a multiple of the font's line height, 0.8 to 2."),
+			"theme":       prop("string", "\"light\", \"dark\", or empty to follow the window."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			if l := argStr(args, "lang"); l != "" {
+				if l != "en" && l != "zh" {
+					return nil, fmt.Errorf("settings: the language is en or zh, not %q", l)
+				}
+				a.SetLang(l)
+			}
+			if _, ok := args["remember"]; ok {
+				a.Settings.SavePasswords = argBool(args, "remember")
+				a.Remember = a.Settings.SavePasswords
+			}
+			if s := argStr(args, "startup"); s != "" {
+				switch s {
+				case store.StartupNone, store.StartupLast, store.StartupShell:
+					a.Settings.Startup = s
+				default:
+					return nil, fmt.Errorf("settings: the startup is none, last or shell, not %q", s)
+				}
+			}
+			if _, ok := args["font"]; ok {
+				a.Settings.Font = argStr(args, "font")
+			}
+			if _, ok := args["font_size"]; ok {
+				n := argNumber(args["font_size"])
+				if n < 9 || n > 28 {
+					return nil, fmt.Errorf("settings: the font size is 9 to 28 DIPs, not %v", n)
+				}
+				a.Settings.FontSize = n
+			}
+			if _, ok := args["line_height"]; ok {
+				n := argNumber(args["line_height"])
+				if n < 0.8 || n > 2 {
+					return nil, fmt.Errorf("settings: the line height is 0.8 to 2, not %v", n)
+				}
+				a.Settings.LineHeight = n
+			}
+			if t, ok := args["theme"]; ok {
+				s, _ := t.(string)
+				switch s {
+				case "", "light", "dark":
+					a.Settings.TermTheme = s
+				default:
+					return nil, fmt.Errorf("settings: the theme is light, dark or empty, not %q", s)
+				}
+			}
+			a.SaveSettings()
+			a.Invalidate()
+			return map[string]any{"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords, "startup": a.Settings.StartupMode(),
+				"font": a.Settings.Font, "font_size": a.Settings.FontSize,
+				"line_height": a.Settings.LineHeight, "theme": a.Settings.TermTheme}, nil
+		},
+	},
+	{
+		name:   "menu.open",
+		desc:   "Opens a menu of the title band, as a click does, or closes the one that shows.",
+		schema: obj(map[string]any{"name": prop("string", "\"Session\", \"View\" or \"Help\"; empty closes the menu.")}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			i := -1
+			switch strings.ToLower(argStr(args, "name")) {
+			case "session", "file":
+				i = 0
+			case "view":
+				i = 1
+			case "help":
+				i = 2
+			case "":
+				a.CloseMenu()
+				a.Invalidate()
+				return map[string]any{"menu": a.MenuName()}, nil
+			default:
+				return nil, fmt.Errorf("menu: no menu named %q", argStr(args, "name"))
+			}
+			if a.MenuOpen != i {
+				a.SetMenu(i)
+			}
+			return map[string]any{"menu": a.MenuName()}, nil
+		},
+	},
+	{
+		name: "dialog.open",
+		desc: "Opens a dialog, as its menu item does.",
+		schema: obj(map[string]any{
+			"name":    prop("string", "\"connection\", \"manage\", \"settings\" or \"about\"."),
+			"tab":     prop("string", "Of the connection dialog, the kind of session to show: \"shell\", \"ssh\", \"telnet\", \"tcp\", \"serial\"."),
+			"section": prop("string", "Of the settings, the section to show: \"general\", \"panel\", \"security\" or \"about\"."),
+		}, "name"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			switch name := argStr(args, "name"); name {
+			case "connection":
+				a.OpenForm()
+				switch argStr(args, "tab") {
+				case "shell":
+					a.NewTab = ui.TabShell
+				case "ssh":
+					a.NewTab = ui.TabSSH
+				case "telnet":
+					a.NewTab = ui.TabTelnet
+				case "serial":
+					a.NewTab = ui.TabSerial
+				case "tcp":
+					a.NewTab = ui.TabTCP
+				}
+			case "manage":
+				a.OpenManage()
+			case "settings":
+				a.OpenSettings()
+				switch argStr(args, "section") {
+				case "general":
+					a.SettingsSection = 0
+				case "panel":
+					a.SettingsSection = 1
+				case "security":
+					a.SettingsSection = 2
+				case "about":
+					a.SettingsSection = 3
+				}
+			case "about":
+				a.OpenAbout()
+			default:
+				return nil, fmt.Errorf("dialog: no dialog %q", name)
+			}
+			a.Invalidate()
+			return map[string]any{"dialog": a.DialogName()}, nil
+		},
+	},
+	{
+		name:   "dialog.close",
+		desc:   "Closes the dialog open, if any.",
+		schema: obj(nil),
+		fn: func(a *App, _ map[string]any) (any, error) {
+			was := a.DialogName()
+			a.CloseForm()
+			a.Managing, a.About, a.Ask = false, false, nil
+			if a.SettingsOpen {
+				a.CloseSettings(false)
+			}
+			a.Invalidate()
+			return map[string]any{"closed": was}, nil
+		},
+	},
+	{
+		name: "form.fill",
+		desc: "Fills the connection form's fields, as typing into it does.",
+		schema: obj(map[string]any{
+			"name": prop("string", "The name."), "host": prop("string", "The address."),
+			"port": prop("integer", "The port."), "user": prop("string", "The user."),
+			"key": prop("string", "The key file."), "password": prop("string", "The password."),
+			"group": prop("string", "The group."), "color": prop("string", "The tab colour."),
+			"terminal": prop("string", "The TERM."), "system": prop("string", "The system."),
+			"charset": prop("string", "The charset."), "description": prop("string", "The note."),
+			"sftp":      prop("boolean", "Whether the host wants a file browser."),
+			"forwards":  prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]."),
+			"command":   prop("string", "The program of a shell session."),
+			"args":      prop("string", "What that program is started with."),
+			"dir":       prop("string", "The directory a shell session starts in."),
+			"tags":      prop("array", "The words the filter matches besides the name."),
+			"serial":    prop("string", "The device of a serial session, as COM3."),
+			"baud":      prop("integer", "Its speed, 115200 when absent."),
+			"data_bits": prop("integer", "The bits in a character, 5 to 8."),
+			"parity":    prop("string", "None, Even, Odd, Mark or Space."),
+			"stop_bits": prop("string", "1, 1.5 or 2."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			for key, field := range map[string]*string{
+				"name": &a.Form.Name, "host": &a.Form.Host, "user": &a.Form.User,
+				"key": &a.Form.Key, "password": &a.Form.Password, "group": &a.Form.Group,
+				"color": &a.Form.Color, "terminal": &a.Form.Terminal,
+				"system": &a.Form.System, "charset": &a.Form.Charset,
+				"description": &a.Form.Description, "command": &a.Form.Command,
+				"args": &a.Form.Args, "dir": &a.Form.Dir,
+			} {
+				if v, ok := args[key]; ok {
+					*field, _ = v.(string)
+				}
+			}
+			if v, ok := args["port"]; ok {
+				a.Form.Port = fmt.Sprint(int(argNumber(v)))
+			}
+			if v, ok := args["serial"]; ok {
+				a.Form.Serial, _ = v.(string)
+			}
+			if v, ok := args["baud"]; ok {
+				a.Form.Baud = fmt.Sprint(int(argNumber(v)))
+			}
+			if v, ok := args["data_bits"]; ok {
+				a.Form.DataBits = fmt.Sprint(int(argNumber(v)))
+			}
+			if v, ok := args["parity"]; ok {
+				a.Form.Parity, _ = v.(string)
+			}
+			if v, ok := args["stop_bits"]; ok {
+				a.Form.StopBits, _ = v.(string)
+			}
+			if _, ok := args["sftp"]; ok {
+				a.Form.SFTP = argBool(args, "sftp")
+			}
+			if _, ok := args["tags"]; ok {
+				a.Form.Tags = argStrings(args, "tags")
+			}
+			if list, ok := args["forwards"].([]any); ok {
+				a.Form.Forwards = nil
+				for _, item := range list {
+					f, _ := item.(map[string]any)
+					listen, _ := f["listen"].(string)
+					to, _ := f["to"].(string)
+					a.Form.Forwards = append(a.Form.Forwards, store.Forward{Listen: listen, To: to})
+				}
+			}
+			a.Invalidate()
+			return map[string]any{
+				"name": a.Form.Name, "host": a.Form.Host, "port": a.Form.Port,
+				"user": a.Form.User, "group": a.Form.Group, "color": a.Form.Color,
+				"terminal": a.Form.Terminal, "system": a.Form.System,
+				"charset": a.Form.Charset, "description": a.Form.Description,
+				"sftp": a.Form.SFTP, "command": a.Form.Command, "args": a.Form.Args,
+				"dir": a.Form.Dir, "tags": a.Form.Tags,
+				"serial": a.Form.Serial, "baud": a.Form.Baud,
+				"data_bits": a.Form.DataBits, "parity": a.Form.Parity,
+				"stop_bits": a.Form.StopBits,
+			}, nil
+		},
+	},
+	{
+		name:   "form.submit",
+		desc:   "Presses Connect on the connection form, saving and opening the host.",
+		schema: obj(nil),
+		fn: func(a *App, _ map[string]any) (any, error) {
+			a.FormErr = ""
+			a.Submit()
+			out := map[string]any{"error": a.FormErr, "dialog": a.DialogName()}
+			if a.FormErr == "" {
+				out["sessions"] = len(a.all())
+			}
+			a.Invalidate()
+			return out, nil
+		},
+	},
+}
