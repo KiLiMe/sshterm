@@ -29,6 +29,10 @@ func (i *idle) Do(fn func()) {
 	fn()
 }
 
+// VaultLocked is what the security card asks to know whether to offer the
+// unlock button; these tests never seal anything.
+func (i *idle) VaultLocked() bool { return false }
+
 // band draws a window of the band's menus and notes, for the tests.
 func band(act *idle, st *State) *myui.Tester {
 	return myui.NewTester(func(c *myui.Context) {
