@@ -46,7 +46,7 @@
 - [x] 1.4 命令面板（Ctrl+Shift+P）— 把 rail 的八个视图、分割、广播、
       重连收进一个可搜列表。`internal/ui/palette.go`：Ctrl+Shift+P 与
       「帮助 → 命令面板…」两个入口，`Modal` 里八个 `listRow`、小写子串过滤、
-      箭头选、回车跑；`ui.state` 的 `palette` 给自动化看（真窗口里打字过滤待手动确认：
+      箭头选、回车跑；`ui.state` 的 `palette` 给自动化看（真窗口里打字前先点一下输入框，或用粘贴：合成中的字母是 IME 的 marked text，
       见 `docs/todo.md` 的已知问题）
 
 验收：在一个 SSH 会话里打 `git co` 按 Tab 能补成 `git commit -am "…"`；

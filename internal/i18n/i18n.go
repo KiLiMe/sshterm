@@ -214,6 +214,7 @@ var zh = map[string]string{
 	"Tcp":            "Tcp",
 	"Serial":         "Serial",
 	"Window":         "窗口",
+	"Application":    "应用",
 	"Bell":           "Bell",
 	"Mode":           "模式",
 	"Keyboard":       "键盘",

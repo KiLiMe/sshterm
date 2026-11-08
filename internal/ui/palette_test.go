@@ -88,6 +88,38 @@ func TestPaletteSaysWhenNothingIsLeft(t *testing.T) {
 	}
 }
 
+// TestPaletteGroupsWhatItLists: a group's name heads the rows it holds.
+func TestPaletteGroupsWhatItLists(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PaletteOpen: true, PaletteQuery: "close"}
+	tt := paletteOf(&idle{}, st)
+	if !tt.HasText(i18n.T("Window")) {
+		t.Fatal("the rows are not headed by their group")
+	}
+	if tt.HasText(i18n.T("View")) {
+		t.Fatal("a group with nothing left is still headed")
+	}
+}
+
+// TestPaletteFollowsThePickPastTheRows: the arrows reach the tail of the
+// list, and the window scrolls so the pick stays in it.
+func TestPaletteFollowsThePickPastTheRows(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PaletteOpen: true, PaletteAt: 12}
+	tt := paletteOf(&idle{}, st)
+	picked := st.paletteHits()[st.PaletteAt].label
+	if !tt.HasText(picked) {
+		t.Fatalf("the pick %q is out of the window", picked)
+	}
+	if tt.HasText(i18n.T("New connection…")) {
+		t.Fatal("the window did not scroll past the first rows")
+	}
+}
+
 // TestEscapeClosesThePalette: Escape, from the field, puts the palette away.
 func TestEscapeClosesThePalette(t *testing.T) {
 	st := &State{Act: &idle{}, Tabs: session.New(), PaletteOpen: true}

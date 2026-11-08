@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 100 个测试，全绿是底线
+go test ./...                                   # 102 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -51,7 +51,7 @@ internal/app/actions.go       511   ui.Actions 的实现
 internal/app/ssh.go           407   ~/.ssh/config、拨号、host key、ProxyJump
 internal/ui/menu.go           409   菜单栏、弹出菜单、子菜单（menuBeside）
 internal/ui/view.go           391   一帧的布局（nodeView 递归画树、dockRow、tab + tabMenu）
-internal/ui/palette.go        158   命令面板（commands/paletteHits/palette、8 行 listRow）
+internal/ui/palette.go        174   命令面板（commands/paletteHits/palette、分组、8 行 listRow、跟随选中项滚动）
 internal/app/conn.go          390   start/buildTerm + 五种协议的 connect 分支
 internal/app/files.go         337   目录清单、搜索、SFTP 客户端缓存
 internal/app/api.go           370   工具注册表（joinTools）、findTool/call/onUI、uiState/hostView
@@ -71,7 +71,7 @@ internal/ui/rows.go            24   listRow（文件/片段/触发器/历史/设
 
 ## 3. 踩过的坑
 
-### 3.1 mygo 的 API（v0.7.4，读源码比猜快）
+### 3.1 mygo 的 API（v0.8.3，读源码比猜快）
 
 1. **`Element.Menu` 不是右键菜单**，是"菜单按钮"（`ui/menu.go:68` 置 `flagMenuButton`，左键按下在下方弹）。右键要 `Element.ContextMenu`（`ui/menu.go:45`）。这一轮之前所有面板行、标签页行都写错了，表现为"右键没反应、左键反而弹菜单"。**7 处已改**。悬停要自绘子菜单时仍用 `Menu`（面板右上「排序」「…」就是按钮）。
 2. **别把弹出菜单塞进另一个 overlay**：嵌套 overlay 只在自己矩形里收按下事件，子菜单的行走不到，点了没反应。子菜单要画成**兄弟节点**，位置用 `Absolute().Left/Top` + 上一帧 `beside.Bounds()`。
@@ -173,7 +173,7 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 提交     75d1b68 sshterm: the todo and the roadmap point at the tree as it is
 测试     84（app 13 / ui 20 / session 23 / layout 10 / store 18）
 工具     52（internal/app/api_*.go 十一个文件）
-规格     go 1.27.3，mygo v0.7.4，无 cgo、无 webview
+规格     go 1.27.3，mygo v0.8.3，无 cgo、无 webview
 发行件   D:\Sou\sshterm\sshterm.exe（-H windowsgui）
 ```
 

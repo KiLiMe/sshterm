@@ -73,7 +73,7 @@
 | 主密码只在内存里 | 关窗即失效，每次启动都要输 | `internal/app/vault.go` |
 | 历史 500 行上限、文件搜索深度 4 / 300 命中 / 3000 次访问 | 硬编码，够用但不可调 | `history.go` `historyMax`、`files.go` `searchMax`/`searchDepth`/`searchVisit` |
 | 中文漏翻会显示英文 | 故意的：`i18n.go` 查不到就返回原文 | `internal/i18n/i18n.go` |
-| 真窗口里输入框的绑定值回写时机难测（`-mcp` 自动化下观察到） | 打字时屏幕上看得见字，`st.PaletteQuery`/`st.Query` 却还是空的，等焦点离开（点别处/关面板）才一次性写回；`myui.Tester` 的同一路径正常（`TestTmpPaletteTypes` 式试验：`tt.Type("set")` 后 `query="set"`）。怀疑 Windows 的原生输入路径把文本攒到失焦才 `publish`，`applyString` 的 `nativeDirty` 分支因此看不到中间态。结论：命令面板与面板筛选的**逻辑**由单测保证，真窗口的「边打字边过滤」需要手动确认；若确认不灵，改用 `Context.After` 每帧催一帧也无用（试过），得在 mygo 那边修 | `internal/ui/palette.go` 的 `palette`、`internal/ui/ui.go` 的 `takeKeys` |
+| 命令面板的搜索框在真窗口里要点击后才过滤（不是 bug，是输入法的合成文字） | 键盘打字时屏幕上显示的是 IME 的 marked text，绑定值要等合成提交（空格/回车）或粘贴才更新：`Set-Clipboard "设置后台"` + Ctrl+V 立刻写进 `panel.query`，打 `a`/`b` 再按空格则一次性得到「设置后台阿布」。`myui.Tester` 的 `tt.Type` 直接改绑定值，所以单测看不出这件事。结论：绑定与过滤逻辑没问题，真窗口里用粘贴或提交后的合成文字即可；写 UI 自动化时别用 `keybd_event` 打字母去断言 `query` | `internal/ui/palette.go` 的 `palette`、`internal/ui/ui.go` 的 `takeKeys` |
 | 面板一次只能看一个视图 | `PanelView` 是单值 | `internal/ui/ui.go` |
 
 ---

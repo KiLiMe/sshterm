@@ -9,12 +9,13 @@ import (
 	myui "github.com/egoist/mygo/ui"
 )
 
-// paletteRows is how many commands the palette shows; the rest are reached
-// by typing more.
+// paletteRows is how many commands the palette shows at once; the rest are
+// reached by the arrows, which walk the whole list and scroll this window.
 const paletteRows = 8
 
 // command is one thing the palette can do.
 type command struct {
+	group string
 	label string
 	fn    func(st *State)
 }
@@ -33,14 +34,15 @@ func (st *State) commands() []command {
 		{T("Triggers"), ViewTriggers},
 		{T("History"), ViewHistory},
 	}
+	session := T("Session")
 	out := []command{
-		{T("New connection…"), func(st *State) { st.Act.Do(st.Act.OpenForm) }},
-		{T("Local shell"), func(st *State) { st.Act.Do(st.Act.OpenLocal) }},
-		{T("Settings…"), func(st *State) { st.Act.Do(st.Act.OpenSettings) }},
+		{session, T("New connection…"), func(st *State) { st.Act.Do(st.Act.OpenForm) }},
+		{session, T("Local shell"), func(st *State) { st.Act.Do(st.Act.OpenLocal) }},
+		{T("Application"), T("Settings…"), func(st *State) { st.Act.Do(st.Act.OpenSettings) }},
 	}
 	for _, v := range views {
 		v := v
-		out = append(out, command{v.label, func(st *State) {
+		out = append(out, command{T("View"), v.label, func(st *State) {
 			st.Act.Do(func() {
 				st.RailOff[v.view] = false
 				st.railOpens(v.view)
@@ -53,15 +55,16 @@ func (st *State) commands() []command {
 			})
 		}})
 	}
+	win := T("Window")
 	out = append(out,
-		command{T("Split right"), func(st *State) { st.Act.Split(true) }},
-		command{T("Split down"), func(st *State) { st.Act.Split(false) }},
-		command{T("Unsplit"), func(st *State) { st.Act.Unsplit() }},
-		command{T("Broadcast input"), func(st *State) { st.Broadcast = !st.Broadcast }},
-		command{T("Reconnect"), func(st *State) { st.Act.Reconnect() }},
-		command{T("Clear screen"), func(st *State) { st.Act.ClearScreen() }},
-		command{T("Close tab"), func(st *State) { st.Act.CloseCurrent() }},
-		command{T("Close all tabs"), func(st *State) { st.Act.CloseAll() }},
+		command{win, T("Split right"), func(st *State) { st.Act.Split(true) }},
+		command{win, T("Split down"), func(st *State) { st.Act.Split(false) }},
+		command{win, T("Unsplit"), func(st *State) { st.Act.Unsplit() }},
+		command{win, T("Broadcast input"), func(st *State) { st.Broadcast = !st.Broadcast }},
+		command{win, T("Reconnect"), func(st *State) { st.Act.Reconnect() }},
+		command{win, T("Clear screen"), func(st *State) { st.Act.ClearScreen() }},
+		command{win, T("Close tab"), func(st *State) { st.Act.CloseCurrent() }},
+		command{win, T("Close all tabs"), func(st *State) { st.Act.CloseAll() }},
 	)
 	return out
 }
@@ -109,7 +112,7 @@ func (st *State) palette(c *myui.Context) {
 		}
 		// The arrows walk the list; the field keeps the letters.
 		c.OnShortcut(0, myui.KeyDown, func() {
-			if st.PaletteAt+1 < len(hits) && st.PaletteAt+1 < paletteRows {
+			if st.PaletteAt+1 < len(hits) {
 				st.PaletteAt++
 			}
 		})
@@ -131,18 +134,31 @@ func (st *State) palette(c *myui.Context) {
 				myui.Text(c, T("No command by that name.")).FontSize(12).TextColor(t.TextMuted)
 				return
 			}
+			// The window follows the pick, so the arrows reach the tail of a
+			// long list without the field losing a row to it.
+			start := 0
+			if st.PaletteAt >= paletteRows {
+				start = st.PaletteAt - paletteRows + 1
+			}
+			shown := hits[start:]
+			if len(shown) > paletteRows {
+				shown = shown[:paletteRows]
+			}
 			myui.Column(c).Gap(2).Children(func() {
-				for i, cmd := range hits {
-					if i >= paletteRows {
-						break
+				was := ""
+				for i, cmd := range shown {
+					at := start + i
+					if cmd.group != was {
+						was = cmd.group
+						myui.Text(c, cmd.group).FontSize(11).TextColor(t.TextMuted).PaddingY(4).PaddingX(8)
 					}
-					i, cmd := i, cmd
-					row := listRow(c, fmt.Sprintf("palette-%d", i), 30, i == st.PaletteAt, func() {
+					at, cmd := at, cmd
+					row := listRow(c, fmt.Sprintf("palette-%d", at), 30, at == st.PaletteAt, func() {
 						myui.Text(c, cmd.label).FontSize(13)
 					})
 					row.OnClick(func() {
 						st.Act.Do(func() {
-							st.PaletteAt = i
+							st.PaletteAt = at
 							st.runPalette()
 						})
 					})
