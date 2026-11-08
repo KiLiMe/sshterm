@@ -64,10 +64,26 @@ func (st *State) railSlot(c *myui.Context, slot int, label string, off, on *icon
 	railButton(c, pick(shown, on, off), label, shown, func() { st.Act.Do(fn) })
 }
 
+// railEmpty is whether every button of the rail was turned off: the strip
+// has nothing left to show then, and it goes too.
+func (st *State) railEmpty() bool {
+	for _, off := range st.RailOff {
+		if !off {
+			return false
+		}
+	}
+	return true
+}
+
 // rail is the left side: what the panel shows, the ways to open a session,
 // and the settings. Splitting is not here: it is about the tab in front, so
 // it lives in that tab's menu, which knows which tab it was opened on.
 func (st *State) rail(c *myui.Context) {
+	if st.railEmpty() {
+		// A 46 wide strip of nothing is in the way: the views come back
+		// from the View menu.
+		return
+	}
 	t := c.Theme()
 	myui.Column(c).Key("rail").Width(46).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
 		Gap(4).AlignItems(myui.Center).Background(t.Background).

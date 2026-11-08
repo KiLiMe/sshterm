@@ -86,6 +86,25 @@ func (o *opening) OpenLocal()    { o.opened = "shell" }
 func (o *opening) OpenForm()     { o.opened = "form" }
 func (o *opening) OpenSettings() { o.opened = "settings" }
 
+// TestRailGoesWhenEveryButtonIsOff: the strip has nothing to show once the
+// View menu turned every button off, so it is not drawn at all.
+func TestRailGoesWhenEveryButtonIsOff(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	act := &opening{}
+	allOff := [railButtonCount]bool{}
+	for i := range allOff {
+		allOff[i] = true
+	}
+	st := &State{Act: act, Tabs: session.New(), RailOff: allOff}
+	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
+	tt.Frame()
+	if n := len(tt.Texts()); n != 0 {
+		t.Fatalf("the rail still draws %d labels", n)
+	}
+}
+
 // TestRailDropsAPlainButtonThatIsOff: turning the new connection button off
 // in the panel menu leaves its slot to the local shell below it.
 func TestRailDropsAPlainButtonThatIsOff(t *testing.T) {
