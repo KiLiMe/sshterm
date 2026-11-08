@@ -105,6 +105,8 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 6. `git commit -m` 里带中文引号会被 PowerShell 拆词，用 `$msg = "…`n`n…"` 变量传。
 7. 截图早于重绘就是旧帧：`panel.show` 之后等一拍再 `ui.capture`。
 8. **数行数别用 `Get-Content x.go | Measure-Object -Line`**：它跳过空行（`api.go` 量出 1351，实为 1376），要用 `(Get-Content x.go).Count` 或 `rg -c ''`。这一轮的代码地图差点被它误判成整张都旧。
+9. `POST /call` 的回包是外壳 `{"ok":true,"result":…}`（`internal/app/mcp.go:133`）：`Invoke-RestMethod` 拿到的是外面这层，状态在 `.result` 里。按顶层读会把 `panel`/`panes` 看成全空，误以为界面没画。
+10. **别按「命令行包含某串」杀进程**：`Get-CimInstance Win32_Process | Where-Object CommandLine -like '*127.0.0.1:7337*'` 会匹配到自己那条 pwsh（它正在执行这段字面量），`Stop-Process` 把自己的 shell 杀掉（退出码 4294967295）。排除 `$_.ProcessId -ne $PID`，或按监听端口找 pid。
 
 ---
 
@@ -118,6 +120,8 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |
 
 UI 布局**没有**单测，改布局必须截图核一遍。
+
+2026-11-08 08:24 按第 3 层跑过一次：`/health` 报 51、`/tools` 51 个名字、`ui.state` 的 `result` 有 17 个顶层字段（`broadcast dark dialog dialog_page dialog_tab files history lang layout menu panel panes snippets split title transfer triggers vault`）、`ui.capture` 出 28 KB PNG（空态 + 左轨七图标 + 面板「Shell 会话」三条本地 shell）。APPDATA 指到 `tmp_smoke/appdata`，跑完删掉。
 
 ---
 
@@ -151,7 +155,7 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 ## 7. 当前基线
 
 ```
-提交     8aa1257 sshterm: a Panel item in the View menu, which can show nothing at all
+提交     75d1b68 sshterm: the todo and the roadmap point at the tree as it is
 测试     73（app 10 / ui 14 / session 23 / layout 10 / store 16）
 工具     51（internal/app/api.go）
 规格     go 1.27.3，mygo v0.7.4，无 cgo、无 webview
