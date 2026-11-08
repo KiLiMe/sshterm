@@ -24,7 +24,7 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 | 能力 | 入口 | 关键文件 |
 | --- | --- | --- |
 | 五种会话：SSH / Telnet / TCP / 串口 / 本地 shell | 新建连接对话框五个页 | `internal/app/{ssh,telnet,tcp,serial,conn}.go` |
-| 可保存的本地 shell（程序/参数/目录/标签） | 本地终端页 + 浏览按钮 | `internal/app/shell.go`、`ui/dialogs.go` 的 `shellPage` |
+| 可保存的本地 shell（程序/参数/目录/标签） | 本地终端页 + 浏览按钮 | `internal/app/conn.go` 的 `shellCommandOf`/`splitArgs`、`ui/dialogs.go:431` 的 `shellPage`、`internal/app/actions.go:86` 的 `PickPath` |
 | 最多四窗格，树状排布，比例随工作区保存 | 标签页右键 → 分屏 | `internal/layout`、`session.Split/PrunePanes` |
 | 分屏会**复制**前台会话来开新窗格 | 同上 | `App.Split/SplitOf/cloneInto`（`internal/app/panes.go`） |
 | 面板六个视图 + 六种停靠位 | 左轨 / 视图菜单 | `panel.go`、`view.go` 的 `dockRow` |
@@ -57,7 +57,7 @@ internal/layout/layout.go    232   折分树（JSON 即存盘格式）
 internal/app/triggers.go     210   输出模式 → 自动输入
 ```
 
-全仓 Go 代码 11522 行（不含 `tmp_*`）。
+全仓 Go 代码 12306 行、56 个文件（不含 `tmp_*`），其中 10681 行不是测试。
 
 ---
 
@@ -65,7 +65,7 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 
 ### 3.1 mygo 的 API（v0.7.4，读源码比猜快）
 
-1. **`Element.Menu` 不是右键菜单**，是"菜单按钮"（`ui/menu.go:68` 置 `flagMenuButton`，左键按下在下方弹）。右键要 `Element.ContextMenu`（`ui/menu.go:44`）。这一轮之前所有面板行、标签页行都写错了，表现为"右键没反应、左键反而弹菜单"。**7 处已改**。悬停要自绘子菜单时仍用 `Menu`（面板右上「排序」「…」就是按钮）。
+1. **`Element.Menu` 不是右键菜单**，是"菜单按钮"（`ui/menu.go:68` 置 `flagMenuButton`，左键按下在下方弹）。右键要 `Element.ContextMenu`（`ui/menu.go:45`）。这一轮之前所有面板行、标签页行都写错了，表现为"右键没反应、左键反而弹菜单"。**7 处已改**。悬停要自绘子菜单时仍用 `Menu`（面板右上「排序」「…」就是按钮）。
 2. **别把弹出菜单塞进另一个 overlay**：嵌套 overlay 只在自己矩形里收按下事件，子菜单的行走不到，点了没反应。子菜单要画成**兄弟节点**，位置用 `Absolute().Left/Top` + 上一帧 `beside.Bounds()`。
 3. `AttachTo` 在 Tester 里会把子面板摆歪（实测条目 y=209、子菜单 y=111）；`Bounds()` 手算更稳。首帧 `Bounds()` 是 0，要摆到屏幕外（-400,-400）避免闪一个错位框。
 4. **`Element` 是 pass 作用域句柄**，跨帧保存会 panic；也要跨帧就存 `ui.Handle`。
@@ -104,6 +104,7 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 5. `Get-Process sshterm` 的 `MainWindowTitle` 不可靠（会显示别的进程的），要按 pid `EnumWindows` 找窗口。
 6. `git commit -m` 里带中文引号会被 PowerShell 拆词，用 `$msg = "…`n`n…"` 变量传。
 7. 截图早于重绘就是旧帧：`panel.show` 之后等一拍再 `ui.capture`。
+8. **数行数别用 `Get-Content x.go | Measure-Object -Line`**：它跳过空行（`api.go` 量出 1351，实为 1376），要用 `(Get-Content x.go).Count` 或 `rg -c ''`。这一轮的代码地图差点被它误判成整张都旧。
 
 ---
 
