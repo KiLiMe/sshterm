@@ -82,6 +82,9 @@ type UI struct {
 	Rail []string `json:"rail,omitempty"`
 	// Labels writes the name of each rail button under its icon.
 	Labels *bool `json:"railLabels,omitempty"`
+	// RailDock is the edge the strip sits on: empty is the left, which is
+	// where it has always been.
+	RailDock string `json:"railDock,omitempty"`
 }
 
 // The size and the row height of the terminal's text when the settings name

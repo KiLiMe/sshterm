@@ -25,7 +25,7 @@ func TestTheRailButtonMovesThePanel(t *testing.T) {
 	tt := railOf(st)
 	tt.RightClick(i18n.T("Saved connections"))
 	items := tt.Menu()
-	for _, want := range []string{i18n.T("Move to"), `Hide "Saved connections"`, i18n.T("Show tool names")} {
+	for _, want := range []string{i18n.T("Move to"), i18n.T("Icon position"), `Hide "Saved connections"`, i18n.T("Show tool names")} {
 		found := false
 		for _, it := range items {
 			if it == want {
@@ -74,6 +74,39 @@ func TestShowingTheNamesWidensTheRail(t *testing.T) {
 	}
 	if !st.RailLabels {
 		t.Fatal("the rail kept its names off")
+	}
+	if !act.remembered {
+		t.Fatal("the chrome was not kept")
+	}
+	// A side takes the panel with it; the top and the bottom do not.
+	st.PanelDock = "left"
+	tt.RightClick(i18n.T("Saved connections"))
+	if err := tt.ChooseMenuItem(i18n.T("Icon position"), i18n.T("Right")); err != nil {
+		t.Fatalf("the menu has no Right: %v", err)
+	}
+	if st.RailDockName() != "right" || st.PanelDock != "right" {
+		t.Fatalf("the strip is %q and the panel %q", st.RailDockName(), st.PanelDock)
+	}
+}
+
+// TestTheIconsMoveToAnyEdge: the strip can sit on any of the four edges, and
+// the choice is kept with the chrome.
+func TestTheIconsMoveToAnyEdge(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	act := &idle{}
+	st := &State{Act: act, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, MenuOpen: -1}
+	if st.RailDockName() != "left" {
+		t.Fatalf("the strip starts at %q", st.RailDockName())
+	}
+	tt := railOf(st)
+	tt.RightClick(i18n.T("Saved connections"))
+	if err := tt.ChooseMenuItem(i18n.T("Icon position"), i18n.T("Bottom")); err != nil {
+		t.Fatalf("the menu has no Icon position: %v", err)
+	}
+	if st.RailDockName() != "bottom" {
+		t.Fatalf("the strip sits at %q", st.RailDockName())
 	}
 	if !act.remembered {
 		t.Fatal("the chrome was not kept")

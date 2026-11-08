@@ -33,10 +33,7 @@ func (st *State) view(c *myui.Context) {
 	}
 	myui.Column(c).Fill().Children(func() {
 		st.titleBar(c)
-		myui.Row(c).Fill().Grow(1).AlignItems(myui.Stretch).Children(func() {
-			st.rail(c)
-			st.body(c)
-		})
+		st.railAndBody(c)
 	})
 	if st.MenuOpen >= 0 {
 		st.menuPopup(c)
@@ -101,6 +98,39 @@ func (st *State) view(c *myui.Context) {
 	if st.HasTermFocus && st.takeKeys() && !st.TermFocus.Focused() {
 		st.TermFocus.Focus()
 	}
+}
+
+// railAndBody puts the strip of buttons and the page together: the strip on
+// whichever edge it was told to sit on — the right one being where the panel
+// is by default — and the page in what is left.
+func (st *State) railAndBody(c *myui.Context) {
+	switch st.RailDockName() {
+	case "top":
+		myui.Column(c).Fill().Children(func() {
+			st.rail(c)
+			st.body(c)
+		})
+	case "bottom":
+		myui.Column(c).Fill().Children(func() {
+			st.body(c)
+			st.rail(c)
+		})
+	case "right":
+		myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
+			st.body(c)
+			st.rail(c)
+		})
+	default:
+		myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
+			st.rail(c)
+			st.body(c)
+		})
+	}
+}
+
+// railRight says whether the strip belongs on the window's right edge.
+func (st *State) railRight() bool {
+	return st.RailDockName() == "right"
 }
 
 // body is what sits between the rails: the panes, and the panel beside them

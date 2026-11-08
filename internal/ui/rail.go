@@ -37,6 +37,16 @@ func railButton(c *myui.Context, ic *icon, label string, on bool, fn func()) {
 // railMenu is what a secondary click on a rail button offers: where the
 // panel of that view goes, whether the button stays on the rail at all, and
 // whether the rail writes the names under the icons.
+
+// railDocks are the edges the strip can sit on, in the order the menu
+// offers them.
+var railDocks = []struct{ key, label string }{
+	{"left", "Left"},
+	{"right", "Right"},
+	{"top", "Top"},
+	{"bottom", "Bottom"},
+}
+
 func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
 	if view >= 0 {
 		m.Submenu(T("Move to"), func(s *myui.Menu) {
@@ -57,6 +67,17 @@ func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
 			}
 		})
 	}
+	m.Submenu(T("Icon position"), func(s *myui.Menu) {
+		for _, d := range railDocks {
+			d := d
+			if s.Item(T(d.label)).Radio(st.RailDockName() == d.key).Chosen() {
+				st.Act.Do(func() {
+					st.setRailDock(d.key)
+					st.rememberChrome()
+				})
+			}
+		}
+	})
 	if m.Item(fmt.Sprintf(T(`Hide "%s"`), name)).Chosen() {
 		st.Act.Do(func() {
 			st.RailOff[slot] = true
@@ -169,9 +190,57 @@ func (st *State) rail(c *myui.Context) {
 	if st.RailLabels {
 		width = 92
 	}
-	myui.Column(c).Key("rail").Width(width).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
+	// Along the top or the bottom the same buttons lie in a row: an icon
+	// with its name under it reads in both directions.
+	if d := st.RailDockName(); d == "top" || d == "bottom" {
+		edges := [4]float32{0, 0, 1, 0}
+		if d == "bottom" {
+			edges = [4]float32{1, 0, 0, 0}
+		}
+		myui.Row(c).Key("rail").Height(width).FillWidth().Shrink(0).Padding(0, 8).
+			Gap(4).AlignItems(myui.Center).Background(t.Background).
+			BorderWidth(edges[0], edges[1], edges[2], edges[3]).BorderColor(t.Border).Children(func() {
+			st.railButtons(c)
+		})
+		return
+	}
+
+	// The line that parts the strip from the page is on its inner side, so
+	// it stays between the two when the strip moves to the right edge.
+	border := [4]float32{0, 1, 0, 0}
+	if st.railRight() {
+		border = [4]float32{0, 0, 0, 1}
+	}
+	b := myui.Column(c).Key("rail").Width(width).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
 		Gap(4).AlignItems(myui.Center).Background(t.Background).
-		BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Children(func() {
+		BorderWidth(border[0], border[1], border[2], border[3]).BorderColor(t.Border)
+	b.Children(func() {
+		st.railButtons(c)
+	})
+}
+
+// setRailDock puts the strip on an edge, and takes the panel with it when
+// the edge is one of the two a panel can take: a view and its button on
+// different sides is the thing this is here to stop.
+func (st *State) setRailDock(edge string) {
+	st.RailDock = edge
+	if edge == "left" || edge == "right" {
+		st.PanelDock = edge
+	}
+}
+
+// RailDockName is the edge the strip is on: anything unknown is the left.
+func (st *State) RailDockName() string {
+	switch st.RailDock {
+	case "right", "top", "bottom":
+		return st.RailDock
+	}
+	return "left"
+}
+
+// railButtons draws the buttons themselves, in the order they always had.
+func (st *State) railButtons(c *myui.Context) {
+	{
 		st.railView(c, ViewHosts, T("Saved connections"), iconFolder, iconFolderOn, nil)
 		st.railView(c, ViewSessions, T("Sessions"), iconTerminal, iconTermOn, nil)
 		st.railView(c, ViewFiles, T("Files"), iconCopy, iconCopy, func() {
@@ -192,7 +261,7 @@ func (st *State) rail(c *myui.Context) {
 		st.railSlot(c, railSettings, T("Settings…"), pick(st.SettingsOpen, iconGearOn, iconSettings), iconSettings, st.SettingsOpen, func() {
 			st.Act.OpenSettings()
 		})
-	})
+	}
 }
 
 // railView draws the button of one panel view: the press opens it, or puts

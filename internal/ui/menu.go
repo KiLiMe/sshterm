@@ -412,6 +412,7 @@ func (st *State) panelMenu() []menuItem {
 	out = append(out, menuItem{sep: true})
 	out = append(out, menuItem{label: T("Reset active layout"), run: func() {
 		st.RailOff = [railButtonCount]bool{}
+		st.RailDock = "left"
 		st.PanelOpen, st.PanelView, st.PanelDock = true, ViewHosts, "left"
 		st.rememberChrome()
 	}})

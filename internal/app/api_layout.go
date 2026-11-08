@@ -108,6 +108,28 @@ var apiLayout = []tool{
 		},
 	},
 	{
+		name: "panel.icons",
+		desc: "Puts the strip of rail buttons on an edge of the window: left, right, top or bottom.",
+		schema: obj(map[string]any{
+			"dock": prop("string", "left (the default), right, top or bottom."),
+		}),
+		fn: func(a *App, args map[string]any) (any, error) {
+			want := argStr(args, "dock")
+			switch want {
+			case "", "left":
+				a.RailDock = "left"
+			case "right", "top", "bottom":
+				a.RailDock = want
+			default:
+				return nil, fmt.Errorf("panel: no edge %q", want)
+			}
+			a.setRailDock(want)
+			a.RememberUI()
+			a.Invalidate()
+			return map[string]any{"dock": a.RailDockName(), "panel": a.PanelDock}, nil
+		},
+	},
+	{
 		name: "panel.dock",
 		desc: "Puts the panel on a side of the window, the whole height or half of it.",
 		schema: obj(map[string]any{
