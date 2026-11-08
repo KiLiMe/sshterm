@@ -324,12 +324,12 @@ var panelViews = []struct {
 	{ViewHistory, "History"},
 }
 
-// panelMenu is the panel submenu: the views as checkboxes, one ticked, a
-// tick means it shows and choosing it again hides the panel, the way the
-// rail button does; then the places it can sit, then the way back to the
-// one the rail means.
+// panelMenu is the panel submenu: one checkbox per view. A tick means the
+// panel shows that view; unticking it takes the view away altogether, the
+// panel and the rail button that opens it, and ticking it again brings both
+// back. The last item puts everything back the way the window starts.
 func (st *State) panelMenu() []menuItem {
-	out := make([]menuItem, 0, len(panelViews)+len(panelDocks)+3)
+	out := make([]menuItem, 0, len(panelViews)+2)
 	for _, v := range panelViews {
 		view := v.key
 		out = append(out, menuItem{
@@ -337,9 +337,11 @@ func (st *State) panelMenu() []menuItem {
 			checked: st.PanelOpen && st.PanelView == view,
 			run: func() {
 				if st.PanelOpen && st.PanelView == view {
-					st.PanelOpen = false
+					// Unticked: the panel goes, and its rail button with it.
+					st.PanelOff[view], st.PanelOpen = true, false
 					return
 				}
+				st.PanelOff[view] = false
 				st.railOpens(view)
 				switch view {
 				case ViewFiles:
@@ -351,14 +353,10 @@ func (st *State) panelMenu() []menuItem {
 		})
 	}
 	out = append(out, menuItem{sep: true})
-	for _, d := range panelDocks {
-		dock := d.key
-		out = append(out, menuItem{label: T(d.label), radio: true, checked: st.PanelOpen && st.PanelDock == dock,
-			run: func() { st.PanelOpen, st.PanelDock = true, dock }})
-	}
-	out = append(out, menuItem{sep: true})
-	out = append(out, menuItem{label: T("Reset active layout"),
-		run: func() { st.PanelOpen, st.PanelDock = true, "left" }})
+	out = append(out, menuItem{label: T("Reset active layout"), run: func() {
+		st.PanelOff = [panelViewCount]bool{}
+		st.PanelOpen, st.PanelView, st.PanelDock = true, ViewHosts, "left"
+	}})
 	return out
 }
 

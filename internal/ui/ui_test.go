@@ -115,45 +115,37 @@ func TestHostsInSkipsNothing(t *testing.T) {
 	}
 }
 
-func TestPanelMenuShowsTheDock(t *testing.T) {
-	st := &State{PanelOpen: true, PanelDock: "left-top", PanelView: ViewSessions}
+func TestPanelMenuTicksTheButtonsThatAreOn(t *testing.T) {
+	off := [panelViewCount]bool{ViewSessions: true}
+	st := &State{PanelOpen: true, PanelDock: "left-top", PanelOff: off}
 	items := st.panelMenu()
-	var view, other, at, reset string
+	var hosts, sessions, at, reset string
 	for _, it := range items {
 		switch {
-		case it.label == "Sessions":
-			view = tick(it)
 		case it.label == "Saved connections":
-			other = tick(it)
+			hosts = tick(it)
+		case it.label == "Sessions":
+			sessions = tick(it)
 		case it.label == "Left top":
-			at = mark(it)
+			at = it.label
 		case it.label == "Reset active layout":
 			reset = it.label
 		}
 	}
-	if view != "on" {
-		t.Errorf("Sessions is %q while it shows", view)
+	if hosts != "on" {
+		t.Errorf("Saved connections is %q while its button is on", hosts)
 	}
-	if other != "off" {
-		t.Errorf("Saved connections is %q while Sessions shows", other)
+	if sessions != "off" {
+		t.Errorf("Sessions is %q while its button is off", sessions)
 	}
-	if at != "on" {
-		t.Errorf("Left top is %q with the panel there", at)
+	if at != "" {
+		t.Error("the submenu still lists the places the panel can sit")
 	}
 	if reset == "" {
 		t.Error("the submenu has no Reset active layout")
 	}
 	if last := items[len(items)-1]; last.label != "Reset active layout" {
 		t.Errorf("the submenu ends on %q, want Reset active layout", last.label)
-	}
-	st.PanelOpen = false
-	for _, it := range st.panelMenu() {
-		if it.label == "Left top" && mark(it) != "off" {
-			t.Error("a dock is checked while the panel is hidden")
-		}
-		if it.label == "Sessions" && tick(it) != "off" {
-			t.Error("a view is ticked while the panel is hidden")
-		}
 	}
 }
 

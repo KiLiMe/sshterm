@@ -16,12 +16,14 @@ type idle struct {
 	Actions
 	lang string
 	hist bool
+	path string
 }
 
-func (i *idle) Invalidate()      {}
-func (i *idle) SetLang(l string) { i.lang = l }
-func (i *idle) RefreshHistory()  { i.hist = true }
-func (i *idle) Do(fn func())     { fn() }
+func (i *idle) Invalidate()       {}
+func (i *idle) SetLang(l string)  { i.lang = l }
+func (i *idle) RefreshHistory()   { i.hist = true }
+func (i *idle) OpenPath(p string) { i.path = p }
+func (i *idle) Do(fn func())      { fn() }
 
 // band draws a window of the band's menus and notes, for the tests.
 func band(act *idle, st *State) *myui.Tester {
@@ -31,9 +33,9 @@ func band(act *idle, st *State) *myui.Tester {
 	}, 700, 420)
 }
 
-// TestPanelSubmenuHidesThePanel opens the View menu, hovers Panel, and picks
-// the view that is ticked: it shows the views as checkboxes and the ticked
-// one takes the panel away, as the rail button does.
+// TestPanelSubmenuHidesThePanel opens the View menu, hovers Panel and
+// untickes the view that shows: the panel goes, and so does its rail button,
+// which is what the tick means.
 func TestPanelSubmenuHidesThePanel(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
@@ -60,29 +62,38 @@ func TestPanelSubmenuHidesThePanel(t *testing.T) {
 	tt.Move(r.X+r.W/2, r.Y+r.H/2)
 	tt.Frame()
 	tt.Frame()
-	for _, s := range []string{"Saved connections", "Sessions", "Files", "Snippets", "Triggers", "History", "Left top", "Right bottom", "Reset active layout"} {
+	for _, s := range []string{"Saved connections", "Sessions", "Files", "Snippets", "Triggers", "History", "Reset active layout"} {
 		if !tt.HasText(i18n.T(s)) {
 			t.Fatalf("the submenu does not show %q", s)
 		}
 	}
+	for _, s := range []string{"Left top", "Right bottom", "Left", "Right"} {
+		if tt.HasText(i18n.T(s)) {
+			t.Fatalf("the submenu still shows the place %q", s)
+		}
+	}
 	if err := tt.Click(i18n.T("Saved connections")); err != nil {
-		t.Fatalf("choosing the ticked view: %v", err)
+		t.Fatalf("unticking the view: %v", err)
 	}
 	tt.Frame()
 	if st.PanelOpen {
-		t.Error("the panel still shows after its view was chosen again")
+		t.Error("the panel still shows after its view was unticked")
+	}
+	if !st.PanelOff[ViewHosts] {
+		t.Error("the view still has its rail button after it was unticked")
 	}
 	if st.MenuOpen != -1 {
 		t.Error("the menu is still open after an item was chosen")
 	}
 }
 
-// TestPanelSubmenuMovesThePanel picks a place from the same submenu.
-func TestPanelSubmenuMovesThePanel(t *testing.T) {
+// TestPanelSubmenuBringsItBack ticks a view that was off: the panel comes
+// back on it, and beside the rail.
+func TestPanelSubmenuBringsItBack(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: false, PanelDock: "right"}
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelDock: "right-bottom", PanelOff: [panelViewCount]bool{ViewSnippets: true}}
 	tt := band(st.Act.(*idle), st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -96,12 +107,18 @@ func TestPanelSubmenuMovesThePanel(t *testing.T) {
 	tt.Move(r.X+r.W/2, r.Y+r.H/2)
 	tt.Frame()
 	tt.Frame()
-	if err := tt.Click(i18n.T("Left top")); err != nil {
-		t.Fatalf("choosing Left top: %v", err)
+	if err := tt.Click(i18n.T("Snippets")); err != nil {
+		t.Fatalf("ticking the view again: %v", err)
 	}
 	tt.Frame()
-	if !st.PanelOpen || st.PanelDock != "left-top" {
-		t.Errorf("the panel is open=%v at %q, want open at left-top", st.PanelOpen, st.PanelDock)
+	if st.PanelOff[ViewSnippets] {
+		t.Error("the view is still off")
+	}
+	if !st.PanelOpen || st.PanelView != ViewSnippets {
+		t.Errorf("open=%v view=%d, want the snippets view showing", st.PanelOpen, st.PanelView)
+	}
+	if st.PanelDock != "left" {
+		t.Errorf("the panel sits at %q, want left beside the rail", st.PanelDock)
 	}
 }
 
@@ -139,12 +156,13 @@ func TestMenuItemTakesTheChoice(t *testing.T) {
 }
 
 // TestPanelResetGoesBackToTheRailSide picks the last item of the submenu:
-// the panel comes back, whole height, on the side the rail is.
+// every view has its button again, the panel shows, beside the rail.
 func TestPanelResetGoesBackToTheRailSide(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: false, PanelDock: "right-bottom"}
+	off := [panelViewCount]bool{ViewHosts: true, ViewHistory: true}
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: false, PanelDock: "right-bottom", PanelOff: off}
 	tt := band(st.Act.(*idle), st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -162,7 +180,10 @@ func TestPanelResetGoesBackToTheRailSide(t *testing.T) {
 		t.Fatalf("choosing Reset active layout: %v", err)
 	}
 	tt.Frame()
-	if !st.PanelOpen || st.PanelDock != "left" {
-		t.Errorf("the panel is open=%v at %q, want open at left", st.PanelOpen, st.PanelDock)
+	if st.PanelOff != [panelViewCount]bool{} {
+		t.Errorf("the views are still off: %v", st.PanelOff)
+	}
+	if !st.PanelOpen || st.PanelDock != "left" || st.PanelView != ViewHosts {
+		t.Errorf("open=%v dock=%q view=%d, want the panel on the hosts, left", st.PanelOpen, st.PanelDock, st.PanelView)
 	}
 }

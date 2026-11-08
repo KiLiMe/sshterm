@@ -33,6 +33,22 @@ func TestRailOpensThePanelBesideIt(t *testing.T) {
 	}
 }
 
+// TestRailDropsAViewThatIsOff: a view unticked in the View menu has no rail
+// button left, so the slot below it belongs to the next one.
+func TestRailDropsAViewThatIsOff(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	act := &idle{}
+	st := &State{Act: act, Tabs: session.New(), PanelOff: [panelViewCount]bool{ViewSessions: true}}
+	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
+	tt.Frame()
+	tt.ClickAt(23, 8+26+4+13)
+	if st.PanelView != ViewFiles || !st.PanelOpen {
+		t.Fatalf("the second button gave view=%d open=%v, want the files view", st.PanelView, st.PanelOpen)
+	}
+}
+
 // TestHostRowsAreNotDoubled: a host saved without a group is one row. The
 // tree drew it, and the loose list drew it again under "Ungrouped".
 func TestHostRowsAreNotDoubled(t *testing.T) {

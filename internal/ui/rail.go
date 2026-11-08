@@ -34,44 +34,46 @@ func (st *State) railOpens(view int) {
 	}
 }
 
+// viewButton is one rail button that opens a view of the panel: it is not
+// drawn while the view is turned off in the View menu, and it shows its
+// filled icon while that view is the one the panel lists.
+func (st *State) viewButton(c *myui.Context, view int, label string, off, on *icon, fn func()) {
+	if st.PanelOff[view] {
+		return
+	}
+	shown := st.PanelOpen && st.PanelView == view
+	railButton(c, pick(shown, on, off), label, shown, func() { st.Act.Do(fn) })
+}
+
 // rail is the left side: what the panel shows, the ways to open a session,
 // and the settings. Splitting is not here: it is about the tab in front, so
 // it lives in that tab's menu, which knows which tab it was opened on.
 func (st *State) rail(c *myui.Context) {
 	t := c.Theme()
-	hosts := st.PanelOpen && st.PanelView == ViewHosts
-	sessions := st.PanelOpen && st.PanelView == ViewSessions
-	files := st.PanelOpen && st.PanelView == ViewFiles
 	myui.Column(c).Key("rail").Width(46).FillHeight().Shrink(0).Padding(8, 0, 8, 0).
 		Gap(4).AlignItems(myui.Center).Background(t.Background).
 		BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Children(func() {
-		railButton(c, pick(hosts, iconFolderOn, iconFolder), T("Saved connections"), hosts, func() {
-			st.Act.Do(func() {
-				if hosts {
-					st.PanelOpen = false
-					return
-				}
-				st.railOpens(ViewHosts)
-			})
+		st.viewButton(c, ViewHosts, T("Saved connections"), iconFolder, iconFolderOn, func() {
+			if st.PanelOpen && st.PanelView == ViewHosts {
+				st.PanelOpen = false
+				return
+			}
+			st.railOpens(ViewHosts)
 		})
-		railButton(c, pick(sessions, iconTermOn, iconTerminal), T("Sessions"), sessions, func() {
-			st.Act.Do(func() {
-				if sessions {
-					st.PanelOpen = false
-					return
-				}
-				st.railOpens(ViewSessions)
-			})
+		st.viewButton(c, ViewSessions, T("Sessions"), iconTerminal, iconTermOn, func() {
+			if st.PanelOpen && st.PanelView == ViewSessions {
+				st.PanelOpen = false
+				return
+			}
+			st.railOpens(ViewSessions)
 		})
-		railButton(c, iconCopy, T("Files"), files, func() {
-			st.Act.Do(func() {
-				if files {
-					st.PanelOpen = false
-					return
-				}
-				st.railOpens(ViewFiles)
-				st.Act.OpenPath(st.Files.Path)
-			})
+		st.viewButton(c, ViewFiles, T("Files"), iconCopy, iconCopy, func() {
+			if st.PanelOpen && st.PanelView == ViewFiles {
+				st.PanelOpen = false
+				return
+			}
+			st.railOpens(ViewFiles)
+			st.Act.OpenPath(st.Files.Path)
 		})
 		railButton(c, iconAdd, T("New connection…"), false, func() {
 			st.Act.Do(st.Act.OpenForm)
@@ -79,24 +81,15 @@ func (st *State) rail(c *myui.Context) {
 		railButton(c, iconCode, T("Local shell"), false, func() {
 			st.Act.Do(st.Act.OpenLocal)
 		})
-		snips := st.PanelOpen && st.PanelView == ViewSnippets
-		railButton(c, iconBooklet, T("Snippets"), snips, func() {
-			st.Act.Do(func() {
-				st.railOpens(ViewSnippets)
-			})
+		st.viewButton(c, ViewSnippets, T("Snippets"), iconBooklet, iconBooklet, func() {
+			st.railOpens(ViewSnippets)
 		})
-		trigs := st.PanelOpen && st.PanelView == ViewTriggers
-		railButton(c, iconTrigger, T("Triggers"), trigs, func() {
-			st.Act.Do(func() {
-				st.railOpens(ViewTriggers)
-			})
+		st.viewButton(c, ViewTriggers, T("Triggers"), iconTrigger, iconTrigger, func() {
+			st.railOpens(ViewTriggers)
 		})
-		hist := st.PanelOpen && st.PanelView == ViewHistory
-		railButton(c, iconHistory, T("History"), hist, func() {
-			st.Act.Do(func() {
-				st.railOpens(ViewHistory)
-				st.Act.RefreshHistory()
-			})
+		st.viewButton(c, ViewHistory, T("History"), iconHistory, iconHistory, func() {
+			st.railOpens(ViewHistory)
+			st.Act.RefreshHistory()
 		})
 		myui.Spacer(c)
 		railButton(c, pick(st.SettingsOpen, iconGearOn, iconSettings), T("Settings…"), st.SettingsOpen, func() {

@@ -18,6 +18,8 @@ const (
 	ViewSnippets
 	ViewTriggers
 	ViewHistory
+	// panelViewCount is how many views there are, the length of PanelOff.
+	panelViewCount
 )
 
 // panel is the saved connections or the sessions, and the field that

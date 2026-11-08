@@ -214,6 +214,9 @@ type State struct {
 	// height beside the panes, "left" for the other side, and "left-top",
 	// "right-bottom" and the rest for half of one side.
 	PanelDock string
+	// PanelOff turns a view off for good: the rail button that opens it is
+	// not drawn and the panel cannot show it. All on unless it is set.
+	PanelOff  [panelViewCount]bool
 	Query     string
 	Collapsed map[string]bool
 	SortBy    string
