@@ -122,14 +122,14 @@ func TestPanelSubmenuBringsItBack(t *testing.T) {
 	}
 }
 
-// TestMenuItemTakesTheChoice opens a view from the submenu: the panel comes
-// back beside the rail if it sat elsewhere, and the view refreshes.
+// TestMenuItemTakesTheChoice ticks a view that was off: its button comes
+// back and the panel shows it, beside the rail.
 func TestMenuItemTakesTheChoice(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
 	act := &idle{}
-	st := &State{Act: act, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelDock: "right-bottom"}
+	st := &State{Act: act, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelView: ViewHosts, PanelDock: "right-bottom", PanelOff: [panelViewCount]bool{ViewHistory: true}}
 	tt := band(act, st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {

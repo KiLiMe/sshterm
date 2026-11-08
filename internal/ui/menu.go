@@ -101,16 +101,10 @@ func (st *State) MenuName() string {
 func (st *State) menuItems(i int) []menuItem {
 	switch i {
 	case 0:
+		// Quitting is the only thing the file menu still has to do: the
+		// connections are on the rail, the tabs in their own menu, the
+		// settings on the rail's button.
 		return []menuItem{
-			{label: T("New connection…"), run: st.Act.OpenForm},
-			{label: T("Local shell"), run: st.Act.OpenLocal},
-			{sep: true},
-			{label: T("Close tab"), off: st.Active() == nil, run: st.Act.CloseCurrent},
-			{label: T("Close all tabs"), off: len(st.All()) == 0, run: st.Act.CloseAll},
-			{sep: true},
-			{label: T("Edit hosts…"), run: func() { st.Act.Do(st.Act.OpenManage) }},
-			{label: T("Settings…"), run: func() { st.Act.Do(st.Act.OpenSettings) }},
-			{sep: true},
 			{label: T("Quit"), run: func() { st.Act.Quit() }},
 		}
 	case 1:
@@ -324,21 +318,24 @@ var panelViews = []struct {
 	{ViewHistory, "History"},
 }
 
-// panelMenu is the panel submenu: one checkbox per view. A tick means the
-// panel shows that view; unticking it takes the view away altogether, the
-// panel and the rail button that opens it, and ticking it again brings both
-// back. The last item puts everything back the way the window starts.
+// panelMenu is the panel submenu: one checkbox per view, ticked while the
+// view has its button on the rail. Unticking a view takes its rail button
+// away, and the panel with it while that view is the one it shows; ticking
+// it again brings the button back and shows the view. The last item puts
+// everything back the way the window starts.
 func (st *State) panelMenu() []menuItem {
 	out := make([]menuItem, 0, len(panelViews)+2)
 	for _, v := range panelViews {
 		view := v.key
 		out = append(out, menuItem{
 			label:   T(v.label),
-			checked: st.PanelOpen && st.PanelView == view,
+			checked: !st.PanelOff[view],
 			run: func() {
-				if st.PanelOpen && st.PanelView == view {
-					// Unticked: the panel goes, and its rail button with it.
-					st.PanelOff[view], st.PanelOpen = true, false
+				if !st.PanelOff[view] {
+					st.PanelOff[view] = true
+					if st.PanelOpen && st.PanelView == view {
+						st.PanelOpen = false
+					}
 					return
 				}
 				st.PanelOff[view] = false
