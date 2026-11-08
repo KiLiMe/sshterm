@@ -1,11 +1,6 @@
 package store
 
 import (
-	"encoding/json"
-	"errors"
-	"os"
-	"path/filepath"
-
 	"sshterm/internal/layout"
 )
 
@@ -28,11 +23,7 @@ type Workspace struct {
 
 // WorkspacePath is where the workspace is saved.
 func WorkspacePath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "sshterm", "workspace.json"), nil
+	return dataPath("workspace.json")
 }
 
 // LoadWorkspace reads the saved workspace. A window that never saved one,
@@ -44,14 +35,7 @@ func LoadWorkspace() (Workspace, error) {
 	if err != nil {
 		return w, err
 	}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return w, nil
-	}
-	if err != nil {
-		return w, err
-	}
-	if err := json.Unmarshal(data, &w); err != nil {
+	if err := readJSON(path, &w); err != nil {
 		return Workspace{}, nil
 	}
 	w.Layout = w.Layout.Normalize()
@@ -67,12 +51,5 @@ func SaveWorkspace(w Workspace) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(w, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(data, '\n'), 0o600)
+	return writeJSON(path, w)
 }

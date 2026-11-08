@@ -5,10 +5,6 @@
 package store
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 )
@@ -215,11 +211,7 @@ type HostsFile struct {
 
 // ConfigPath is where the hosts are saved.
 func ConfigPath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "sshterm", "hosts.json"), nil
+	return dataPath("hosts.json")
 }
 
 // LoadHosts reads the saved hosts, empty when the file is not there yet.
@@ -229,17 +221,7 @@ func LoadHosts() (HostsFile, error) {
 	if err != nil {
 		return f, err
 	}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return f, nil
-	}
-	if err != nil {
-		return f, err
-	}
-	if err := json.Unmarshal(data, &f); err != nil {
-		return f, fmt.Errorf("%s: %w", path, err)
-	}
-	return f, nil
+	return f, readJSON(path, &f)
 }
 
 // SaveHosts writes the hosts back, readable by this account only.
@@ -248,12 +230,5 @@ func SaveHosts(f HostsFile) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(f, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(data, '\n'), 0o600)
+	return writeJSON(path, f)
 }

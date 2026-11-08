@@ -1,12 +1,5 @@
 package store
 
-import (
-	"encoding/json"
-	"errors"
-	"os"
-	"path/filepath"
-)
-
 // Settings is what the app remembers about itself: the language, and
 // whether to keep passwords.
 type Settings struct {
@@ -68,11 +61,7 @@ func (s Settings) StartupMode() string {
 
 // SettingsPath is where the settings are saved.
 func SettingsPath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "sshterm", "settings.json"), nil
+	return dataPath("settings.json")
 }
 
 // LoadSettings reads the settings back, the language of the system when the
@@ -99,14 +88,7 @@ func loadSettings(fallback string) Settings {
 	if err != nil {
 		return s
 	}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return s
-	}
-	if err != nil {
-		return s
-	}
-	if err := json.Unmarshal(data, &s); err != nil {
+	if err := readJSON(path, &s); err != nil {
 		return Settings{Lang: fallback}
 	}
 	if s.Lang == "" {
@@ -121,12 +103,5 @@ func SaveSettings(s Settings) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(data, '\n'), 0o600)
+	return writeJSON(path, s)
 }
