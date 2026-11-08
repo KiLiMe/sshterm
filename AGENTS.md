@@ -19,14 +19,14 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 本地发行�
 
 `go build` 默认是 console 子系统，双击会多一个黑窗；`mygo build` 已自带 `-H=windowsgui`（mygo `cmd/mygo/build.go:232`）。`go run` 必然带 console，它是开发时看日志用的。
 
-flag 全表在 `cmd/sshterm/main.go:16-27`：`-host -port -user -key -password -insecure-hostkey -capture -mcp -mcp-stdio`。
+flag 全表在 `cmd/sshterm/main.go:16-26`：`-host -port -user -key -password -insecure-hostkey -capture -mcp -mcp-stdio`。
 
 ## 依赖方向（硬规则，违反即循环导入）
 
 ```
 cmd/sshterm -> internal/app -> {internal/ui, internal/session, internal/store, internal/i18n}
 internal/ui      -> {session, store, i18n, mygo/ui}   # 不 import app
-internal/session -> {store, i18n}                     # 只认 Terminal 接口 (internal/session/session.go:17)
+internal/session -> {store, i18n}                     # 只认 Terminal 接口 (internal/session/session.go:19)
 internal/store, internal/i18n -> 无内部依赖
 ```
 
@@ -36,10 +36,10 @@ internal/store, internal/i18n -> 无内部依赖
 
 ## 核心不变量
 
-- `ui.State`（`internal/ui/ui.go:127`）是整窗状态，单实例；`ui.View(c, st)`（ui.go:343）只负责画它。
-- **每帧重置**的字段：`HasTermFocus`（`internal/ui/view.go:18`）、`HasSearchField`。只在 view() 里赋值，其它地方只读。
-- 焦点归还顺序不能改：先算 `SearchFocused`，再把键盘还给终端（`internal/ui/view.go:46-47`）。
-- 一个 `*terminal.Terminal` 只能挂到**一个** `terminal.View` 上（`internal/ui/view.go:87`）；切 pane/tab 时别复用同一个 Terminal 实例。
+- `ui.State`（`internal/ui/ui.go:193`）是整窗状态，单实例；`ui.View(c, st)`（ui.go:589）只负责画它。
+- **每帧重置**的字段：`HasTermFocus`（`internal/ui/view.go:20`）、`HasSearchField`。只在 view() 里赋值，其它地方只读。
+- 焦点归还顺序不能改：先算 `SearchFocused`（view.go:53），再把键盘还给终端（view.go:54-56）。
+- 一个 `*terminal.Terminal` 只能挂到**一个** `terminal.View` 上（`internal/ui/view.go:200`）；切 pane/tab 时别复用同一个 Terminal 实例。
 - `internal/session` 是纯模型（`Set`/`Pane`，session.go 的 `Set` 段起于 `type Set struct`），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
 - **窗格最多 4 个**（`session.MaxPanes`），排布是 `layout.Node` 树：叶子是窗格 id（`p1`、`p2`…），折分带方向（`Row` 左右 / `Col` 上下）与第一侧的百分比（`layout.MinRatio 10`–`MaxRatio 90`，默认 50）。`Set.Panes` 的顺序就是树的叶子顺序，`Set.Layout` 是唯一排布来源；分割、关闭窗格都同时改两者。
 - 窗格矩形由 `SplitPercent(&node.Ratio, …)` 画（`internal/ui/view.go` 的 `nodeView`），**比率指针就是存盘值**：拖动分隔线等于改工作区。
@@ -50,7 +50,7 @@ internal/store, internal/i18n -> 无内部依赖
 - **广播**（`internal/app/relay.go`）：`buildTerm` 把连接包成 `relayConn`（`raw` 是原连接），`Write` 先写 raw、再 `recordInput` 记历史、再在 `State.Broadcast` 时 `relay` 给每个窗格**当前**的会话（隐藏 tab 收不到）；`Read` 先 `feedTriggers` 再返回，触发器的模式只在这里看得见。
 - **触发器**（`internal/app/triggers.go`）：按 \n 切行的 `lineBuf` 缓存、`ansiRe` 去色、`strings.Contains` 匹配、同一 pattern 每会话 800ms 冷却（否则命令回显与输出各触发一次）。`App.trigMu` 保护 Triggers（读在终端 goroutine），`lineMu` 保护 lineBuf/fired/lastFire；视图只读 `State.Triggers`，由 `syncTriggerView` 复制。
 - **历史**（`internal/app/history.go`）：`relayConn.Write` 调 `recordInput`，按 \r/\n 切行、处理退格（0x7f/0x08）、丢掉控制字符、相邻重复不记，每会话留 `historyMax = 500` 行，存 `%AppData%\sshterm\history.json`（按 `Session.ID()` 分组）。面板 `ViewHistory` 显示最新在前，双击 `SendHistory` → `Term.Send(line + "\r")`。
-- 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go:22`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP，客户端按 `sshConn` 缓存）。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
+- 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go:25`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP，客户端按 `sshConn` 缓存）。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
 - **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。
 - 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23。
 - **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
@@ -61,15 +61,15 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - **面板的位置是 `State.PanelDock`**（`""`/`"right"` 整高靠右、`"left"`、`"left-top"`/`"right-bottom"` 之类占半高），`view.go` 的 `body()` 按它把 `panel(c)` 摆在 `panesView(c)` 旁边或上/下；半高的行必须给**明确高度** `(WindowH-40)/2`（`dockRow`），用 `Fill()`/`Grow(1)` 会被主机树的自然高度撑满整窗——踩过，面板把终端挤成 0 高。位置存进 `workspace.json` 的 `dock`（`ui.DockName` 把未知值折回整高），`panel.dock` 工具与面板 `…` 菜单的「移动至」都改它。
 - **设置是一个标签页，不是卡片**：`State.SettingsOpen` 时 `view.go` 的 `body()` 直接交给 `settingsView`——36 高的标签条（一个「⚙ 设置 ✕」）+ `settingsPage`，**整宽，面板不画**。页面左栏是 `settingsSections`（General/Panel/Security/About），右边是卡片 + 底部「取消/应用/确定」。页面边用边写 `State.Settings`，所以打开时把副本存进 `State.SettingsBefore`，**取消 = 把副本放回去**（语言变了还要 `SetLang` 回退）；标签的 ✕ 与页头「关闭」都是保留（`CloseSettings(true)`），`dialog.close` 走还原路径。管理/关于仍是主窗口里的 Modal 卡片。
 - **主机行的标签（tags）和 shell 命令**属于 `store.Host`，面板筛选与对话框的 chips 共用 `hostMatches`/`tagsField`；shell 会话的 `Host.Protocol == "shell"`，`IsLocal()` 必须把它和串口一起排除，否则 `ID()` 会退化成 `local`。
-- 模态对话框是**独立窗口**（`internal/app/app.go:79-117`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
+- 模态对话框是**独立窗口**（`internal/app/app.go:131-170` 的 `openDialog`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 
 ## 控制接口（自检主力）
 
 `-mcp 127.0.0.1:7337` 起 HTTP：`GET /health`、`GET /tools`、`POST /call`、`POST /mcp`（JSON-RPC 2.0，protocolVersion `2025-06-18`）；`-mcp-stdio` 是行分隔 JSON-RPC。
 
-- 工具表：`internal/app/api.go:33` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:22）。
+- 工具表：`internal/app/api.go:35` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:24-32 的 `type tool`）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
-- 其余经 `a.onUI`（api.go:541）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
+- 其余经 `a.onUI`（api.go:1101）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
 - 51 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete/move` `sessions.list/open/close/focus/input/read/clear/broadcast/colour` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort/dock` `files.open/search/download/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` 可带 `tab`（`shell|ssh|telnet|serial`）；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
 - `ui.state` 顶层还有 `layout`、`files`、`transfer`、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
@@ -84,67 +84,68 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 4. `{"name":"ui.capture","arguments":{"path":"x.png","window":"main"}}` 看像素，`ui.state` 看结构。
 5. 收工 kill 掉。
 
-也可以只跑 `-capture`：内部 sleep 1500ms 再 `CapturePage()`（`internal/app/run.go:84-85`），截早了是空背景。
+也可以只跑 `-capture`：内部 sleep 1500ms 再 `CapturePage()`（`internal/app/run.go:90-91`），截早了是空背景。
 
 ## mygo v0.7.4 踩过的坑（都是真踩的）
 
 1. **Element 是 pass 作用域句柄**。跨帧保存会 panic：`ui: element from pass %d used in pass %d; keep a ui.Handle instead`（`mygo/ui/frame.go:106`）。要跨 pass，用 `ui.Handle`。
 2. `Element.Focused()`（`mygo/ui/input.go:1283`）**含 windowFocus**，窗口没焦点时永远 false；`Element.FocusWithin()`（`mygo/ui/input.go:1296`）沿父链、不含 windowFocus。字段焦点在 `afterInput` 里设置，**同一 pass 内查会滞后一帧**，所以只在 `view()` 末尾查（view.go:44）。
 3. **拖动窗口只认命中的 target 自己**带 `flagDragWindow`，不往父级找：`mygo/ui/input.go:371` 判 `target.flags&flagDragWindow != 0 && target.flags&(interactive&^flagDragWindow) == 0`。想让整条标题栏能拖，就让栏自己可拖，并别让子元素先吃掉按下事件。
-4. `Scroll` **必须有界高度**（`Grow(1).FillHeight()`，见 `internal/ui/dialogs.go:161`），否则内容会把卡片撑出窗口——修过一次的回归点。
-5. 模态卡片**不能用 `c.Size()` 量自己**（那是 modal 自身尺寸），用 `State.WindowW/H`（view.go:15 存）。
-6. `Window.Update(fn)` 在窗口线程执行并重绘；goroutine 里改状态必须走 `App.Do`（app.go:33）或 `App.Invalidate`（app.go:67），直接改只会等下一次意外重绘。
-7. `App.Do` 顺手 invalidate 了 `a.dialog`（app.go:33-45），对话框里的点击不需要额外刷新。
+4. `Scroll` **必须有界高度**（`Grow(1).FillHeight()`，见 `internal/ui/dialogs.go:163`），否则内容会把卡片撑出窗口——修过一次的回归点。
+5. 模态卡片**不能用 `c.Size()` 量自己**（那是 modal 自身尺寸），用 `State.WindowW/H`（view.go:19 存）。
+6. `Window.Update(fn)` 在窗口线程执行并重绘；goroutine 里改状态必须走 `App.Do`（app.go:85）或 `App.Invalidate`（app.go:119），直接改只会等下一次意外重绘。
+7. `App.Do` 顺手 invalidate 了 `a.dialog`（app.go:85-96），对话框里的点击不需要额外刷新。
 8. `ui.Icon(c, s *myui.SVG)` 只吃 `.svg`；图标在 `internal/ui/icons.go`。`myui.RGBA(r, g, b uint8, alpha float32)`。
-9. 第一次 `NewWindow` 在返回**之前**就构了第一帧——`SyncTitle` 里 `a.Win == nil` 的分支就是为这个（app.go:47-58）。
-10. **`ContextMenu` 才是右键菜单，`Menu` 是"菜单按钮"**：`Element.Menu(fn)`（menu.go:68）把元素变成 `flagMenuButton`，**左键按下**就在元素下面弹出菜单；右键对它毫无作用（`buildMenu` 里 `mr.asked == e.id && mr.button == button`，右键的 `mr.button` 是 false）。要右键弹菜单必须用 `Element.ContextMenu(fn)`（menu.go:44，`flagContextMenu`）。面板行、标签页行、文件/片段/触发器/历史行全踩过这一条：写成 `Menu` 时右键没反应、左键反而弹菜单。面板右上角的 `+`/`排序`/`…` 是菜单按钮，那里该用 `Menu`。
+9. 第一次 `NewWindow` 在返回**之前**就构了第一帧——`SyncTitle` 里 `a.Win == nil` 的分支就是为这个（app.go:106-109）。
+10. **`ContextMenu` 才是右键菜单，`Menu` 是"菜单按钮"**：`Element.Menu(fn)`（menu.go:68）把元素变成 `flagMenuButton`，**左键按下**就在元素下面弹出菜单；右键对它毫无作用（`buildMenu` 里 `mr.asked == e.id && mr.button == button`，右键的 `mr.button` 是 false）。要右键弹菜单必须用 `Element.ContextMenu(fn)`（menu.go:45，`flagContextMenu`）。面板行、标签页行、文件/片段/触发器/历史行全踩过这一条：写成 `Menu` 时右键没反应、左键反而弹菜单。面板右上角的 `+`/`排序`/`…` 是菜单按钮，那里该用 `Menu`。
 11. **`Clicked` 和 `DoubleClicked` 不在同一帧**。双击计数在按下时加（`target.doubleClicks++`，input.go:393），`Clicked` 在松开时加（`s.clicks++`，input.go:483），所以双击的第二下按下先触发 `DoubleClicked`（开新 tab），随后松开又触发一次 `Clicked`。面板的单击只选中、不做事，所以不再需要 noteDouble/tookDouble 去“吃掉”松开；但别把打开动作写回 `Clicked`，否则双击会多开一个 tab。
 
 ## 代码地图
 
 | 路径 | 行数 | 干什么 |
 | --- | --- | --- |
-| `cmd/sshterm/main.go` | 25 | flag 解析，调 `app.Run` |
-| `internal/app/run.go` | 97 | 组装 State/App，开主窗口，`-capture` 截图 |
-| `internal/app/app.go` | 172 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
-| `internal/app/actions.go` | 350 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…） |
-| `internal/app/api.go` | 1370 | 50 个控制工具的 schema 与实现 |
+| `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
+| `internal/app/run.go` | 109 | 组装 State/App，开主窗口，`-capture` 截图 |
+| `internal/app/app.go` | 179 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
+| `internal/app/actions.go` | 419 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…） |
+| `internal/app/api.go` | 1376 | 51 个控制工具的 schema 与实现 |
 | `internal/app/mcp.go` | 217 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/ssh.go` | 407 | `~/.ssh/config`、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 364 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
 | `internal/app/telnet.go` | 142 | 纯 telnet：`telnetConn` 拒绝选项、转义 0xFF、`connectTelnet` |
+| `internal/app/tcp.go` | 31 | 裸 TCP：`connectTCP`（`net.DialTimeout`，20s），连不上就 `errorConn(err)` |
 | `internal/app/serial.go` | 40 | 串口：`dialSerial`（`go.bug.st/serial`，8N1）、`connectSerial` |
-| `internal/app/redial.go` | 110 | 断线重连：`redial`/`revive`/`dropped`，三次退避 2s/5s/10s |
+| `internal/app/redial.go` | 111 | 断线重连：`redial`/`revive`/`dropped`，三次退避 2s/5s/10s |
 | `internal/app/relay.go` | 77 | 广播与触发器与历史的接缝：`relayConn` 的 `Read`/`Write`、`relay` |
 | `internal/app/triggers.go` | 210 | 输出模式 → 自动输入：切行、去色、800ms 冷却、`trigMu`/`lineMu` |
-| `internal/app/vault.go` | 186 | 主密码：`secretOf`/`sealSecret`/`SetVault`（读旧密码再换新）/`UnlockVault` |
+| `internal/app/vault.go` | 172 | 主密码：`secretOf`/`sealSecret`/`SetVault`（读旧密码再换新）/`UnlockVault` |
 | `internal/app/history.go` | 177 | 每会话的输入行：`recordInput`、`HistoryView`、`SendLine`、`historyState` |
 | `internal/app/snippets.go` | 100 | 片段：增删、`RunSnippet`、`hostForwards` |
 | `internal/app/forward.go` | 103 | 端口转发：`forwarder` 的 listener、`serve`、`pruneForwards` |
 | `internal/app/files.go` | 322 | 文件视图的数据：列目录、SFTP 客户端缓存、目录内搜索 |
 | `internal/app/transfer.go` | 195 | 上传下载：原生对话框、`copyFile`、`progress`、`UploadFiles` |
-| `internal/app/panes.go` | 139 | 本地 shell / 面板数据的桥 |
-| `internal/app/startup.go` | 179 | 启动方式、上次的 tab、工作区的存与恢复 |
-| `internal/app/store.go` | 40 | hosts/settings 的读写包装 |
+| `internal/app/panes.go` | 191 | 本地 shell / 面板数据的桥 |
+| `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
+| `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 504 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
-| `internal/ui/view.go` | 231 | 一帧的全部布局（`nodeView` 递归画折分树） |
+| `internal/ui/ui.go` | 589 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
+| `internal/ui/view.go` | 367 | 一帧的全部布局（`nodeView` 递归画折分树） |
 | `internal/ui/files.go` | 206 | 文件视图：路径条、搜索框、条目行、上传按钮 |
 | `internal/ui/transfer.go` | 63 | 传输进度条 |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 66/63/46 | 面板的三个列表视图 |
-| `internal/ui/dialogs.go` | 795 | 连接/管理/设置/关于/密码/主机密钥对话框、五个协议页、标签 chips |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 422/128/271/52 | 右面板（`groupRows` 递归画会话树）、左右轨、菜单栏、标题栏 |
-| `internal/session/session.go` | 739 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
-| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 219/98/71/66 | hosts.json（含 shell host 与 tags）、settings.json、workspace.json、DPAPI |
+| `internal/ui/dialogs.go` | 926 | 连接/管理/设置/关于/密码/主机密钥对话框、五个协议页、标签 chips |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 468/98/380/52 | 右面板（`groupRows` 递归画会话树）、左右轨、菜单栏、标题栏 |
+| `internal/session/session.go` | 773 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
+| `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 219/98/78/66 | hosts.json（含 shell host 与 tags）、settings.json、workspace.json、DPAPI |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 65/72/62 | snippets.json、triggers.json、history.json |
-| `internal/store/vault.go` | 88 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |
-| `internal/i18n/i18n.go` + `lang_*.go` | 189/16/19 | 英文字面量 → 中文 map，系统语言探测 |
+| `internal/store/vault.go` | 95 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |
+| `internal/i18n/i18n.go` + `lang_*.go` | 248/16/19 | 英文字面量 → 中文 map，系统语言探测 |
 
 ## 测试现状
 
 `go test ./...` 绿，73 个测试。六个测试文件：
 
-- `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:169），测试替身回答它，不需要真文件。
+- `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
 - `internal/session/session_test.go`（23 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
 - `internal/store/store_test.go`（16 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
@@ -165,7 +166,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 注释解释 why，不复述代码；每个包的头注释写职责边界。
 - 换行 LF：`.gitattributes` 是 `* text=auto eol=lf`。
 - 提交信息风格：`sshterm: <小写描述短语>`，空行后分段讲行为变化与修掉的 bug（`git log` 前几条就是模板）。
-- 落盘：`%AppData%\sshterm\hosts.json`（config.go:110）、`settings.json`（settings.go:44）、`workspace.json`（workspace.go）、`snippets.json`、`triggers.json`、`history.json`；密码走 DPAPI（secret_windows.go），文件 0600。
+- 落盘：`%AppData%\sshterm\hosts.json`（config.go:182）、`settings.json`（settings.go:57）、`workspace.json`（workspace.go）、`snippets.json`、`triggers.json`、`history.json`；密码走 DPAPI（secret_windows.go），文件 0600。
 - **保管库**（`internal/app/vault.go` + `internal/store/vault.go`）：`settings.Vault` 开着时密码用 scrypt(1<<15,8,1) + AES-GCM 封装成 `vault1:<base64 salt|nonce|ct>`，主密码只在内存（`App.vault`，`vaultMu` 保护）且从不落盘；读密码一律走 `a.secretOf(h)`（锁定时返回空 → 连接会问密码），写密码走 `a.sealSecret`/`KeepPassword`。**换主密码必须先把所有密码用旧密码读进内存再换**（`SetVault` 里的 `plain []string`），否则新密码解不开旧封装、静默保留旧 seal。
 
 ## 第三种协议：串口
