@@ -51,7 +51,8 @@ internal/store, internal/i18n -> 无内部依赖
 - **触发器**（`internal/app/triggers.go`）：按 \n 切行的 `lineBuf` 缓存、`ansiRe` 去色、`strings.Contains` 匹配、同一 pattern 每会话 800ms 冷却（否则命令回显与输出各触发一次）。`App.trigMu` 保护 Triggers（读在终端 goroutine），`lineMu` 保护 lineBuf/fired/lastFire；视图只读 `State.Triggers`，由 `syncTriggerView` 复制。
 - **历史**（`internal/app/history.go`）：`relayConn.Write` 调 `recordInput`，按 \r/\n 切行、处理退格（0x7f/0x08）、丢掉控制字符、相邻重复不记，每会话留 `historyMax = 500` 行，存 `%AppData%\sshterm\history.json`（按 `Session.ID()` 分组）。面板 `ViewHistory` 显示最新在前，双击 `SendHistory` → `Term.Send(line + "\r")`。
 - 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go:25`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP，客户端按 `sshConn` 缓存）。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
-- **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。
+- **未分组的 host 只能画一次**：`internal/ui/panel.go` 的 `hostTree` 先 `tree.Hosts = nil` 再 `groupRows(tree)`，因为 `groupRows` 末尾会把根节点的 host 也画一遍，而 `hostTree` 自己还要在 `Ungrouped` 标题下画它们（先前就是重复两行）。`panel_test.go` 的 `TestHostRowsAreNotDoubled` 管着这条。
+- **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。失败的那一刻 `buildTerm` 看到的是 `*failConn`（`conn.go:324`，把错误文本喂给终端后一直阻塞，所以 tab 不会关），顺手 `s.SetDead()`：tab 标 `✕`、状态读「已断开」，别让它假装已连接。
 - 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23。
 - **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
 - **会话树是嵌套的**：`Host.Group` 用 `>` 分层（`prod>web`）。`ui.GroupPath` 切开、`ui.groupTree` 建树、`internal/ui/panel.go` 的 `groupRows` 递归画；组行的 key 是完整路径（`group:prod>web`），`State.Collapsed` 也按这个 key 记，组右侧的数字是子树里的 host 总数（`groupNode.Count`）。深度只影响缩进（组行 `PaddingStart(8+14*depth)`、host 行再 +4）。
@@ -70,7 +71,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 工具表：`internal/app/api.go:35` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:24-32 的 `type tool`）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
 - 其余经 `a.onUI`（api.go:1101）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
-- 51 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete/move` `sessions.list/open/close/focus/input/read/clear/broadcast/colour` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort/dock` `files.open/search/download/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` 可带 `tab`（`shell|ssh|telnet|serial`）；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
+- 51 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete/move` `sessions.list/open/close/focus/input/read/clear/broadcast/colour` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort/dock` `files.open/search/download/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` **必须带 `name`**（`"connection"`，schema 里 `obj(..., "name")`），可带 `tab`（`shell|ssh|telnet|serial|tcp`），`form.fill` 认 `serial/baud/data_bits/parity/stop_bits`；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
 - `ui.state` 顶层还有 `layout`、`files`、`transfer`、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
 - `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
@@ -143,14 +144,15 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 测试现状
 
-`go test ./...` 绿，73 个测试。六个测试文件：
+`go test ./...` 绿，75 个测试。七个测试文件：
 
 - `internal/app/ssh_test.go`（10 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
 - `internal/session/session_test.go`（23 个）：Pane/Set 模型——加/切/关/拆/合、焦点、同一入口的多个 tab、`AddTo`/`SplitOf`/`ClosePane`、快照与恢复、shell host 自成一格。
-- `internal/store/store_test.go`（16 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
+- `internal/store/store_test.go`（17 个）：路径、hosts 读写、settings、启动模式、密码、workspace 往返与自修、转发字段往返、shell host 往返、串口帧格式往返（`TestSerialFramingSurvivesTheFile`：7E2 往返、缺省读出 8/None/1、乱值回落）、保管库往返（同密码两次封装必须不同字节）与错密码拒绝。
 - `internal/layout/layout_test.go`（10 个）：折分树——阅读序、分割失败分支、关闭塌缩、比率夹紧、归一化、JSON 往返、克隆。
 - `internal/ui/ui_test.go`（11 个）：面板的过滤/排序/分组（纯函数），含按标签筛选、`GroupPath`、嵌套的 `groupTree`、`GroupChoices`、`UngroupHosts`。
 - `internal/ui/menu_test.go`（3 个）：`myui.NewTester` 画菜单条 + 弹出菜单，覆盖「视图 → 面板」子菜单（显示/隐藏/六个位置）与普通条目——**写 UI 单测的模板**（`idle` 嵌 `ui.Actions` 接口只实现用到的方法，`State` 必须带 `Tabs: session.New()` 与 `MenuOpen/MenuSub: -1`）。
+- `internal/ui/panel_test.go`（1 个）：`TestHostRowsAreNotDoubled` 用 `Tester.Texts()` 数每个字符串出现次数，保证未分组的 host 只画一行（夹具里的 host 名别跟组名撞，否则文本自然出现两次）。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。
 
@@ -171,14 +173,14 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 第三种协议：串口
 
-`Host.Protocol == "serial"` 的会话没有地址：`Host.Serial` 是设备（`COM3`、`/dev/ttyUSB0`），`Host.Baud` 是速率（缺省 115200，见 `store.Host.BaudRate()`），`Host.Host`/`Port`/`User` 都空。因此：
+`Host.Protocol == "serial"` 的会话没有地址：`Host.Serial` 是设备（`COM3`、`/dev/ttyUSB0`），`Host.Baud` 是速率（缺省 115200，见 `store.Host.BaudRate()`），`Host.SerialBits`/`SerialParity`/`SerialStop` 是帧格式（字符串，读的时候走 `SerialDataBits()`/`SerialParityName()`/`SerialStopName()`，缺省 8/None/1），`Host.Host`/`Port`/`User` 都空。**`go.bug.st/serial` 的 `Mode` 没有流控字段**（v1.8.0），所以只做数据位 5–8、校验 None/Even/Odd/Mark/Space、停止位 1/1.5/2。因此：
 
 - `store.Host.ID()` 对串口返回 `"serial:" + Serial`，`Label()` 返回 `Serial`；
 - **`session.Session.IsLocal()` 必须是 `Host.Host == "" && Host.Protocol != "serial" && Host.Protocol != "shell"`** —— 否则串口/shell tab 的 key、标题、面板行都会退化成"本地终端"（两个都踩过）；
 - `internal/ui/chrome.go` 的 `TitleText` 同样要看 `Protocol`；
 - 串口不重连（`redial.go` 的 `dropped`）、没有文件（`files.go` 的 `OpenPath` 报 "This session has no files."）、没有隧道（`startForwards` 断言 `*sshConn` 自然失败）；
-- 表单的 Serial 页在 `internal/ui/dialogs.go` 的 `serialPage`：名称/设备/速率（`myui.Select`，115200 起）/标签/分组/描述，`Form.Serial`/`Form.Baud` 是字符串，`Submit` 里 `strconv.Atoi`；`openForm` 默认 `Baud: "115200"`。
-- `internal/app/serial.go` 只有两件事：`dialSerial(device, baud)`（`go.bug.st/serial`，8N1）和 `connectSerial`（失败时 `errorConn(err)`，屏幕上就是 "Serial port not found"）。
+- 表单的 Serial 页在 `internal/ui/dialogs.go` 的 `serialPage`：名称/设备/速率（`myui.Select`，115200 起）/数据位/校验/停止位（后三个也是 `myui.Select`；选项是英文原串，因为 `myui.Select` 直接显示 list，翻译表里加了也是死键）/标签/分组/描述，`Form.Serial`/`Form.Baud`/`Form.DataBits`/`Form.Parity`/`Form.StopBits` 都是字符串，`Submit` 里 `strconv.Atoi` 速率、`unless(v, def)` 把缺省值存成空串；`openForm` 默认 `Baud: "115200"`、`DataBits: "8"`、`Parity: "None"`、`StopBits: "1"`。
+- `internal/app/serial.go` 两件事：`dialSerial(h host)`（`go.bug.st/serial`，`parityOf`/`stopBitsOf` 把名字换成库常量）和 `connectSerial`（失败时 `errorConn(err)`，屏幕上就是 "Serial port not found"）。
 
 ## 本地终端也是一种 host
 

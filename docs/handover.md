@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 73 个测试，全绿是底线
+go test ./...                                   # 75 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -42,16 +42,16 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 ## 2. 代码地图（行数，2026-11-08 实测）
 
 ```
-internal/app/api.go          1376   51 个控制工具（最大的文件，最该拆）
-internal/ui/dialogs.go        926   连接/管理/设置/密码/防提示/解锁卡片 + 五个协议页
+internal/app/api.go          1401   51 个控制工具（最大的文件，最该拆）
+internal/ui/dialogs.go        944   连接/管理/设置/密码/防提示/解锁卡片 + 五个协议页
 internal/session/session.go   773   Pane/Tab/Set 模型（窗格、树、快照）
-internal/ui/ui.go            589   State/Actions/Form/面板过滤排序与分组树
-internal/ui/panel.go         468   会话树（递归画组）、文件/片段/触发器/历史视图外壳
-internal/app/actions.go      419   ui.Actions 的实现
+internal/ui/ui.go            591   State/Actions/Form/面板过滤排序与分组树
+internal/ui/panel.go         472   会话树（递归画组）、文件/片段/触发器/历史视图外壳
+internal/app/actions.go      438   ui.Actions 的实现
 internal/app/ssh.go          407   ~/.ssh/config、拨号、host key、ProxyJump
 internal/ui/menu.go          380   菜单栏、弹出菜单、子菜单（menuBeside）
 internal/ui/view.go          367   一帧的布局（nodeView 递归画树、dockRow、settingsView）
-internal/app/conn.go         364   start/buildTerm + 四种协议的 connect 分支
+internal/app/conn.go         369   start/buildTerm + 四种协议的 connect 分支
 internal/app/files.go        322   目录清单、搜索、SFTP 客户端缓存
 internal/layout/layout.go    232   折分树（JSON 即存盘格式）
 internal/app/triggers.go     210   输出模式 → 自动输入
@@ -94,6 +94,8 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 5. `State.Selected` 是 string，比较要拼同样的 key（`"history:"+i`）。
 6. 设置页是**标签页**不是卡片：`body()` 里 `if st.SettingsOpen { settingsView; return }`，面板整块不画；`CloseSettings(true)` 存盘、`false` 还原 `SettingsBefore`。
 7. `App` 内嵌 `*ui.State`，`a.Hosts` 就是 `a.State.Hosts`；但 `a.Reconnect` 是**方法**（不可寻址），字段要写 `a.State.Reconnect`。
+8. **面板树的根节点 host 只能画一次**：`hostTree` 先 `tree.Hosts = nil` 再 `groupRows`，否则未分组的 host 在树里画一次、又在「Ungrouped」下画一次（一个 host 两行）。`internal/ui/panel_test.go` 的 `TestHostRowsAreNotDoubled` 守着。
+9. **`myui.Select` 直接显示选项原串**（`ui/api_gen.go:1849` + `ui/widgets.go:662`），校验位/停止位这种给 `SerialParity`、`SerialStop` 存的英文（`Even`、`1.5`）不会进翻译表；翻反而会变成死键。
 
 ### 3.4 验证与工具链
 
@@ -114,7 +116,7 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（73 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树 |
+| 单测 | `go test ./...`（75 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行 |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |
@@ -133,7 +135,7 @@ UI 布局**没有**单测，改布局必须截图核一遍。
 - **阶段 4 协议**：ssh-agent 与 passphrase 密钥（现在只有无口令密钥）；`-D` SOCKS5、跳板机密码。
 - **阶段 5 打磨**：字体与主题、快捷键、多窗口（窗口大小与位置不用做：mygo 的 `StateKey: "main"` 已记进 `%AppData%\sshterm\window-state.json`）。
 
-细节与验收标准在 `docs/roadmap.md`；现在的痛点、已知问题的**原因**、技术债（api.go 1376 行、dialogs.go 926 行、UI 无布局单测、i18n 手工 map、App 与 State 双份状态）在 `docs/todo.md`。
+细节与验收标准在 `docs/roadmap.md`；现在的痛点、已知问题的**原因**、技术债（api.go 1401 行、dialogs.go 944 行、UI 无布局单测、i18n 手工 map、App 与 State 双份状态）在 `docs/todo.md`。
 
 ---
 

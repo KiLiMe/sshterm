@@ -275,6 +275,11 @@ func (a *App) openForwards(s *session.Session) {
 // buildTerm is the terminal of start, without the tab: a session that dials
 // again keeps its tab and gets a new terminal.
 func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
+	// A dial that failed still gets a terminal, to say why it did: the tab
+	// stays, but it is not a live session, so it reads as ended.
+	if _, failed := opts.Conn.(*failConn); failed {
+		s.SetDead()
+	}
 	// A server's terminal types through a relay, which copies what is typed
 	// to the other servers when the window broadcasts. The raw connection
 	// is kept apart, so a broadcast writes once and does not come back.

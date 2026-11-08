@@ -148,8 +148,12 @@ func (st *State) hostTree(c *myui.Context) {
 		return
 	}
 	tree := groupTree(list)
-	st.groupRows(c, tree, 0)
+	// groupRows draws every group with the hosts inside it, the root among
+	// them: the loose ones are drawn below, under a row of their own, so the
+	// root has none left to draw twice (it was drawn twice).
 	loose := tree.Hosts
+	tree.Hosts = nil
+	st.groupRows(c, tree, 0)
 	if len(loose) == 0 {
 		return
 	}

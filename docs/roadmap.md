@@ -23,7 +23,7 @@
 | 触发器 Triggers | `6698826` | 输出匹配 → 回写一行；800ms 冷却 |
 | 命令历史 + 搜索 | `0a9fde7` | `%AppData%\sshterm\history.json`，每会话 500 行 |
 | telnet | `c0e765a` | 自己实现选项拒绝与 0xFF 转义 |
-| 串口 | `cf3bcda` | `go.bug.st/serial`，8N1，速率可选六档 |
+| 串口 | `cf3bcda` | `go.bug.st/serial`，帧格式可选（数据位/校验/停止位，无流控） |
 | TCP 原始套接字 | `1a769ec` | 无协议、无重连、无文件 |
 | 加密保管库 | `54dbfe9` `c17d8b9` | scrypt + AES-GCM，启动即问主密码 |
 | 端口转发隧道 | `0f50195` | 随会话开关，重连后重开 |
@@ -103,8 +103,12 @@
 - [ ] 4.2 动态转发（`-D`，SOCKS5）— 在 `forward.go` 的 `forwarder` 上加
       一个 mode，`serve` 里先读 SOCKS5 握手再拨
 - [ ] 4.3 跳板机的密码 — 现在 `ProxyJump` 只能用无口令密钥
-- [ ] 4.4 串口参数 — 校验位、停止位、流控（`serial.Mode` 已经支持，
-      只差对话框字段）
+- [x] 4.4 串口参数 — 数据位 5–8、校验 None/Even/Odd/Mark/Space、
+      停止位 1/1.5/2 都进了对话框，存进 `Host.SerialBits`/`SerialParity`/
+      `SerialStop`。**流控做不了**：`go.bug.st/serial` v1.8.0 的
+      `serial.Mode` 只有 `BaudRate/DataBits/Parity/StopBits/InitialStatusBits`，
+      没有流控字段（原先这里写“已经支持”是错的）；要就得换 `x/sys` 自己开
+      串口，不值。
 
 验收：`ssh-add` 一个有口令的密钥后，`ProxyJump` 到第三跳能连上。
 
