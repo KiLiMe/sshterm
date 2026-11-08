@@ -151,10 +151,11 @@ func (a *App) RememberUI() {
 		Dock:      a.PanelDock,
 		PanelOpen: &open,
 		PanelView: ui.ViewName(a.PanelView),
+		Panels:    a.Edges(),
 		Labels:    &labels,
 	}
 	for slot := ui.ViewHosts; slot <= ui.ViewHistory; slot++ {
-		if side := a.SideOf(slot); side == "right" {
+		if side := a.SideOf(slot); side != "left" {
 			if u.RailSides == nil {
 				u.RailSides = map[string]string{}
 			}

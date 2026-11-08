@@ -24,7 +24,7 @@ func baseList(act Actions) *State {
 // with mygo's line for a submenu's name and its own "-".
 func menuOf(t *testing.T, st *State, name string) []string {
 	t.Helper()
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
 	if err := tt.RightClick(name); err != nil {
 		t.Fatalf("right clicking %q: %v", name, err)
 	}

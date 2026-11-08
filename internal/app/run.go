@@ -90,7 +90,15 @@ func newApp(o Options) *App {
 		for name, side := range u.RailSides {
 			st.RailSide[ui.ParseView(name)] = side
 		}
-		if u.PanelView != "" {
+		if len(u.Panels) > 0 {
+			st.Panels = map[string]int{}
+			for edge, name := range u.Panels {
+				if ui.EdgeName(edge) {
+					st.Panels[edge] = ui.ParseView(name)
+				}
+			}
+			st.SyncPanels()
+		} else if u.PanelView != "" {
 			st.PanelView = ui.ParseView(u.PanelView)
 		}
 		if u.PanelOpen != nil {

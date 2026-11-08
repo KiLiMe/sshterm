@@ -21,15 +21,23 @@ const (
 )
 
 // panel is the saved connections or the sessions, and the field that
-// filters them.
-func (st *State) panel(c *myui.Context) {
-	if !st.PanelOpen {
-		return
-	}
+// filters them, on one edge of the window: a side is a column, the top and
+// the bottom are a band, and the border is the side the page is on.
+func (st *State) panel(c *myui.Context, view int, edge string) {
 	t := c.Theme()
-	title, n := st.panelTitle()
-	myui.Column(c).Key("panel").Width(272).FillHeight().Shrink(0).Background(t.Surface).
-		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
+	title, n := st.panelTitle(view)
+	box := myui.Column(c).Key("panel-" + edge).Shrink(0).Background(t.Surface).BorderColor(t.Border)
+	switch edge {
+	case "left":
+		box.Width(272).FillHeight().BorderWidth(0, 1, 0, 0)
+	case "right":
+		box.Width(272).FillHeight().BorderWidth(0, 0, 0, 1)
+	case "top":
+		box.FillWidth().Height(200).BorderWidth(0, 0, 1, 0)
+	default:
+		box.FillWidth().Height(200).BorderWidth(1, 0, 0, 0)
+	}
+	box.Children(func() {
 		myui.Row(c).Padding(12, 12, 2, 14).Shrink(0).Gap(6).AlignItems(myui.Center).Children(func() {
 			myui.Text(c, strings.ToUpper(title)).FontSize(10).Bold().TextColor(t.TextMuted).
 				Grow(1).SingleLine()
@@ -39,13 +47,13 @@ func (st *State) panel(c *myui.Context) {
 			box.Children(func() { myui.Icon(c, iconSearch.svg).Size(13, 13) })
 			box.OnClick(func() { st.Act.Do(st.Act.OpenSearch) })
 		})
-		st.panelBody(c)
+		st.panelBody(c, view)
 	})
 }
 
 // panelTitle is the heading of the view on show, and how many things it has.
-func (st *State) panelTitle() (string, int) {
-	switch st.PanelView {
+func (st *State) panelTitle(view int) (string, int) {
+	switch view {
 	case ViewSessions:
 		return T("Sessions"), len(st.All())
 	case ViewFiles:
@@ -62,8 +70,8 @@ func (st *State) panelTitle() (string, int) {
 
 // panelBody is the view under the heading: the ones with a bar of their own,
 // or the host tree with its filter and menus.
-func (st *State) panelBody(c *myui.Context) {
-	switch st.PanelView {
+func (st *State) panelBody(c *myui.Context, view int) {
+	switch view {
 	case ViewFiles:
 		st.filesView(c)
 		return
@@ -90,7 +98,7 @@ func (st *State) panelBody(c *myui.Context) {
 		}
 	}).Children(func() {
 		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
-			if st.PanelView == ViewSessions {
+			if view == ViewSessions {
 				st.sessionList(c)
 				return
 			}
@@ -140,15 +148,13 @@ func (st *State) panelMenus(c *myui.Context) {
 	})
 }
 
-// panelDocks are the places the panel can sit, as the move-to menu lists
-// them: the whole height of a side, or half of one.
+// panelDocks are the edges the panel can sit on. The top and the bottom are
+// bands across the window, so the left and the right can both have one.
 var panelDocks = []struct{ key, label string }{
-	{"left-top", "Left top"},
-	{"left-bottom", "Left bottom"},
 	{"left", "Left"},
-	{"right-top", "Right top"},
-	{"right-bottom", "Right bottom"},
 	{"right", "Right"},
+	{"top", "Top"},
+	{"bottom", "Bottom"},
 }
 
 // hostTree is the saved hosts, in their groups, the ungrouped ones last.

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	myui "github.com/egoist/mygo/ui"
@@ -65,7 +66,7 @@ func TestHostRowsAreNotDoubled(t *testing.T) {
 			{Name: "web01", Host: "10.0.0.1", Group: "prod>web"},
 		},
 	}
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
 	tt.Frame()
 	rows := map[string]int{}
 	for _, s := range tt.Texts() {
@@ -229,5 +230,64 @@ func (i *indexed) HostIndex(id string) int { return 0 }
 
 // NewPanelTesterFor draws the panel of st in a window of its own.
 func NewPanelTesterFor(st *State) *myui.Tester {
-	return myui.NewTester(func(c *myui.Context) { st.panel(c) }, 400, 600)
+	return myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
+}
+
+// TestTheLeftAndTheRightShowAPanelEach: the two sides are separate, so the
+// saved connections can stay on the left while the sessions sit on the right.
+func TestTheLeftAndTheRightShowAPanelEach(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+
+	st := &State{
+		Act: &idle{}, Tabs: session.New(), WindowW: 900, WindowH: 600,
+		MenuOpen: -1, MenuSub: -1,
+		Panels: map[string]int{"left": ViewFiles, "right": ViewSessions},
+		Hosts:  []store.Host{{Name: "web01", Host: "10.0.0.1"}},
+	}
+	tt := myui.NewTester(func(c *myui.Context) { st.view(c) }, 900, 600)
+	if !tt.HasText(strings.ToUpper(i18n.T("Files"))) || !tt.HasText(strings.ToUpper(i18n.T("Sessions"))) {
+		t.Errorf("both panels should be on show, texts were %q", tt.Texts())
+	}
+	if !st.Shown(ViewFiles) || !st.Shown(ViewSessions) {
+		t.Errorf("shown: files %v, sessions %v", st.Shown(ViewFiles), st.Shown(ViewSessions))
+	}
+}
+
+// TestTheTopAndTheBottomAreEdgesToo: a view's button and panel can sit on
+// any of the four edges.
+func TestTheTopAndTheBottomAreEdgesToo(t *testing.T) {
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1}
+	for _, edge := range []string{"left", "right", "top", "bottom"} {
+		st.setRailSide(ViewHistory, edge)
+		if got := st.SideOf(ViewHistory); got != edge {
+			t.Fatalf("side of history is %q, want %q", got, edge)
+		}
+		st.railOpens(ViewHistory)
+		if v, ok := st.panelOn(edge); !ok || v != ViewHistory {
+			t.Errorf("%s shows %d (%v), want history", edge, v, ok)
+		}
+		if n := len(st.Panels); n != 1 {
+			t.Errorf("history shows on %d edges", n)
+		}
+		if !st.railHas(edge) {
+			t.Errorf("no button on the %s", edge)
+		}
+	}
+}
+
+// TestClosingAViewTakesItOffItsEdge: hiding a view leaves the other edges
+// alone.
+func TestClosingAViewTakesItOffItsEdge(t *testing.T) {
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1}
+	st.ShowPanel("left", ViewFiles)
+	st.ShowPanel("right", ViewSessions)
+	st.CloseView(ViewSessions)
+	if st.Shown(ViewSessions) {
+		t.Error("the sessions should be gone")
+	}
+	if !st.Shown(ViewFiles) {
+		t.Error("the files should have stayed")
+	}
 }

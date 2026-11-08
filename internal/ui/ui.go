@@ -260,6 +260,13 @@ type State struct {
 	// Hosts are the saved hosts the panel lists.
 	Hosts []store.Host
 
+	// Panels is what each edge of the window shows, by edge name (left,
+	// right, top, bottom): the left and the right can show a panel at the
+	// same time. PanelOpen, PanelView and PanelDock are the summary of it —
+	// whether anything is open, what the last one opened lists, and the edge
+	// it is on — for the parts of the interface that talk about one panel.
+	Panels map[string]int
+
 	// PanelOpen shows the panel; PanelView is what it lists, and Query
 	// filters it. Collapsed remembers the groups it shows folded, and
 	// SortBy orders the hosts, by name or by address.

@@ -289,7 +289,7 @@ func (st *State) settingsPanelSection(c *myui.Context) {
 	now := 0
 	for i, d := range panelDocks {
 		labels[i] = T(d.label)
-		if d.key == st.PanelDock || (d.key == "right" && st.PanelDock == "") {
+		if d.key == st.PanelDock {
 			now = i
 		}
 	}
@@ -298,12 +298,12 @@ func (st *State) settingsPanelSection(c *myui.Context) {
 		if myui.Select(c, &pick, labels).Changed() {
 			for i, l := range labels {
 				if l == pick {
-					st.PanelDock = panelDocks[i].key
+					st.setRailSide(st.PanelView, panelDocks[i].key)
 					st.Act.Do(st.rememberChrome)
 				}
 			}
 		}
-		st.settingsNote(c, "Which side the panel takes: the whole height of one, or half of one.")
+		st.settingsNote(c, "Which edge the panel takes. The left and the right can both show one.")
 	})
 }
 

@@ -42,6 +42,8 @@ func railButton(c *myui.Context, ic *icon, label string, on bool, fn func()) {
 var railSides = []struct{ key, label string }{
 	{"left", "Left"},
 	{"right", "Right"},
+	{"top", "Top"},
+	{"bottom", "Bottom"},
 }
 
 func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
@@ -62,8 +64,8 @@ func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
 	if m.Item(fmt.Sprintf(T(`Hide "%s"`), name)).Chosen() {
 		st.Act.Do(func() {
 			st.RailOff[slot] = true
-			if view >= 0 && st.PanelOpen && st.PanelView == view {
-				st.PanelOpen = false
+			if view >= 0 {
+				st.railCloses(view)
 			}
 			st.rememberChrome()
 		})
@@ -108,12 +110,21 @@ func (st *State) railLabel(c *myui.Context, label string, on bool, draw func() m
 	})
 }
 
-// railOpens shows the panel on the side the rail is on: the left one, beside
-// the button that opened it. A dock the user picked on that side (the
-// halves) stays, anything on the right comes over.
+// railOpens shows the panel on the edge of the button that opened it, and
+// leaves whatever the other edges show alone: a view and its button are
+// always on the same edge.
 func (st *State) railOpens(view int) {
-	st.PanelOpen, st.PanelView = true, view
-	st.PanelDock = st.railSideOf(view)
+	st.putPanel(st.railSideOf(view), view)
+	st.rememberChrome()
+}
+
+// railCloses hides the view, whichever edge it is on.
+func (st *State) railCloses(view int) {
+	for _, edge := range edgeNames {
+		if v, ok := st.panelOn(edge); ok && v == view {
+			st.dropPanel(edge)
+		}
+	}
 	st.rememberChrome()
 }
 
@@ -130,7 +141,7 @@ func (st *State) viewButton(c *myui.Context, view int, label string, off, on *ic
 	if st.RailOff[view] {
 		return
 	}
-	shown := st.PanelOpen && st.PanelView == view
+	shown := st.Shown(view)
 	st.railButtonOf(c, view, view, pick(shown, on, off), label, shown, fn)
 }
 
@@ -163,6 +174,21 @@ func (st *State) rail(c *myui.Context, side string) {
 		return
 	}
 	t := c.Theme()
+	if side == "top" || side == "bottom" {
+		// Across the window the strip is a row of icons, with no room for
+		// names under them.
+		border := [4]float32{1, 0, 0, 0}
+		if side == "top" {
+			border = [4]float32{0, 0, 1, 0}
+		}
+		b := myui.Row(c).Key("rail-"+side).Height(46).FillWidth().Shrink(0).Padding(0, 8, 0, 8).
+			Gap(4).AlignItems(myui.Center).Background(t.Background).
+			BorderWidth(border[0], border[1], border[2], border[3]).BorderColor(t.Border)
+		b.Children(func() {
+			st.railButtons(c, side)
+		})
+		return
+	}
 	width := float32(46)
 	if st.RailLabels {
 		width = 92
@@ -225,22 +251,22 @@ func (st *State) railButtons(c *myui.Context, side string) {
 
 // railSideOf is the edge a button sits on: the left, unless it was moved.
 func (st *State) railSideOf(slot int) string {
-	if st.RailSide[slot] == "right" {
-		return "right"
+	switch st.RailSide[slot] {
+	case "left", "right", "top", "bottom":
+		return st.RailSide[slot]
 	}
 	return "left"
 }
 
 // setRailSide puts one button on an edge. The panel follows the view it is
-// showing, so a view and its button never end up on different sides.
+// showing, so a view and its button never end up on different edges.
 func (st *State) setRailSide(slot int, side string) {
-	if side == "right" {
-		st.RailSide[slot] = "right"
-	} else {
-		st.RailSide[slot] = ""
+	if side == "left" {
+		side = ""
 	}
-	if st.PanelOpen && st.PanelView == slot {
-		st.PanelDock = st.railSideOf(slot)
+	st.RailSide[slot] = side
+	if st.Shown(slot) {
+		st.putPanel(st.railSideOf(slot), slot)
 	}
 }
 
@@ -271,9 +297,8 @@ func (st *State) railHas(side string) bool {
 // that view wants when it opens.
 func (st *State) railView(c *myui.Context, view int, label string, off, on *icon, extra func()) {
 	st.viewButton(c, view, label, off, on, func() {
-		if st.PanelOpen && st.PanelView == view {
-			st.PanelOpen = false
-			st.rememberChrome()
+		if st.Shown(view) {
+			st.railCloses(view)
 			return
 		}
 		st.railOpens(view)

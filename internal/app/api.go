@@ -213,7 +213,7 @@ func (a *App) uiState() map[string]any {
 		"panes":     panes,
 		"layout":    a.Tabs.Layout,
 		"split":     a.splitName(),
-		"panel":     map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected, "dock": a.PanelDock},
+		"panel":     map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected, "dock": a.PanelDock, "edges": a.Edges()},
 		"files":     files,
 		"transfers": transfersState(a.Transfers),
 		"palette": map[string]any{

@@ -74,22 +74,23 @@ var apiLayout = []tool{
 			"open": prop("boolean", "Whether the panel shows; true when empty."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
-			switch argStr(args, "view") {
-			case "sessions":
-				a.PanelView = ui.ViewSessions
-			case "files":
-				a.PanelView = ui.ViewFiles
-			case "snippets":
-				a.PanelView = ui.ViewSnippets
-			case "triggers":
-				a.PanelView = ui.ViewTriggers
-			case "history":
-				a.PanelView = ui.ViewHistory
-				a.RefreshHistory()
-			default:
-				a.PanelView = ui.ViewHosts
+			view := ui.ParseView(argStr(args, "view"))
+			if !argBoolDefault(args, "open", true) {
+				a.CloseView(view)
+				a.Invalidate()
+				return a.uiState()["panel"], nil
 			}
-			a.PanelOpen = argBoolDefault(args, "open", true)
+			edge := argStr(args, "side")
+			if edge == "" {
+				edge = a.SideOf(view)
+			}
+			if !ui.EdgeName(edge) {
+				return nil, fmt.Errorf("panel: no side %q", edge)
+			}
+			a.ShowPanel(edge, view)
+			if view == ui.ViewHistory {
+				a.RefreshHistory()
+			}
 			a.Invalidate()
 			return a.uiState()["panel"], nil
 		},
@@ -109,15 +110,18 @@ var apiLayout = []tool{
 	},
 	{
 		name: "panel.icons",
-		desc: "Puts one view's button and its panel on a side of the window: left or right.",
+		desc: "Puts one view's button and its panel on an edge of the window.",
 		schema: obj(map[string]any{
 			"view": prop("string", "hosts (the default), sessions, files, snippets, triggers or history."),
-			"side": prop("string", "left (the default) or right."),
+			"side": prop("string", "left (the default), right, top or bottom."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			view := ui.ParseView(argStr(args, "view"))
 			side := argStr(args, "side")
-			if side != "" && side != "left" && side != "right" {
+			if side == "" {
+				side = "left"
+			}
+			if !ui.EdgeName(side) {
 				return nil, fmt.Errorf("panel: no side %q", side)
 			}
 			a.PutRail(view, side)
@@ -128,19 +132,22 @@ var apiLayout = []tool{
 	},
 	{
 		name: "panel.dock",
-		desc: "Puts the panel on a side of the window, the whole height or half of it.",
+		desc: "Moves the panel on show to an edge of the window.",
 		schema: obj(map[string]any{
-			"dock": prop("string", "left (the default), left-top, left-bottom, right, right-top or right-bottom."),
+			"dock": prop("string", "left (the default), right, top or bottom."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
-			dock := ui.DockName(argStr(args, "dock"))
-			if argStr(args, "dock") != "" && dock == "" {
-				return nil, fmt.Errorf("panel: no dock %q", argStr(args, "dock"))
+			dock := argStr(args, "dock")
+			if dock == "" {
+				dock = "left"
 			}
-			a.PanelDock = dock
-			a.PanelOpen = true
+			if !ui.EdgeName(dock) {
+				return nil, fmt.Errorf("panel: no dock %q", dock)
+			}
+			a.PutRail(a.PanelView, dock)
+			a.RememberUI()
 			a.Invalidate()
-			return map[string]any{"dock": a.PanelDock}, nil
+			return map[string]any{"dock": a.PanelDock, "panels": a.Edges()}, nil
 		},
 	},
 	{

@@ -23,7 +23,7 @@ var apiFiles = []tool{
 			path := argStr(args, "path")
 			done := make(chan ui.Files, 1)
 			a.Do(func() {
-				a.PanelOpen, a.PanelView = true, ui.ViewFiles
+				a.ShowPanel(a.SideOf(ui.ViewFiles), ui.ViewFiles)
 				a.filesChan = done
 				a.OpenPath(path)
 			})

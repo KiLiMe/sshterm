@@ -52,7 +52,7 @@ func (a *App) Download(remote string) {
 	if s == nil {
 		return
 	}
-	a.PanelOpen, a.PanelView = true, ui.ViewFiles
+	a.ShowPanel(a.SideOf(ui.ViewFiles), ui.ViewFiles)
 	go func() {
 		target, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Parent:      a.Win,

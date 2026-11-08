@@ -26,7 +26,7 @@ func (st *State) view(c *myui.Context) {
 	st.Act.SyncTitle(st.Active())
 	// The file view follows the session in front, listing its home the
 	// first time the panel shows it.
-	if st.PanelOpen && st.PanelView == ViewFiles {
+	if st.Shown(ViewFiles) {
 		if s := st.Active(); s != nil && st.Files.Key != s.Key() {
 			st.Act.OpenPath("")
 		}
@@ -100,27 +100,32 @@ func (st *State) view(c *myui.Context) {
 	}
 }
 
-// railAndBody lays the window out: a strip on each edge that has buttons,
-// the panel on the side of the view it shows, and the page in what is left.
+// railAndBody lays the window out: a strip on each edge that has buttons, a
+// panel under the strip that shows one, and the page in what is left. The
+// left and the right can each hold a panel, and so can the top and the
+// bottom, which is what the four edges are for.
 func (st *State) railAndBody(c *myui.Context) {
-	left := st.PanelOpen && st.panelSide() == "left"
-	right := st.PanelOpen && st.panelSide() == "right"
-	myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
-		st.rail(c, "left")
-		if left {
-			st.panel(c)
+	myui.Column(c).Fill().Children(func() {
+		st.rail(c, "top")
+		if v, ok := st.panelOn("top"); ok {
+			st.panel(c, v, "top")
 		}
-		st.work(c)
-		if right {
-			st.panel(c)
+		myui.Row(c).Fill().Grow(1).AlignItems(myui.Stretch).Children(func() {
+			st.rail(c, "left")
+			if v, ok := st.panelOn("left"); ok {
+				st.panel(c, v, "left")
+			}
+			st.work(c)
+			if v, ok := st.panelOn("right"); ok {
+				st.panel(c, v, "right")
+			}
+			st.rail(c, "right")
+		})
+		if v, ok := st.panelOn("bottom"); ok {
+			st.panel(c, v, "bottom")
 		}
-		st.rail(c, "right")
+		st.rail(c, "bottom")
 	})
-}
-
-// panelSide is where the panel is: beside the button of the view it lists.
-func (st *State) panelSide() string {
-	return st.railSideOf(st.PanelView)
 }
 
 // work is what the panes' room holds: the terminals, or the card that a
@@ -151,23 +156,6 @@ func (st *State) work(c *myui.Context) {
 		}
 		st.tabStrip(c, st.Tabs.Focus, func() { st.sessionTab(c) })
 		st.sessionPage(c)
-	})
-}
-
-// dockRow is the panel in a corner: half the height of the window, on the
-// left or the right of the panes. The height is given, not grown into: the
-// tree of hosts is taller than the half it may have, and growing would let
-// it take the whole window.
-func (st *State) dockRow(c *myui.Context, left bool) {
-	height := (st.WindowH - 40) / 2
-	myui.Row(c).Height(height).Shrink(0).FillWidth().AlignItems(myui.Stretch).Children(func() {
-		if !left {
-			myui.Spacer(c)
-		}
-		st.panel(c)
-		if left {
-			myui.Spacer(c)
-		}
 	})
 }
 

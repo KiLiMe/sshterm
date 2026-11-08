@@ -75,6 +75,9 @@ type UI struct {
 	Dock string `json:"dock,omitempty"`
 	// PanelOpen is whether the panel was showing; unset means yes.
 	PanelOpen *bool `json:"panelOpen,omitempty"`
+	// Panels is the view each edge showed, by edge name, as ui.ViewName
+	// names it: the left and the right can each have one.
+	Panels map[string]string `json:"panels,omitempty"`
 	// PanelView is the view the panel listed, as ui.ViewName names it.
 	PanelView string `json:"panelView,omitempty"`
 	// Rail are the rail buttons that were turned off, as ui.RailSlotName
