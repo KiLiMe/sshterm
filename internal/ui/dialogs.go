@@ -316,88 +316,125 @@ func (st *State) dialogTree(c *myui.Context) {
 // sshPage is the form of an SSH or a telnet host: the same fields, with
 // the port telnet expects.
 func (st *State) sshPage(c *myui.Context) {
-	passwordHelp := "Only when no key works. Never saved."
-	if st.Settings.SavePasswords {
-		passwordHelp = "Only when no key works. Saved encrypted."
-	}
 	myui.Form(c, func() {
-		myui.Field(c, T("Name"), func() {
-			myui.TextInput(c.Key("form-name"), &st.Form.Name).Placeholder(T("Optional"))
-		})
-		myui.Field(c, T("Host"), func() {
-			myui.TextInput(c.Key("form-host"), &st.Form.Host).Placeholder(T("[user@]host"))
-		}).Error(st.fieldErr("host"))
-		myui.Field(c, T("Port"), func() {
-			port := "22"
-			if st.NewTab == TabTelnet {
-				port = "23"
-			}
-			myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder(port).Width(90)
-		}).Error(st.fieldErr("port"))
-		myui.Field(c, T("Tab colour"), func() {
-			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
-				st.colorSwatch(c)
-				myui.Select(c, &st.Form.Color, tabColors).Width(150)
-			})
-		})
-		myui.Field(c, T("Group"), func() {
-			myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
-		})
+		st.nameHostPort(c)
+		st.colorGroup(c)
 		if st.NewTab == TabTelnet {
 			st.tagsField(c)
-			myui.Field(c, T("Description"), func() {
-				myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
-			})
+			st.descriptionField(c)
 			myui.Text(c, T("Telnet sends what you type in the clear.")).FontSize(11).
 				TextColor(c.Theme().TextMuted)
 			return
 		}
-		myui.Field(c, T("Terminal"), func() {
-			myui.TextInput(c.Key("form-terminal"), &st.Form.Terminal).Placeholder("xterm-256color")
-		})
-		myui.Field(c, T("System"), func() {
-			myui.TextInput(c.Key("form-system"), &st.Form.System).Placeholder("linux")
-		})
-		myui.Field(c, T("Charset"), func() {
-			myui.TextInput(c.Key("form-charset"), &st.Form.Charset).Placeholder("UTF-8")
-		})
-		st.tagsField(c)
-		myui.Field(c, T("Description"), func() {
-			myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
-		})
-		myui.Field(c, T("SFTP"), func() {
-			myui.Checkbox(c, &st.Form.SFTP, T("Show a file browser for this host"))
-		}).Description(T("Remembered; the browser is not written yet."))
-		myui.Field(c, T("Forwards"), func() {
-			myui.Column(c).Gap(6).Children(func() {
-				for i := range st.Form.Forwards {
-					i := i
-					myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
-						myui.TextInput(c.Key(fmt.Sprintf("form-fwd-listen-%d", i)),
-							&st.Form.Forwards[i].Listen).Placeholder("127.0.0.1:8080").Width(190)
-						myui.Text(c, "→").FontSize(12).TextColor(c.Theme().TextMuted)
-						myui.TextInput(c.Key(fmt.Sprintf("form-fwd-to-%d", i)),
-							&st.Form.Forwards[i].To).Placeholder("localhost:80").Width(190)
-						myui.Button(c, "×").OnClick(func() {
-							st.Form.Forwards = append(st.Form.Forwards[:i:i], st.Form.Forwards[i+1:]...)
-						})
-					})
-				}
-				myui.Button(c, T("+ Add tunnel")).Width(150).OnClick(func() {
-					st.Form.Forwards = append(st.Form.Forwards, store.Forward{})
-				})
-			})
-		}).Description(T("A port on this machine that reaches an address through the server."))
-		myui.Field(c, T("User"), func() {
-			myui.TextInput(c.Key("form-user"), &st.Form.User).Placeholder(T("me"))
-		})
-		myui.Field(c, T("Key"), func() {
-			myui.TextInput(c.Key("form-key"), &st.Form.Key).Placeholder("~/.ssh/id_ed25519")
-		}).Description(T("Empty tries ~/.ssh/id_ed25519, then id_rsa, id_ecdsa"))
-		myui.Field(c, T("Password"), func() {
-			myui.TextInput(c.Key("form-password"), &st.Form.Password).Password()
-		}).Description(T(passwordHelp))
+		st.terminalFields(c)
+		st.sftpField(c)
+		st.forwardsField(c)
+		st.credentialFields(c)
 	})
+}
+
+// nameHostPort is the head of the SSH and telnet pages: what to call the
+// host, where it is, and the port it answers on.
+func (st *State) nameHostPort(c *myui.Context) {
+	myui.Field(c, T("Name"), func() {
+		myui.TextInput(c.Key("form-name"), &st.Form.Name).Placeholder(T("Optional"))
+	})
+	myui.Field(c, T("Host"), func() {
+		myui.TextInput(c.Key("form-host"), &st.Form.Host).Placeholder(T("[user@]host"))
+	}).Error(st.fieldErr("host"))
+	myui.Field(c, T("Port"), func() {
+		port := "22"
+		if st.NewTab == TabTelnet {
+			port = "23"
+		}
+		myui.TextInput(c.Key("form-port"), &st.Form.Port).Placeholder(port).Width(90)
+	}).Error(st.fieldErr("port"))
+}
+
+// colorGroup is the tab's colour and the group its row sits under.
+func (st *State) colorGroup(c *myui.Context) {
+	myui.Field(c, T("Tab colour"), func() {
+		myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
+			st.colorSwatch(c)
+			myui.Select(c, &st.Form.Color, tabColors).Width(150)
+		})
+	})
+	myui.Field(c, T("Group"), func() {
+		myui.TextInput(c.Key("form-group"), &st.Form.Group).Placeholder(T("[nested] a>b>c"))
+	})
+}
+
+// descriptionField is the free line about the host.
+func (st *State) descriptionField(c *myui.Context) {
+	myui.Field(c, T("Description"), func() {
+		myui.TextInput(c.Key("form-description"), &st.Form.Description).Placeholder(T("Optional"))
+	})
+}
+
+// terminalFields is what the terminal is told the far side is, and the
+// tags the host is found by.
+func (st *State) terminalFields(c *myui.Context) {
+	myui.Field(c, T("Terminal"), func() {
+		myui.TextInput(c.Key("form-terminal"), &st.Form.Terminal).Placeholder("xterm-256color")
+	})
+	myui.Field(c, T("System"), func() {
+		myui.TextInput(c.Key("form-system"), &st.Form.System).Placeholder("linux")
+	})
+	myui.Field(c, T("Charset"), func() {
+		myui.TextInput(c.Key("form-charset"), &st.Form.Charset).Placeholder("UTF-8")
+	})
+	st.tagsField(c)
+	st.descriptionField(c)
+}
+
+// sftpField is the switch that half-promises a file browser.
+func (st *State) sftpField(c *myui.Context) {
+	myui.Field(c, T("SFTP"), func() {
+		myui.Checkbox(c, &st.Form.SFTP, T("Show a file browser for this host"))
+	}).Description(T("Remembered; the browser is not written yet."))
+}
+
+// forwardsField is the tunnels of the host: a port on this machine and the
+// address it reaches through the server.
+func (st *State) forwardsField(c *myui.Context) {
+	myui.Field(c, T("Forwards"), func() {
+		myui.Column(c).Gap(6).Children(func() {
+			for i := range st.Form.Forwards {
+				i := i
+				myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
+					myui.TextInput(c.Key(fmt.Sprintf("form-fwd-listen-%d", i)),
+						&st.Form.Forwards[i].Listen).Placeholder("127.0.0.1:8080").Width(190)
+					myui.Text(c, "→").FontSize(12).TextColor(c.Theme().TextMuted)
+					myui.TextInput(c.Key(fmt.Sprintf("form-fwd-to-%d", i)),
+						&st.Form.Forwards[i].To).Placeholder("localhost:80").Width(190)
+					myui.Button(c, "×").OnClick(func() {
+						st.Form.Forwards = append(st.Form.Forwards[:i:i], st.Form.Forwards[i+1:]...)
+					})
+				})
+			}
+			myui.Button(c, T("+ Add tunnel")).Width(150).OnClick(func() {
+				st.Form.Forwards = append(st.Form.Forwards, store.Forward{})
+			})
+		})
+	}).Description(T("A port on this machine that reaches an address through the server."))
+}
+
+// credentialFields is who to be on the far side, and the password to ask
+// with when no key works.
+func (st *State) credentialFields(c *myui.Context) {
+	passwordHelp := "Only when no key works. Never saved."
+	if st.Settings.SavePasswords {
+		passwordHelp = "Only when no key works. Saved encrypted."
+	}
+	myui.Field(c, T("User"), func() {
+		myui.TextInput(c.Key("form-user"), &st.Form.User).Placeholder(T("me"))
+	})
+	myui.Field(c, T("Key"), func() {
+		myui.TextInput(c.Key("form-key"), &st.Form.Key).Placeholder("~/.ssh/id_ed25519")
+	}).Description(T("Empty tries ~/.ssh/id_ed25519, then id_rsa, id_ecdsa"))
+	myui.Field(c, T("Password"), func() {
+		myui.TextInput(c.Key("form-password"), &st.Form.Password).Password()
+	}).Description(T(passwordHelp))
 }
 
 // dialogPage is the right side: the page the tree picked, or what the

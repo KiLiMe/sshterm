@@ -245,7 +245,16 @@ func (a *App) Submit() {
 // fields the kind of session does not use stay empty, so what is saved is
 // what is needed to reach it again.
 func (a *App) hostFromForm() (host, bool) {
-	h := host{
+	h := a.formBasics()
+	if !a.formKind(&h) || !a.formAddress(&h) {
+		return host{}, false
+	}
+	return h, true
+}
+
+// formBasics is the host every protocol shares, as the form has it.
+func (a *App) formBasics() host {
+	return host{
 		Name:        strings.TrimSpace(a.Form.Name),
 		Host:        strings.TrimSpace(a.Form.Host),
 		User:        strings.TrimSpace(a.Form.User),
@@ -260,6 +269,12 @@ func (a *App) hostFromForm() (host, bool) {
 		Forwards:    a.hostForwards(),
 		Tags:        append([]string(nil), a.Form.Tags...),
 	}
+}
+
+// formKind trims the host to the kind of session the dialog was on: the
+// protocol it is reached with, and nothing of the fields it has no use for.
+// It answers whether the host will do as it is.
+func (a *App) formKind(h *host) bool {
 	// A shell host is a program on this machine: no address, no account,
 	// and the directory it starts in.
 	if a.NewTab == ui.TabShell {
@@ -302,26 +317,33 @@ func (a *App) hostFromForm() (host, bool) {
 		}
 		if h.Serial == "" {
 			a.failForm("serial", T("A device name is required, as COM3."))
-			return host{}, false
+			return false
 		}
 	}
-	// The device of a serial session and the program of a shell one are not
-	// reached by a port, so the form's default 22 stays out of the file.
-	if h.Protocol != "serial" && h.Protocol != "shell" {
-		if port := strings.TrimSpace(a.Form.Port); port != "" {
-			n, err := strconv.Atoi(port)
-			if err != nil || n < 1 || n > 65535 {
-				a.failForm("port", T("Port must be a number from 1 to 65535."))
-				return host{}, false
-			}
-			h.Port = n
-		}
+	return true
+}
+
+// formAddress keeps the port of the protocols that have one and checks the
+// address they need. The device of a serial session and the program of a shell
+// one are not reached by a port, so the form's default 22 stays out of the
+// file.
+func (a *App) formAddress(h *host) bool {
+	if h.Protocol == "serial" || h.Protocol == "shell" {
+		return true
 	}
-	if h.Host == "" && h.Protocol != "serial" && h.Protocol != "shell" {
+	if port := strings.TrimSpace(a.Form.Port); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			a.failForm("port", T("Port must be a number from 1 to 65535."))
+			return false
+		}
+		h.Port = n
+	}
+	if h.Host == "" {
 		a.failForm("host", T("Host is required."))
-		return host{}, false
+		return false
 	}
-	return h, true
+	return true
 }
 
 // keepSecret fills in the host's sealed password: one typed in the dialog is
