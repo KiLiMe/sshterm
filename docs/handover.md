@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 143 个测试，全绿是底线
+go test ./...                                   # 145 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -28,6 +28,7 @@ go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不�
 | 最多四窗格，树状排布，比例随工作区保存 | 标签页右键 → 分屏 | `internal/layout`、`session.Split/PrunePanes` |
 | 分屏会**复制**前台会话来开新窗格 | 同上 | `App.Split/SplitOf/cloneInto`（`internal/app/panes.go`） |
 | 面板六个视图 + 六种停靠位 | 左轨 / 视图 → 面板（复选框：取消勾选连轨道按钮一起消失，九个全关时整条轨道也消失；另有三项非视图按钮：新建连接/本地终端/设置；最后一条重置活动布局；停靠位只在面板 `…` 的「移动至」与 `panel.dock`） | `panel.go`、`view.go` 的 `dockRow`、`menu.go` 的 `panelMenu`、`rail.go` 的 `viewButton`/`railSlot` |
+| 从 `~/.ssh/config` 导入主机（面板空白右键；`hosts.import`） | 面板下方的空白 | `internal/app/ssh.go` 的 `sshAliases`/`sshImport` |
 | 本地与 SFTP 文件浏览、搜索、上传下载、拖入上传 | 面板「文件」 | `internal/app/files.go`、`transfer.go` |
 | 终端里查找（`Ctrl+F`，高亮 + 上/下一个 + 计数） | 终端上方查找条 | `internal/ui/view.go` 的 `findBar`、`sessions.find` |
 | 端口转发（本地 `-L` 与动态 `-D` 的 SOCKS5），随会话开、随会话关、重连后重开 | 主机表单（`+ Add tunnel` / `+ Add SOCKS proxy`）/ `forwards.*` | `internal/app/forward.go`（`serve` 分 `direct`/`socks`，`socksTarget` 无认证、只 CONNECT） |

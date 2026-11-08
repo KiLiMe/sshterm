@@ -33,6 +33,20 @@ func (a *App) NewHostInGroup(group string) {
 	a.Form.Group = group
 }
 
+// ImportSSH adds the hosts ~/.ssh/config names and hosts.json does not
+// have yet: the panel shows them without a trip through the form.
+func (a *App) ImportSSH() {
+	adds := sshImport(a.Hosts)
+	if len(adds) == 0 {
+		return
+	}
+	a.Hosts = append(a.Hosts, adds...)
+	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+		log.Printf("ssh import: %v", err)
+	}
+	a.Invalidate()
+}
+
 // NewHostOfKind opens the connection form on the tab a group of that kind
 // holds: the shells group makes local shells, so its tab is the shell one.
 func (a *App) NewHostOfKind(tab int) {

@@ -81,6 +81,9 @@ func (st *State) panelBody(c *myui.Context) {
 		if m.Item(T("New session (N)")).Chosen() {
 			st.Act.Do(st.Act.OpenForm)
 		}
+		if m.Item(T("Import from ~/.ssh/config")).Chosen() {
+			st.Act.Do(st.Act.ImportSSH)
+		}
 	}).Children(func() {
 		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
 			if st.PanelView == ViewSessions {

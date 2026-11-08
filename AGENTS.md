@@ -81,7 +81,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 工具表：`internal/app/api.go:35` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（api.go:24-32 的 `type tool`）。
 - `offThread: true` 的（如 `ui.capture`）在窗口线程外跑，因为它要等窗口线程。
 - 其余经 `a.onUI`（api.go:82）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
-- 56 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete/move` `sessions.list/open/close/focus/input/read/clear/broadcast/colour/find` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort/dock` `files.open/search/download/cancel/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set/open/close` `session.settings` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` **必须带 `name`**（`"connection"`，schema 里 `obj(..., "name")`），可带 `tab`（`shell|ssh|telnet|serial|tcp`），`form.fill` 认 `serial/baud/data_bits/parity/stop_bits`；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
+- 57 个工具：`ui.state` `ui.capture`(window: main|dialog) `hosts.list/add/delete/move/import` `sessions.list/open/close/focus/input/read/clear/broadcast/colour/find` `layout.split/unsplit`(可带 `pane`) `workspace.save/restore` `panel.show/query/sort/dock` `files.open/search/download/cancel/upload` `forwards.list/add/delete` `snippets.list/add/run/delete` `triggers.list/add/delete` `history.list/send/clear` `vault.status/set/unlock/lock` `menu.open` `settings.get/set/open/close` `session.settings` `dialog.open/close` `form.fill/form.submit`。`panel.show` 的 `view` 认 `hosts|sessions|files|snippets|triggers|history`；`dialog.open` **必须带 `name`**（`"connection"`，schema 里 `obj(..., "name")`），可带 `tab`（`shell|ssh|telnet|serial|tcp`），`form.fill` 认 `serial/baud/data_bits/parity/stop_bits`；`files.*`、`sessions.broadcast`、`ui.capture` 都是 `offThread: true`（要 `a.Do` 把请求交给窗口线程再等，或要 `sessionOnUI` 才不会在窗口线程外读 Set）。
 - `ui.state` 顶层还有 `layout`、`files`、`transfers`（队列，最老在前，最多 20 条）、`transfer`（最后一条，旧脚本仍能用）、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
 - `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
@@ -122,9 +122,9 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
 | `internal/app/actions.go` | 671 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
 | `internal/app/api.go` | 380 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
-| `internal/app/api_*.go` | 55/142/212/138/109/113/85/66/40/48/415 | 56 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
+| `internal/app/api_*.go` | 55/163/212/138/109/113/85/66/40/48/415 | 57 个工具按域分文件：ui / hosts / sessions / layout（含 workspace 与 panel）/ files / tunnel / snippets / triggers / history / vault / windowtools（settings、menu、dialog、form） |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
-| `internal/app/ssh.go` | 466 | `~/.ssh/config`、拨号、host key、ProxyJump |
+| `internal/app/ssh.go` | 529 | `~/.ssh/config`（`sshAliases`/`sshImport` 供导入用）、拨号、host key、ProxyJump |
 | `internal/app/conn.go` | 440 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
 | `internal/app/telnet.go` | 142 | 纯 telnet：`telnetConn` 拒绝选项、转义 0xFF、`connectTelnet` |
 | `internal/app/tcp.go` | 31 | 裸 TCP：`connectTCP`（`net.DialTimeout`，20s），连不上就 `errorConn(err)` |
@@ -144,7 +144,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 | `internal/app/startup.go` | 188 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 694 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
+| `internal/ui/ui.go` | 697 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
 | `internal/ui/view.go` | 544 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip(c, i, extra...)`/`tab` 画方角分段标签（设置的卡是 `extra`），`tab` 与 `tabMenu` 分开；`findBar`/`closeFind` 是终端的查找条 |
 | `internal/ui/palette.go` | 174 | 命令面板：`commands()` 一张带 `group` 的表、`paletteHits()` 按小写子串过滤、`palette()` 用 `Modal` 画 8 行 `listRow`（跟随选中项滚动、每组一条组名），`openPalette`/`runPalette` |
 | `internal/ui/session.go` | 147 | 会话设置卡：`sessionTab` 是标签条里的那张、`sessionPage` 是终端路径/参数/工作目录/标签与 `SessionForm` 的副本 |
@@ -166,11 +166,11 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ## 测试现状
 
-`go test ./...` 绿，143 个测试。二十三个测试文件：
+`go test ./...` 绿，145 个测试。二十三个测试文件：
 
 - `internal/ui/find_test.go`（1 个）：`TestTheFindFieldOutlivesThePass`——连续画三帧并每帧问 `SearchField.FocusWithin(c)`，守的是「`State` 里存 `Element` 会 panic、必须用 `Handle`」。
 - `internal/app/panes_test.go`（2 个）：`CloseOthers` 留下被点的那一页并在前台、`CloseRight` 只留左边的（都用 shell 会话，不需要真连接）。
-- `internal/app/ssh_test.go`（13 个）：`~/.ssh/config` 解析。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
+- `internal/app/ssh_test.go`（15 个）：`~/.ssh/config` 解析（含导入：`sshAliases` 跳过通配符、`sshImport` 只补缺的）。seam 是包变量 `sshFile`（ssh.go:176），测试替身回答它，不需要真文件。
 - `internal/app/transfer_test.go`（3 个）：传输队列的账本——满了删最老一条已结束的、在飞的永不删（20 条在飞再加一条得 21）、`stopOn` 在 `stop()` 之后的下一次读返回 `context.Canceled`（`io.Copy` 同样停下）。
 - `internal/app/forward_test.go`（4 个）：SOCKS5 代理——`socksTarget` 从 `net.Pipe` 的请求里读出 IPv4/域名/IPv6 三种地址的 `host:port`、BIND（命令 2）回 `{5,7}` 并列拒、SOCKS4 的 hello 被拒，以及 `TestSocksForwardGoesWhereTheClientAsks`：真 listener + 假 `pipeDial`（记录被要求的地址、给出管道一端）连上后握手、双向 `ping`/`pong` 都通。
 - `internal/app/bell_test.go`（1 个）：`TestTheBellCanBeTurnedOff`——`App{State: &ui.State{}}` 的 `bellEnabled` 只看 `Settings.Bell != "none"`（**`App` 内嵌 `*ui.State`，直接 `&App{}` 会空指针**）。

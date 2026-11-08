@@ -230,6 +230,69 @@ func (c config) addr() string {
 	return net.JoinHostPort(c.Host, strconv.Itoa(port))
 }
 
+// sshConfigPath is where ~/.ssh/config is; a variable so a test can point
+// it at a file it wrote.
+var sshConfigPath = func() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".ssh", "config")
+}
+
+// sshAliases lists the names ~/.ssh/config gives hosts, in the order the
+// file has them. A pattern with a wildcard stands for many hosts and is not
+// one of them, so it is left out.
+func sshAliases() []string {
+	path := sshConfigPath()
+	if path == "" {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	cfg, err := ssh_config.Decode(f)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	seen := map[string]bool{}
+	for _, h := range cfg.Hosts {
+		for _, p := range h.Patterns {
+			name := p.String()
+			if name == "" || strings.ContainsAny(name, "*?!") || seen[name] {
+				continue
+			}
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// sshImport is the hosts ~/.ssh/config names that the list already saved
+// does not have: the alias is the name, the address, user and key are what
+// ssh would use for it.
+func sshImport(hs []host) []host {
+	have := map[string]bool{}
+	for _, h := range hs {
+		have[h.ID()] = true
+	}
+	var adds []host
+	for _, alias := range sshAliases() {
+		cfg := sshConfig(config{Host: alias})
+		h := host{Name: alias, Host: cfg.Host, Port: cfg.Port, User: cfg.User, Key: cfg.Key}
+		if have[h.ID()] {
+			continue
+		}
+		have[h.ID()] = true
+		adds = append(adds, h)
+	}
+	return adds
+}
+
 // sshFile is what ~/.ssh/config says. It is a variable so a test can
 // answer for it, without a file in the way.
 var sshFile sshSettings = sshConfigFile{}

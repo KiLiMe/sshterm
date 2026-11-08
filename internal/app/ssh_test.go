@@ -213,3 +213,54 @@ func TestAlgorithmsAreCheckedBeforeTheHandshake(t *testing.T) {
 		t.Fatalf("the library's own names said %v", err)
 	}
 }
+
+func TestSSHAliasesSkipWildcards(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config")
+	text := "Host web\n  HostName 10.1.2.3\n  User deploy\n\nHost *.example.com\n  User x\n\nHost db?\n  User y\n\nHost db1\n  HostName 10.9.9.9\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := sshConfigPath
+	sshConfigPath = func() string { return path }
+	t.Cleanup(func() { sshConfigPath = old })
+
+	got := sshAliases()
+	want := []string{"web", "db1"}
+	if len(got) != len(want) {
+		t.Fatalf("aliases: got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("aliases: got %v, want %v", got, want)
+		}
+	}
+}
+
+func TestSSHImportAddsOnlyWhatIsMissing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config")
+	text := "Host web\n  HostName 10.1.2.3\n  User deploy\n\nHost db1\n  HostName 10.9.9.9\n  User postgres\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := sshConfigPath
+	sshConfigPath = func() string { return path }
+	t.Cleanup(func() { sshConfigPath = old })
+	withSSH(t, fakeSSH{
+		"web HostName": "10.1.2.3",
+		"web User":     "deploy",
+		"db1 HostName": "10.9.9.9",
+		"db1 User":     "postgres",
+	})
+
+	saved := []host{{Host: "10.1.2.3", User: "deploy", Port: 22}}
+	adds := sshImport(saved)
+	if len(adds) != 1 {
+		t.Fatalf("import: got %d hosts (%v), want just db1", len(adds), adds)
+	}
+	got := adds[0]
+	if got.Name != "db1" || got.Host != "10.9.9.9" || got.User != "postgres" {
+		t.Fatalf("imported %+v, want db1 at 10.9.9.9 as postgres", got)
+	}
+}

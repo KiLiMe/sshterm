@@ -126,6 +126,9 @@ type Actions interface {
 	// OpenSessionSettings opens 会话 → 首选项 → 会话设置, on a copy of
 	// the session the settings hold.
 	OpenSessionSettings()
+	// ImportSSH adds the hosts ~/.ssh/config names and hosts.json does not
+	// have yet, straight into the panel.
+	ImportSSH()
 	// SaveSession keeps the local shell the window opens: its program,
 	// arguments, folder and tags; empty fields for the system's own.
 	SaveSession(s store.Session)

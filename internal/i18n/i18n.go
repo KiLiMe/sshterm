@@ -152,6 +152,7 @@ var zh = map[string]string{
 	"Close other tabs":               "关闭其他标签页",
 	"Close tabs to the right":        "关闭右侧标签页",
 	"Search this terminal…":          "在这个终端里查找…",
+	"Import from ~/.ssh/config":      "从 ~/.ssh/config 导入",
 	"Previous match":                 "上一个匹配",
 	"Next match":                     "下一个匹配",
 	"Close the search":               "关闭查找",
