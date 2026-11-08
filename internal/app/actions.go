@@ -228,6 +228,23 @@ func (a *App) failForm(field, msg string) {
 // submit saves the form's host and connects to it, keeping the dialog up
 // while it is not valid.
 func (a *App) Submit() {
+	h, ok := a.hostFromForm()
+	if !ok {
+		return
+	}
+	a.keepSecret(&h)
+	a.saveHost(h)
+	a.clearFormErr()
+	a.Adding = false
+	a.Edit = -1
+	a.closeDialog()
+	a.Connect(h, a.Form.Password)
+}
+
+// hostFromForm reads the dialog's fields as the host they describe. The
+// fields the kind of session does not use stay empty, so what is saved is
+// what is needed to reach it again.
+func (a *App) hostFromForm() (host, bool) {
 	h := host{
 		Name:        strings.TrimSpace(a.Form.Name),
 		Host:        strings.TrimSpace(a.Form.Host),
@@ -285,7 +302,7 @@ func (a *App) Submit() {
 		}
 		if h.Serial == "" {
 			a.failForm("serial", T("A device name is required, as COM3."))
-			return
+			return host{}, false
 		}
 	}
 	// The device of a serial session and the program of a shell one are not
@@ -295,17 +312,22 @@ func (a *App) Submit() {
 			n, err := strconv.Atoi(port)
 			if err != nil || n < 1 || n > 65535 {
 				a.failForm("port", T("Port must be a number from 1 to 65535."))
-				return
+				return host{}, false
 			}
 			h.Port = n
 		}
 	}
 	if h.Host == "" && h.Protocol != "serial" && h.Protocol != "shell" {
 		a.failForm("host", T("Host is required."))
-		return
+		return host{}, false
 	}
-	// The password of the form is used once and kept only when the
-	// settings say to keep it; editing a host keeps what it had.
+	return h, true
+}
+
+// keepSecret fills in the host's sealed password: one typed in the dialog is
+// sealed when the settings say to keep passwords, and a host edited without
+// one keeps the secret it already had.
+func (a *App) keepSecret(h *host) {
 	password := a.Form.Password
 	switch {
 	case password != "":
@@ -323,6 +345,11 @@ func (a *App) Submit() {
 			h.Secret = a.Hosts[i].Secret
 		}
 	}
+}
+
+// saveHost writes the host into the list, replacing the one it shares an id
+// with, and closes the tab of the address it just left.
+func (a *App) saveHost(h host) {
 	oldID := ""
 	if a.Edit >= 0 && a.Edit < len(a.Hosts) {
 		oldID = a.Hosts[a.Edit].ID()
@@ -341,11 +368,6 @@ func (a *App) Submit() {
 		// The address changed: the tab for the old one is not this host.
 		a.CloseID(oldID)
 	}
-	a.clearFormErr()
-	a.Adding = false
-	a.Edit = -1
-	a.closeDialog()
-	a.Connect(h, password)
 }
 
 // hostIndex is where the host with this sidebar id is saved, or -1.
