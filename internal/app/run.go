@@ -46,6 +46,7 @@ func Run(o Options) {
 		Remember:  set.SavePasswords,
 		Tabs:      session.New(),
 		PanelOpen: true,
+		PanelDock: "left",
 		Collapsed: map[string]bool{},
 		SortBy:    "name",
 		MenuOpen:  -1,

@@ -21,6 +21,7 @@ type idle struct {
 func (i *idle) Invalidate()      {}
 func (i *idle) SetLang(l string) { i.lang = l }
 func (i *idle) RefreshHistory()  { i.hist = true }
+func (i *idle) Do(fn func())     { fn() }
 
 // band draws a window of the band's menus and notes, for the tests.
 func band(act *idle, st *State) *myui.Tester {

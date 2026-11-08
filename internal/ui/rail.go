@@ -3,6 +3,8 @@
 package ui
 
 import (
+	"strings"
+
 	myui "github.com/egoist/mygo/ui"
 )
 
@@ -19,6 +21,16 @@ func railButton(c *myui.Context, ic *icon, label string, on bool, fn func()) {
 	b := iconButton(c, ic, label, on)
 	if b.Clicked() {
 		fn()
+	}
+}
+
+// railOpens shows the panel on the side the rail is on: the left one, beside
+// the button that opened it. A dock the user picked on that side (the
+// halves) stays, anything on the right comes over.
+func (st *State) railOpens(view int) {
+	st.PanelOpen, st.PanelView = true, view
+	if !strings.HasPrefix(st.PanelDock, "left") {
+		st.PanelDock = "left"
 	}
 }
 
@@ -39,7 +51,7 @@ func (st *State) rail(c *myui.Context) {
 					st.PanelOpen = false
 					return
 				}
-				st.PanelOpen, st.PanelView = true, ViewHosts
+				st.railOpens(ViewHosts)
 			})
 		})
 		railButton(c, pick(sessions, iconTermOn, iconTerminal), T("Sessions"), sessions, func() {
@@ -48,7 +60,7 @@ func (st *State) rail(c *myui.Context) {
 					st.PanelOpen = false
 					return
 				}
-				st.PanelOpen, st.PanelView = true, ViewSessions
+				st.railOpens(ViewSessions)
 			})
 		})
 		railButton(c, iconCopy, T("Files"), files, func() {
@@ -57,7 +69,7 @@ func (st *State) rail(c *myui.Context) {
 					st.PanelOpen = false
 					return
 				}
-				st.PanelOpen, st.PanelView = true, ViewFiles
+				st.railOpens(ViewFiles)
 				st.Act.OpenPath(st.Files.Path)
 			})
 		})
@@ -70,19 +82,19 @@ func (st *State) rail(c *myui.Context) {
 		snips := st.PanelOpen && st.PanelView == ViewSnippets
 		railButton(c, iconBooklet, T("Snippets"), snips, func() {
 			st.Act.Do(func() {
-				st.PanelOpen, st.PanelView = true, ViewSnippets
+				st.railOpens(ViewSnippets)
 			})
 		})
 		trigs := st.PanelOpen && st.PanelView == ViewTriggers
 		railButton(c, iconTrigger, T("Triggers"), trigs, func() {
 			st.Act.Do(func() {
-				st.PanelOpen, st.PanelView = true, ViewTriggers
+				st.railOpens(ViewTriggers)
 			})
 		})
 		hist := st.PanelOpen && st.PanelView == ViewHistory
 		railButton(c, iconHistory, T("History"), hist, func() {
 			st.Act.Do(func() {
-				st.PanelOpen, st.PanelView = true, ViewHistory
+				st.railOpens(ViewHistory)
 				st.Act.RefreshHistory()
 			})
 		})

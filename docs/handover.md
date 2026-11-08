@@ -7,7 +7,7 @@
 ## 0. 三十秒上手
 
 ```pwsh
-go test ./...                                   # 75 个测试，全绿是底线
+go test ./...                                   # 76 个测试，全绿是底线
 go vet ./...
 go run ./cmd/sshterm -mcp 127.0.0.1:7337        # 开发：带 console，看 log
 go build -ldflags "-H windowsgui" -o sshterm.exe ./cmd/sshterm   # 发行：不弹黑窗
@@ -72,6 +72,7 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 5. `Element.Focused()` 含 windowFocus，窗口没焦点时永远是 false；查焦点用 `FocusWithin()`，且只在 `view()` 末尾查（同 pass 内滞后一帧）。
 6. `Scroll` 必须有界高度（`Grow(1).FillHeight()`），否则内容把卡片撑出窗口。
 7. **半高停靠要写死高度**：`(WindowH-40)/2`，用 `Fill()`/`Grow(1)` 会被树撑满整窗、终端挤成 0 高（踩过，`dock1.png` 是故障现场）。
+8. **面板跟着左轨走**：左轨的视图按钮调 `st.railOpens(view)`（`internal/ui/rail.go`），它把 `PanelDock` 锚到 `"left"`（已是 `left*` 半高就不动）；`ui.DockName` 对空串/乱值也答 `"left"`。别让按钮只改 `PanelView`：面板会留在右边，跟按钮分家（用户报的正是这个）。
 8. 拖动窗口只认命中的 target 自己带 `flagDragWindow`，不往父级找。
 9. `ui.Icon` 只吃 `.svg`；jsdelivr 上 `System/flashlight-line`、`Media/bolt-line` 等会 404，缺图标先试 `Business/links-line`、`Document/booklet-line` 这类确实存在的。
 10. 下载 SVG 必须 `Invoke-WebRequest -UseBasicParsing`：`Invoke-RestMethod` 会把它解析成 XML（内容变成 `#document`），`loadIcon` 启动即 panic `ui: svg: no svg element`。
@@ -116,7 +117,7 @@ internal/app/triggers.go     210   输出模式 → 自动输入
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（75 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行 |
+| 单测 | `go test ./...`（76 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、`Tester.Texts()` 数行、`Tester.ClickAt` 点轨道按钮 |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单、原生文件对话框 |

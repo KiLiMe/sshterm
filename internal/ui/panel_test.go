@@ -10,6 +10,29 @@ import (
 	"sshterm/internal/store"
 )
 
+// TestRailOpensThePanelBesideIt: the rail is the left side, so the panel it
+// opens shows on the left, under the button that opened it, even when the
+// last dock was the right one.
+func TestRailOpensThePanelBesideIt(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelDock: "right", PanelView: ViewHosts}
+	tt := myui.NewTester(func(c *myui.Context) { st.rail(c) }, 46, 700)
+	tt.Frame()
+	// The rail runs from the top: 8 of padding, 26 for a button, 4 between.
+	tt.ClickAt(23, 8+26+4+13)
+	if !st.PanelOpen || st.PanelView != ViewSessions || st.PanelDock != "left" {
+		t.Fatalf("the rail left the panel open=%v view=%d dock=%q", st.PanelOpen, st.PanelView, st.PanelDock)
+	}
+	// A half dock the user picked on that side stays where it is.
+	st.PanelDock = "left-bottom"
+	st.railOpens(ViewFiles)
+	if st.PanelDock != "left-bottom" {
+		t.Fatalf("a half dock on the left was moved to %q", st.PanelDock)
+	}
+}
+
 // TestHostRowsAreNotDoubled: a host saved without a group is one row. The
 // tree drew it, and the loose list drew it again under "Ungrouped".
 func TestHostRowsAreNotDoubled(t *testing.T) {

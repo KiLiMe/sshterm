@@ -438,15 +438,16 @@ func GroupPath(g string) []string {
 	return out
 }
 
-// DockName is the place a saved name means, and the empty one, the whole
-// right side, for a name this window does not know.
+// DockName is the place a saved name means: the whole height on the left,
+// beside the rail, for an empty or unknown one, since the rail is on the
+// left and the panel it opens belongs beside it.
 func DockName(name string) string {
 	for _, d := range panelDocks {
 		if d.key == name {
 			return name
 		}
 	}
-	return ""
+	return "left"
 }
 
 // GroupChoices is every group these hosts are in, by full path and in tree

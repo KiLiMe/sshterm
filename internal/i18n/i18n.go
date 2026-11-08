@@ -16,7 +16,7 @@ var zh = map[string]string{
 	"＋ New":           "＋ 新建",
 	"Close":           "关闭",
 	"No session open": "没有打开的会话",
-	"Pick a host in the panel, or add one with +.": "在右侧面板选一个主机，或用 + 添加。",
+	"Pick a host in the panel, or add one with +.": "在面板里选一个主机，或用 + 添加。",
 
 	"Saved hosts": "已保存的主机",
 	"None yet.":   "还没有。",
