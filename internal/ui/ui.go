@@ -1,20 +1,11 @@
-// Package ui draws the window: the band with its menus, the rails, the
-// panes of terminals, the panel of saved connections, and the dialogs.
-//
-// It draws a State and does nothing else: a click calls an Actions method,
-// which changes the state and asks for a frame. The state lives here, so
-// the package that owns the window can be kept free of layout.
 package ui
 
 import (
-	"sort"
-	"strings"
-
-	myui "github.com/egoist/mygo/ui"
-
 	"sshterm/internal/i18n"
 	"sshterm/internal/session"
 	"sshterm/internal/store"
+
+	myui "github.com/egoist/mygo/ui"
 )
 
 // host is the saved host the panel lists.
@@ -298,6 +289,11 @@ type State struct {
 	Query        string
 	Collapsed    map[string]bool
 	SortBy       string
+	// hostsKey is what hostsCache answers: the query, the order, how many
+	// hosts there are and the bump InvalidateHosts gives them.
+	hostsKey   string
+	hostsCache []host
+	hostsSeq   int
 	// Files is what the panel's file view lists, of the session in front.
 	Files Files
 	// RenameOpen is the box over the tab with RenameKey: what the user
@@ -510,238 +506,6 @@ func (st *State) tabScrollOf(p *session.Pane) *tabScroll {
 		st.tabScrolls[p] = ts
 	}
 	return ts
-}
-
-// HostsIn returns the saved hosts filtered by the panel's query, in the
-// panel's order.
-func (st *State) HostsIn() []host {
-	q := strings.ToLower(strings.TrimSpace(st.Query))
-	out := make([]host, 0, len(st.Hosts))
-	for _, h := range st.Hosts {
-		if q == "" || strings.Contains(strings.ToLower(h.Label()), q) ||
-			strings.Contains(strings.ToLower(h.ID()), q) ||
-			strings.Contains(strings.ToLower(h.Group), q) ||
-			hasTag(h.Tags, q) {
-			out = append(out, h)
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if st.SortBy == "name" {
-			return strings.ToLower(out[i].Label()) < strings.ToLower(out[j].Label())
-		}
-		// By address: the host first, so the order does not change with
-		// the user, then the port.
-		hi, hj := strings.ToLower(out[i].Host), strings.ToLower(out[j].Host)
-		if hi != hj {
-			return hi < hj
-		}
-		return out[i].DialPort() < out[j].DialPort()
-	})
-	return out
-}
-
-// hasTag is whether one of the host's tags holds q, which is already
-// lower case.
-func hasTag(tags []string, q string) bool {
-	for _, tag := range tags {
-		if strings.Contains(strings.ToLower(tag), q) {
-			return true
-		}
-	}
-	return false
-}
-
-// GroupPath cuts a group name into its levels, so that "dev>web" is a
-// group "web" inside "dev". Spaces around a level are not part of it, and
-// empty levels are dropped: "dev>>web" is the same group.
-func GroupPath(g string) []string {
-	var out []string
-	for _, part := range strings.Split(g, ">") {
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
-
-// DockName is the place a saved name means: the whole height on the left,
-// beside the rail, for an empty or unknown one, since the rail is on the
-// left and the panel it opens belongs beside it.
-func DockName(name string) string {
-	// The old halves and the whole sides fold onto a dock too: the window
-	// keeps its panels in the top and the bottom half of each side.
-	switch name {
-	case "left", "left-top":
-		return "left-top"
-	case "left-bottom":
-		return "left-bottom"
-	case "right-top":
-		return "right-top"
-	case "right", "right-bottom":
-		return "right-bottom"
-	}
-	return "left-top"
-}
-
-// viewNames are the names the settings keep of the panel's views, by the
-// order of the View constants.
-var viewNames = []string{"hosts", "sessions", "files", "snippets", "triggers", "history"}
-
-// ViewName is the name a panel view is saved as; unknown ones are the hosts.
-func ViewName(view int) string {
-	if view < 0 || view >= len(viewNames) {
-		return viewNames[0]
-	}
-	return viewNames[view]
-}
-
-// ParseView reads a saved view name: unknown ones are the hosts, which is
-// what the panel shows when nothing was saved.
-func ParseView(name string) int {
-	for i, n := range viewNames {
-		if n == name {
-			return i
-		}
-	}
-	return ViewHosts
-}
-
-// railNames are the names the settings keep of the rail buttons that open
-// no view; the views are saved with the view itself.
-var railNames = map[int]string{
-	railNewConnection: "new-connection",
-	railLocalShell:    "local-shell",
-	railSettings:      "settings",
-}
-
-// RailSlotName is the name a rail slot is saved as: empty for a view's slot.
-func RailSlotName(slot int) string {
-	return railNames[slot]
-}
-
-// RailSlotFromName reads a saved rail slot name: -1 when it names nothing.
-func RailSlotFromName(name string) int {
-	for slot, n := range railNames {
-		if n == name {
-			return slot
-		}
-	}
-	return -1
-}
-
-// GroupChoices is every group these hosts are in, by full path and in tree
-// order, which is what a "move to" submenu lists.
-func GroupChoices(list []host) []string {
-	var out []string
-	var walk func(n *groupNode)
-	walk = func(n *groupNode) {
-		for _, k := range n.Kids {
-			out = append(out, k.Key)
-			walk(k)
-		}
-	}
-	walk(groupTree(list))
-	return out
-}
-
-// UngroupHosts lifts the hosts of a group, and of everything below it,
-// one level up: "prod>web" and "prod>web>old" both become "prod", and a top
-// level group's hosts become ungrouped. It says whether anything moved.
-func UngroupHosts(list []store.Host, key string) ([]store.Host, bool) {
-	path := GroupPath(key)
-	if len(path) == 0 {
-		return list, false
-	}
-	// The hosts of a group go to its parent, and the levels below it come
-	// along: "prod>web>old" becomes "prod>old" when web is dissolved.
-	parent := path[: len(path)-1 : len(path)-1]
-	out := append([]store.Host(nil), list...)
-	moved := false
-	for i, h := range out {
-		p := GroupPath(h.Group)
-		if len(p) < len(path) {
-			continue
-		}
-		same := true
-		for j := range path {
-			if !strings.EqualFold(p[j], path[j]) {
-				same = false
-				break
-			}
-		}
-		if !same {
-			continue
-		}
-		out[i].Group = strings.Join(append(append([]string(nil), parent...), p[len(path):]...), ">")
-		moved = true
-	}
-	return out, moved
-}
-
-// groupNode is one level of the session tree: the hosts saved in it and the
-// groups below it.
-type groupNode struct {
-	Key   string // "dev>web", the path it is found by
-	Label string // "web", what the row says
-	Hosts []host
-	Kids  []*groupNode
-}
-
-// Count is how many hosts the group holds, its own and its levels' below.
-func (n *groupNode) Count() int {
-	total := len(n.Hosts)
-	for _, k := range n.Kids {
-		total += k.Count()
-	}
-	return total
-}
-
-// groupTree arranges hosts into the tree their group names describe. The
-// hosts keep the order they came in, and every level is sorted by label.
-func groupTree(list []host) *groupNode {
-	root := &groupNode{}
-	for _, h := range list {
-		node := root
-		for _, level := range GroupPath(h.Group) {
-			key := level
-			if node.Key != "" {
-				key = node.Key + ">" + level
-			}
-			next := node.kid(key)
-			if next == nil {
-				next = &groupNode{Key: key, Label: level}
-				node.Kids = append(node.Kids, next)
-			}
-			node = next
-		}
-		if node == root {
-			root.Hosts = append(root.Hosts, h)
-		} else {
-			node.Hosts = append(node.Hosts, h)
-		}
-	}
-	root.sortKids()
-	return root
-}
-
-// kid is the child group with this key, or nil.
-func (n *groupNode) kid(key string) *groupNode {
-	for _, k := range n.Kids {
-		if k.Key == key {
-			return k
-		}
-	}
-	return nil
-}
-
-// sortKids sorts the levels below this one, by label, case aside.
-func (n *groupNode) sortKids() {
-	sort.SliceStable(n.Kids, func(i, j int) bool {
-		return strings.ToLower(n.Kids[i].Label) < strings.ToLower(n.Kids[j].Label)
-	})
-	for _, k := range n.Kids {
-		k.sortKids()
-	}
 }
 
 // DialogName is the dialog the window shows, if any.

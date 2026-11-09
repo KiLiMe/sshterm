@@ -4,7 +4,7 @@
 
 ## 测试现状
 
-`go test ./...` 绿，**172 个测试、31 个测试文件**：
+`go test ./...` 绿，**174 个测试、33 个测试文件**：
 
 - `internal/ui/find_test.go`（1 个）：`TestTheFindFieldOutlivesThePass`——连续画三帧并每帧问 `SearchField.FocusWithin(c)`，守的是「`State` 里存 `Element` 会 panic、必须用 `Handle`」。
 - **文件搜索窗**：文件视图标题右边的放大镜（或工具 `files.find`）打开一张卡（`internal/ui/searchPanel.go` 的 `searchPanelView`）：两行——查询、要走的目录、类型、✕；「区分大小写 / 包含隐藏 / 搜索」。`Act.RunSearch()`（`internal/app/search.go`）在窗口线程外走目录，把 `[]store.SearchHit{Path,Line,Text}` 交回来；`searchContents` 复用名字搜索的预算（4 层、3000 个文件）并只读 4 MB 以内的文件，`filterTypes` 认 `*`、`*.go`、`*.log`、`*/*.log`、`go`。
@@ -22,7 +22,7 @@
 - `internal/ui/tab_pin_test.go`（1 个）：标签页右键菜单里有「固定标签页」，点了会到 `Act.TogglePin`。
 - `internal/ui/rename_test.go`（1 个）：重命名框点名要改的标签，点「Save」交给 `Act.SaveRename`。
 - `internal/app/panes_test.go`（4 个）：`CloseOthers` 留下被点的那一页并在前台、`CloseRight` 只留左边的、`MoveTab` 换位后前台仍是原来那一页、`OpenRename`/`SaveRename` 只改那一页（空名回到原名）（都用 shell 会话，不需要真连接）。
-- `internal/app/ssh_test.go`（15 个）：`~/.ssh/config` 解析（含导入：`sshAliases` 跳过通配符、`sshImport` 只补缺的）。seam 是包变量 `sshFile`（`internal/app/ssh.go`），测试替身回答它，不需要真文件。
+- `internal/app/ssh_test.go`（15 个）：`~/.ssh/config` 解析（含导入：`sshAliases` 跳过通配符、`sshImport` 只补缺的）。seam 是包变量 `sshFile`（`internal/app/sshconfig.go`），测试替身回答它，不需要真文件。
 - `internal/app/transfer_test.go`（3 个）：传输队列的账本——满了删最老一条已结束的、在飞的永不删（20 条在飞再加一条得 21）、`stopOn` 在 `stop()` 之后的下一次读返回 `context.Canceled`（`io.Copy` 同样停下）。
 - `internal/app/forward_test.go`（4 个）：SOCKS5 代理——`socksTarget` 从 `net.Pipe` 的请求里读出 IPv4/域名/IPv6 三种地址的 `host:port`、BIND（命令 2）回 `{5,7}` 并列拒、SOCKS4 的 hello 被拒，以及 `TestSocksForwardGoesWhereTheClientAsks`：真 listener + 假 `pipeDial`（记录被要求的地址、给出管道一端）连上后握手、双向 `ping`/`pong` 都通。
 - `internal/app/bell_test.go`（1 个）：`TestTheBellCanBeTurnedOff`——`App{State: &ui.State{}}` 的 `bellEnabled` 只看 `Settings.Bell != "none"`（**`App` 内嵌 `*ui.State`，直接 `&App{}` 会空指针**）。
@@ -35,6 +35,10 @@
   `TestTheSessionMenuHoldsThePreferences` 直接看 `menuItems(0)`（`Preferences ▸ Settings` + `Quit`，跑一下设置项看 `act.settings`）；`TestPanelMenuTurnsTheRailOnAndOff` 验非视图的三个复选框（取消勾选后 `RailOff[railNewConnection]` 真、勾回来又假，关设置不动面板）。
 - `internal/app/startup_test.go`（2 个）：`TestTheLocalTerminalsAreSeededOnce`（空 hosts 落出三个壳主机：`Local shell` 无程序、`cmd.exe`、`powershell.exe`，都在 `Shell` 组，协议 `shell`；再跑一次不再写——所以删掉的终端不会自己回来）与 `TestAHostsFileWithAShellIsLeftAlone`（已经有壳主机就一个字都不动）。
 - `internal/ui/lists_test.go`（5 个）：面板其余四个视图的行菜单——`TestASnippetRowRunsOrDeletes`（片段行 `Run`/`-`/`Delete`）、`TestATriggerRowCanOnlyGo`（触发器行只有 `Delete`）、`TestAHistoryRowRunsAgain`（历史行 `Run`）、`TestAFileRowOpenDownloadsOrUploads`（文件行 `Open`/`Download…`/`Upload…`，本地文件时前两条灰着）；`TestNoListRowFallsBackToThePanelsMenu` 对四个视图各右键一行，断言菜单里**没有**面板自己的 `New session (N)`。
+- `internal/ui/hosts_cache_test.go`（1 个）：`TestTheHostListIsKeptUntilTheHostsChange`——第二次问同一句时 `HostsIn` 给的是同一块内存；
+  改 `Query` 立刻生效；加一台主机不用打招呼（台数在键里）；改名不换台数，得 `InvalidateHosts()` 才看得见。
+- `internal/i18n/i18n_test.go`（1 个）：`TestEveryLabelHasAChinese`——走一遍仓库里所有 `T("…")` 字面量，没进 `zh` 表的就报出来；
+  白名单三个（`Disconnected`/`SOCKS5`/`host`，故意英文）。`T(变量)` 看不见，所以表里可以留没有字面量指向的键。
 - `internal/ui/panel_test.go`（11 个）：`TestEveryRowBringsTheSameMenu` 是这一条规矩的守卫——同一份 `want`（`Open`/`New tab`/`Edit…`/`Move to`/`-`/`Delete`，mygo 的 `Menu()` 把子菜单写成名字加一条 `-`）对 `Local shell`、`cmd` 两台壳主机、组里的 host、会话视图的标签页四行各断言一次（壳主机与服务器走同一套 `hostRow`，`RightClick(name)` 后 `tt.Menu()`）；
   `TestANewTabOnAHostRowDialsItAgain` 在 host 行选 `New tab` 让 `ConnectNew` 被调（`idle` 的 `connected` 记下 id）；`TestTheShellsGroupBringsTheGroupsMenu` 右键 `Shell` 组得 `New connection here`/`-`/`Ungroup`（它以前是窗口自己画的一组、没有菜单，右键落到面板的 `New session` 上）；`TestHostRowsAreNotDoubled` 用 `Tester.Texts()` 数每个字符串出现次数（夹具里的 host 名别跟组名撞）；
   `TestRailOpensThePanelBesideIt` 在 46 宽的 `Tester` 里 `ClickAt(23, 8+26+4+13)` 点第二个轨道按钮，断言 `PanelDock` 被锚到 `"left"`、`left-bottom` 不被搬走；`TestRailDropsAViewThatIsOff` 把 `RailOff[ViewSessions]` 置真，点第二个槽位落到的却是 Files；
@@ -55,7 +59,7 @@
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（172 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、传输账本、SOCKS5、`ssh_config` 解析 |
+| 单测 | `go test ./...`（174 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、传输账本、SOCKS5、`ssh_config` 解析 |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find/Texts/Menu` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单（`ContextMenu`）、原生文件对话框 |

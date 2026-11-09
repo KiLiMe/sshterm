@@ -21,7 +21,7 @@
 - **`session.Session.IsLocal()` 必须是 `Host.Host == "" && Host.Protocol != "serial" && Host.Protocol != "shell"`** —— 否则串口/shell tab 的 key、标题、面板行都会退化成"本地终端"（两个都踩过）；
 - `internal/ui/chrome.go` 的 `TitleText` 同样要看 `Protocol`；
 - 串口不重连（`internal/app/redial.go` 的 `dropped`）、没有文件（`internal/app/files.go` 的 `OpenPath` 报 "This session has no files."）、没有隧道（`startForwards` 断言 `*sshConn` 自然失败）；
-- 表单的 Serial 页在 `internal/ui/dialogs.go` 的 `serialPage`：名称/设备/速率（`myui.Select`，115200 起）/数据位/校验/停止位（后三个也是 `myui.Select`；选项是英文原串，因为 `myui.Select` 直接显示 list，翻译表里加了也是死键）/标签/分组/描述，`Form.Serial`/`Form.Baud`/`Form.DataBits`/`Form.Parity`/`Form.StopBits` 都是字符串，`Submit` 里 `strconv.Atoi` 速率、`unless(v, def)` 把缺省值存成空串；`openForm` 默认 `Baud: "115200"`、`DataBits: "8"`、`Parity: "None"`、`StopBits: "1"`。
+- 表单的 Serial 页在 `internal/ui/dialogs_pages.go` 的 `serialPage`：名称/设备/速率（`myui.Select`，115200 起）/数据位/校验/停止位（后三个也是 `myui.Select`；选项是英文原串，因为 `myui.Select` 直接显示 list，翻译表里加了也是死键）/标签/分组/描述，`Form.Serial`/`Form.Baud`/`Form.DataBits`/`Form.Parity`/`Form.StopBits` 都是字符串，`Submit` 里 `strconv.Atoi` 速率、`unless(v, def)` 把缺省值存成空串；`openForm` 默认 `Baud: "115200"`、`DataBits: "8"`、`Parity: "None"`、`StopBits: "1"`。
 - `internal/app/serial.go` 两件事：`dialSerial(h host)`（`go.bug.st/serial`，`parityOf`/`stopBitsOf` 把名字换成库常量）和 `connectSerial`（失败时 `errorConn(err)`，屏幕上就是 "Serial port not found"）。
 
 ## 本地终端也是一种 host（`protocol: "shell"`）
@@ -31,7 +31,7 @@
 - 字段：`Command`（程序，空则用 `Host.Shell` 或 `defaultShell()`）、`Args`（参数字符串，`splitArgs` 认单/双引号与反斜杠转义）、`Dir`（工作目录，交给 `terminal.Options.Dir`）、`Tags`（`[]string`，全部协议都可用，面板筛选也匹配它）；
 - `ID()` 是 `"shell:" + Name`，**和临时 shell 的 `"shell:" + 程序名` 撞前缀**，所以 `internal/app/startup.go` 的三处 `Open`/`OpenNew`/`openInto` 都必须先试 `a.HostIndex(id) >= 0`、再试 shell 前缀（顺序反了会把保存的 host 当成临时 shell 开出来）；
 - `session.Addr()` 对 shell 返回 `Dir` → `Command` → `Label()`（窗口标题的第二段，否则会显示 `shell:名字`）；
-- 表单：`internal/ui/dialogs.go` 的 `shellPage` 与 `tagsField`（chips + `Form.TagDraft` + `addTag`，回车才加，`EqualFold` 去重）；浏览按钮走 `ui.Actions.PickPath(field)`，实现在 `internal/app/actions.go`，弹的是 mygo 原生对话框（`Directory: true` 选目录）。`Field` 的标签从 "Label" 改名为 "Tab colour"，别再撞上 tags 的"标签"。
+- 表单：`internal/ui/dialogs_pages.go` 的 `shellPage` 与 `tagsField`（chips + `Form.TagDraft` + `addTag`，回车才加，`EqualFold` 去重）；浏览按钮走 `ui.Actions.PickPath(field)`，实现在 `internal/app/actions.go`，弹的是 mygo 原生对话框（`Directory: true` 选目录）。`Field` 的标签从 "Label" 改名为 "Tab colour"，别再撞上 tags 的"标签"。
 
 ## 默认终端（会话设置）
 

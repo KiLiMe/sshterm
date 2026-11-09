@@ -167,15 +167,18 @@ unreadable and stops when it is full.
 | `internal/app/app.go` | `App`: the state, the window, and the title it keeps |
 | `internal/ui/chrome.go` | the band at the top: menus, the session's name, the drag area |
 | `internal/ui/rail.go` | the two rails of icons: views on the left, actions on the right |
-| `internal/ui/view.go` | the frame: band, rails, panes, panel, and the dialogs over it |
+| `internal/ui/view.go` | the frame: band, rails, panes, and the sides a panel can sit on |
+| `internal/ui/tabs.go` | the strip of tabs: a tab, its menu, and the drag that moves it |
 | `internal/app/panes.go` | the panes and their tabs: open, split, close, find, reconnect |
 | `internal/ui/panel.go` | the panel: the groups of hosts, the filter, the sort |
 | `internal/ui/menu.go` | the `File`, `View` and `Help` menus of the band |
 | `internal/app/api.go` | the control interface: the tools, and what each does |
 | `internal/app/mcp.go` | the tools as a Model Context Protocol server, over HTTP and stdio |
 | `internal/ui/icons.go` | the Remix Icon set, embedded, and the icon button |
-| `internal/ui/dialogs.go` | the modals: the new-session dialog, the host list, password/host-key question, settings, about |
-| `internal/app/actions.go` | what a click does: open/edit/delete a host, submit the form, keep a password |
+| `internal/ui/dialogs.go` | the window every dialog shares, its tree of pages, the host list, the host-key and password questions |
+| `internal/ui/dialogs_pages.go` `settings.go` | the five protocol pages, and the settings card |
+| `internal/app/actions.go` | what a click does: open, edit and delete a host, split, reconnect |
+| `internal/app/actions_form.go` `actions_config.go` | the new-session form: read it, check it, save it; the palette, the theme, the look |
 | `internal/app/conn.go` | sessions: dial, start, close, and `failConn` |
 | `internal/app/telnet.go` `serial.go` | the other two protocols: a socket that refuses options, a device at 8N1 |
 | `internal/app/redial.go` | the three dials after a drop, and when not to |
@@ -186,12 +189,12 @@ unreadable and stops when it is full.
 | `internal/app/vault.go` | the master password, and what it seals |
 | `internal/layout/` | the tree of panes: split, remove, normalize, and its JSON |
 | `internal/ui/files.go` `history.go` `triggers.go` `snippets.go` `transfer.go` | those views in the panel |
-| `internal/app/ssh.go` | `*ssh.Session` as the terminal's `Conn`, keys, `~/.ssh/config`, ProxyJump, known_hosts, TOFU |
+| `internal/app/ssh.go` | `*ssh.Session` as the terminal's `Conn`, dialing, ProxyJump, known_hosts, TOFU; `~/.ssh/config` in `sshconfig.go`, keys in `sshauth.go` |
 | `internal/app/store.go` | the names the app uses for the packages below |
 | `internal/store/` | what is remembered between runs: `Host` (with its `group`), `hosts.json`, `settings.json`, `Protect`/`Unprotect` (DPAPI) |
 | `internal/i18n/` | `T`, the English-to-Chinese table, and the language of the system |
 | `internal/ui/` | the window's drawing: `State`, the `Actions` it calls back, the frame, the dialogs |
-| `internal/session/` | the tabs: a `Session` (host, terminal, title, closed), a `Pane`, and the `Set` that splits them |
+| `internal/session/` | the tabs: a `Session` (host, terminal, title, closed) in `session.go`, a `Pane` in `pane.go`, the `Set` that splits them in `set.go` |
 
 ## How it works
 

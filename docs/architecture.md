@@ -7,7 +7,7 @@
 
 图在 `AGENTS.md` 的「依赖方向」那一节。
 
-`internal/ui` 要关窗口、重连、弹对话框，一律调 `ui.State.Act`（`ui.Actions` 接口，`internal/ui/ui.go`），实现在 `internal/app/actions.go`。这是项目唯一的分层缝，别绕过。
+`internal/ui` 要关窗口、重连、弹对话框，一律调 `ui.State.Act`（`ui.Actions` 接口，`internal/ui/ui.go`），实现在 `internal/app/actions*.go`。这是项目唯一的分层缝，别绕过。
 
 `internal/layout` 谁都能 import，它不 import 任何内部包：折分树是纯数据（`Node` 的 JSON 就是存盘格式）。`internal/store` 因此可以存工作区形状，`internal/session` 可以把它当成窗格的排布。
 
@@ -23,7 +23,7 @@
 
 - 一个 `*terminal.Terminal` 只能挂到**一个** `terminal.View` 上（`internal/ui/view.go`）；切 pane/tab 时别复用同一个 Terminal 实例。
 
-- `internal/session` 是纯模型（`Set`/`Pane`，`internal/session/session.go` 的 `Set` 段起于 `type Set struct`），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
+- `internal/session` 是纯模型（`Set`/`Pane`，`internal/session/set.go` 的 `Set`），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
 
 ### 窗格与折分
 
@@ -41,11 +41,11 @@
 
 ### 标签页
 
-- 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（`internal/ui/view.go` 的 `tabStrip`）。
+- 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（`internal/ui/tabs.go` 的 `tabStrip`）。
 
 - **标签可以拖着换位**：`tab()` 上挂 `tab.Drag(tabDrag{pi, ti})`，落在别的标签上时 `myui.Drop[tabDrag]` 触发 `Act.MoveTab(pi, from, to)`，拖动中在目标标签左侧画一条 2px 的 accent（`DrawOver` + `Painter.Fill`）；`internal/app/panes.go` 的 `MoveTab` 换完位再把 `Current` 指回原来那页——拖标签不等于切到它。
-**标签条是方角的分段**（`internal/ui/view.go` 的 `tabStrip` 34 高 + `tab`）：每段「（多开的入口才有）序号 + 颜色点 + 图标 + 标题」，段之间 1px `t.Border` 竖线；当前页用 `t.Background` 抬起来、顶上压 2px `t.Accent` 线（`BorderWidth(2,0,0,0)`）；标签最大 260 宽（`MaxWidth`，长标题截断）；**每页都留出 ✕ 的位置，非当前页非悬停时 `Opacity(0)` 淡出**（不是不画——画了就消失会让悬停时整条标签变宽，DGopher 也这么做）；
-  **中键关页**（`tab.HandleInput`，`Kind == InputPointerDown && Button == 2`，按下即 `CloseTab`）；`Ctrl+Tab` / `Ctrl+Shift+Tab` 走 `tabBy(±1)`（`internal/ui/view.go`，在该窗格内循环）；标签页菜单里还有「关闭其他标签页」（`Act.CloseOthers(pi, keep)`）与「关闭右侧标签页」（`Act.CloseRight(pi, from)`，`internal/app/panes.go`）；
+**标签条是方角的分段**（`internal/ui/tabs.go` 的 `tabStrip` 34 高 + `tab`）：每段「（多开的入口才有）序号 + 颜色点 + 图标 + 标题」，段之间 1px `t.Border` 竖线；当前页用 `t.Background` 抬起来、顶上压 2px `t.Accent` 线（`BorderWidth(2,0,0,0)`）；标签最大 260 宽（`MaxWidth`，长标题截断）；**每页都留出 ✕ 的位置，非当前页非悬停时 `Opacity(0)` 淡出**（不是不画——画了就消失会让悬停时整条标签变宽，DGopher 也这么做）；
+  **中键关页**（`tab.HandleInput`，`Kind == InputPointerDown && Button == 2`，按下即 `CloseTab`）；`Ctrl+Tab` / `Ctrl+Shift+Tab` 走 `tabBy(±1)`（`internal/ui/tabs.go`，在该窗格内循环）；标签页菜单里还有「关闭其他标签页」（`Act.CloseOthers(pi, keep)`）与「关闭右侧标签页」（`Act.CloseRight(pi, from)`，`internal/app/panes.go`）；
   条右端是 `+`（新建连接）与 `▾`（`list.Menu`，列出该窗格全部 tab，选中即 `st.Tabs.Focus = i; p.Current = j`）。
 
 - **重连看得见**：三次退避（2s/5s/10s）期间 `Session.SetRetrying(n)` 让标签页多一颗 ` ↻`、标题栏写「重连中（n） — 名字」（`internal/ui/chrome.go` 的 `TitleText` 先看 `Retrying()`，再走 `nameOf`），连上时 `revive` 清 0，放弃时 `dialDone` 也清。
@@ -77,11 +77,16 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 - **会话树是嵌套的**：`Host.Group` 用 `>` 分层（`prod>web`）。`ui.GroupPath` 切开、`ui.groupTree` 建树、`internal/ui/panel.go` 的 `groupRows` 递归画；组行的 key 是完整路径（`group:prod>web`），`State.Collapsed` 也按这个 key 记，组右侧的数字是子树里的 host 总数（`groupNode.Count`）。深度只影响缩进（组行 `PaddingStart(8+14*depth)`、host 行再 +4）。
 
+- **面板的主机列表每帧都要，但不是每帧都算**：`internal/ui/ui_hosts.go` 的 `HostsIn` 把过滤+排序的结果留在
+  `State.hostsCache`，键是 `Query` + `SortBy` + 主机台数 + `hostsSeq`；主机个数变了它自己会发现（`+`/删除/导入），
+  改名、移组、换颜色这种个数不变的要 `State.InvalidateHosts()`（`internal/app/actions.go` 的 `MoveHost`/`TabColor`/`Ungroup`
+  与 `internal/app/actions_form.go` 的 `saveHost` 都调了）。返回的那一份是缓存本身，**调用方不许改**。
+
 - **未分组的 host 只能画一次**：`internal/ui/panel.go` 的 `hostTree` 先 `tree.Hosts = nil` 再 `groupRows(tree)`，因为 `groupRows` 末尾会把根节点的 host 也画一遍，而 `hostTree` 自己还要在 `Ungrouped` 标题下画它们（先前就是重复两行）。`internal/ui/panel_test.go` 的 `TestHostRowsAreNotDoubled` 管着这条。
 
 - **每一行都自带右键菜单，形状完全一样**（`internal/ui/panel.go`）：所有「能打开东西的行」——保存的 host `hostRow`（**本地终端也是它**：三台壳主机由 `seedShellHosts` 写进 `hosts.json`）与会话视图的标签页 `sessionList`——都走同一个 `rowMenu(m, rowActions{…})`，固定五项 **打开 / 新建标签页 / 编辑… / 移动至 ▸ / 删除**；行办不到的那条用 `Disabled(true)` 灰着而不是消失（会话行的删除 = 关闭标签页），所以菜单不会换个行就换形状（用户连问两次「为什么右键会不一样」，第一次是内置组没有菜单、右键落到面板的 `New session` 上）。
   **组行**（`groupRow`，包括「未分组」`key == ""`）是另一类，固定两项 **新建连接在这个组里 / 解散分组**，「未分组」的「解散分组」灰着。窗口**不再自己画一组壳**（老的 `shellGroup`/`localRow`/`shellRow` 已删）：用户问「上面的为什么不能删除」，所以三台壳主机会落盘成普通 host、躺在 `Shell` 组里，改名/移动/删除与服务器一致（`seedShellHosts`，第一次运行时写一次；`hosts.json` 里已有任一 `protocol: "shell"` 就不再写，删掉的终端不会自己回来）。
-  面板下方的空白右键只有两条：`New session` 与 `Import from ~/.ssh/config`（`internal/app/ssh.go` 的 `sshAliases`/`sshImport`：别名当名字、HostName/User/Port/IdentityFile 照 ssh 的取值，通配符模式不算主机，已有按 `Host.ID()` 去重；工具 `hosts.import` 同样只补缺的）。
+  面板下方的空白右键只有两条：`New session` 与 `Import from ~/.ssh/config`（`internal/app/sshconfig.go` 的 `sshAliases`/`sshImport`：别名当名字、HostName/User/Port/IdentityFile 照 ssh 的取值，通配符模式不算主机，已有按 `Host.ID()` 去重；工具 `hosts.import` 同样只补缺的）。
   文件 / 片段 / 触发器 / 历史四个视图的行也各有菜单（`internal/ui/files.go` 的 `fileRows`、`internal/ui/snippets.go`、`internal/ui/triggers.go`、`internal/ui/history.go`）：文件行 `Open`/`Download…`/`Upload…`（本地文件时前两条灰着），片段行 `Run`/`-`/`Delete`，触发器行 `Delete`，历史行 `Run`；没有一个视图的行会落到面板的容器菜单上。
 
 ### 设置与会话设置卡
@@ -90,7 +95,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
   **早先的写法是整窗替换**，一开设置面板就被挤掉、回来时是「已保存的连接」，用户报过。
   两张卡各自有 `internal/ui/settings.go` 的 `settingsTab` 与 `internal/ui/session.go` 的 `sessionTab`（序号 = 该窗格标签数 + 1（+2）、图标、✕；前台的卡是底色 + 顶部 2px accent，✕ 只在前台或悬停时画），点另一张卡的标签就切过去（`settingsTab` 点一下 `SessionOpen=false; SettingsOpen=true`，`sessionTab` 反之）；`tab()` 的 `sel` 带 `!st.SettingsOpen`，所以两张卡在前时会话卡都不亮，点任一会话卡就 `SettingsOpen = false` 并 `focusTab()`。
   工具：`settings.open`（可带 `section`）/`settings.close`/`session.settings`（`open:false` 关）。页面左栏是 `settingsSections`（General/Panel/Security/About），右边是卡片 + 底部「取消/应用/确定」。页面边用边写 `State.Settings`，所以打开时把副本存进 `State.SettingsBefore`，**取消 = 把副本放回去**（语言变了还要 `SetLang` 回退）；标签的 ✕ 与页头「关闭」都是保留（`CloseSettings(true)`），`dialog.close` 走还原路径。管理/关于仍是主窗口里的 Modal 卡片。
-  **常规页有六张卡**：启动、语言、**主题**（`settingsPalette`，`myui.Select` 宽 220，选项是 `Default` + 全部主题名，按标签反查 key）、重连、**终端**（`internal/ui/dialogs.go` 的 `settingsGeneral`：`Font` 走 `TextInput`，`FontSize`/`LineHeight` 走 `myui.NumberInput(c, *float64, lo, hi, step)`（9–28 与 0.8–2，步长 1 与 0.05），**终端配色**是 `settingsTermPalette(c)`（`myui.Select` 宽 220：`T("Follow window theme")` + 全部 palette，与 `terminalMenu()` 同一份 labels/keys，回来按标签反查），最后一行的**响铃**是 `Sound`/`Off` 两档，写 `Settings.Bell`（空与 `"sound"` 同义，`"none"` 静音）——`buildTerm` 把 `terminal.Options.OnBell` 接到 `a.Do(...)` 里读 `bellEnabled()`，响时调 `internal/app/bell.go` 的 `ringBell()`（`user32.dll` 的 `MessageBeep`，无 cgo）。
+  **常规页有六张卡**：启动、语言、**主题**（`settingsPalette`，`myui.Select` 宽 220，选项是 `Default` + 全部主题名，按标签反查 key）、重连、**终端**（`internal/ui/settings.go` 的 `settingsGeneral`：`Font` 走 `TextInput`，`FontSize`/`LineHeight` 走 `myui.NumberInput(c, *float64, lo, hi, step)`（9–28 与 0.8–2，步长 1 与 0.05），**终端配色**是 `settingsTermPalette(c)`（`myui.Select` 宽 220：`T("Follow window theme")` + 全部 palette，与 `terminalMenu()` 同一份 labels/keys，回来按标签反查），最后一行的**响铃**是 `Sound`/`Off` 两档，写 `Settings.Bell`（空与 `"sound"` 同义，`"none"` 静音）——`buildTerm` 把 `terminal.Options.OnBell` 接到 `a.Do(...)` 里读 `bellEnabled()`，响时调 `internal/app/bell.go` 的 `ringBell()`（`user32.dll` 的 `MessageBeep`，无 cgo）。
   设置存 `settings.json` 的 `font`/`fontSize`/`lineHeight`/`termTheme`/`bell`，缺省由 `store.LoadSettings` 的 `withDefaults()` 补成 13 与 1（`DefaultFontSize`/`DefaultLineHeight`），所以 UI 永远拿到真值、不用哨兵值。
   `internal/app/conn.go` 的 `termLook()` 把它们变成 `terminal.Font`/`Theme`（`a.Dark` 跟着窗口，`termTheme` 覆盖）；`App.applyLook()` 在每次 `SaveSettings` 之后对**已开**的终端调 `SetFont`/`SetTheme`——`session.Terminal` 接口没有这两个方法，所以按 `lookSetter` 接口类型断言（`internal/app/actions.go`），否则要给每个假 Terminal 补两个方法。
 
@@ -122,7 +127,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 - **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。失败的那一刻 `buildTerm` 看到的是 `*failConn`（`internal/app/conn.go`，把错误文本喂给终端后一直阻塞，所以 tab 不会关），顺手 `s.SetDead()`：tab 标 `✕`、状态读「已断开」，别让它假装已连接。
 
-- 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23；新建会话窗口也把端口一起带过去（`ui.State.ChooseTab`/`ui.TabPort`，`internal/ui/dialogs.go`：telnet 23、TCP 空（占位 4444）、其余 22，用户自己写过的端口不动）。
+- 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23；新建会话窗口也把端口一起带过去（`ui.State.ChooseTab`/`ui.TabPort`，`internal/ui/dialogs_pages.go`：telnet 23、TCP 空（占位 4444）、其余 22，用户自己写过的端口不动）。
 
 - **重连只在 `conn.wait()` 报错时发生**（`internal/app/redial.go` 的 `dropped`）：`sess.Wait()` 对用户 `exit` 回答 nil，对断线回答 error；`OnExit` 的退出码分不出来，别在那里下判断。重连**复用同一个 tab**（`buildTerm` 而非 `start`，`Session.Revive()` 清 dead 并把 `redials` 加一），三次后放弃；`App.redialing` 保证同一个会话同时只有一条拨号循环（nil map 直接写会 panic，先懒初始化）。
 
@@ -151,7 +156,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - 模态对话框是**独立窗口**（`internal/app/app.go` 的 `openDialog`）：`Parent` + `Modal` + `TitleBarHidden` + `HideWindowButtons: true`，所以只有一个 ✕，且用自绘标题栏拖动；`StateKey: "connection-dialog"` 记住位置（能记到屏幕外）。
 
 - **新建会话窗口只给能用的页**（`internal/ui/dialogs.go` 的 `pages`）：左树只有「会话」「终端」「SSH」三项，`dialogPage` 按 `NewSection` 分派（`session` → 协议页，`terminal` → `terminalFields`，`ssh` → `algorithmFields`）；终端页只有 TERM 一个字段（`ptyTerm` 把它交给 `RequestPty`，空则 `xterm-256color`），`System`/`Charset` 还在 `hosts.json` 里但**不再显示**——没有任何代码读它们；终端页只对 SSH 显示（`hasTerminal`），SSH 算法页只对 SSH 显示，切到 shell/telnet/串口时 `ChooseTab` 把人送回会话页。
-  五个协议页本身：`shellPage`（程序/参数/目录）、`sshPage`（名称/主机/端口/颜色/分组/标签/描述/SFTP/隧道/凭据，telnet 复用但只留名称/主机/端口/颜色/分组/标签/描述 + 明文提示）、`serialPage`、`tcpPage`。
+  五个协议页本身都在 `internal/ui/dialogs_pages.go`：`shellPage`（程序/参数/目录）、`sshPage`（名称/主机/端口/颜色/分组/标签/描述/SFTP/隧道/凭据，telnet 复用但只留名称/主机/端口/颜色/分组/标签/描述 + 明文提示）、`serialPage`、`tcpPage`。
 
 ### 指针与滚轮
 

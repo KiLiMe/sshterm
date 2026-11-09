@@ -7,11 +7,15 @@
 | `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
 | `internal/app/run.go` | 168 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
-| `internal/app/actions.go` | 702 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；`Submit` 拆成 `hostFromForm`/`keepSecret`/`saveHost` |
+| `internal/app/actions.go` | 265 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；表单在 `actions_form.go`、主题与设置在 `actions_config.go` |
+| `internal/app/actions_form.go` | 235 | 表单那一半：`CloseForm`/`clearFormErr`/`failForm`（失败时切到字段所在的页）、`Submit`/`hostFromForm`/`formBasics`/`formKind`/`formAddress`、`keepSecret`/`saveHost` |
+| `internal/app/actions_config.go` | 224 | 主题与配置：`Palette`/`TerminalPalette`/`RememberUI`（`sameChrome` 比过相同就跳过）/`SaveSettings`/`applyLook`/`SetLang`/`wantsPassword` |
 | `internal/app/api.go` | 380 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
 | `internal/app/api_*.go` | 55/163/252/174/223/113/85/66/40/48/445 | 66 个工具按域分文件（上列数字依次是 ui/hosts/sessions/layout/files/tunnel/snippets/triggers/history/vault/windowtools）：layout 里含 workspace 与 panel，windowtools 里含 settings、menu、dialog、form |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
-| `internal/app/ssh.go` | 529 | `~/.ssh/config`（`sshAliases`/`sshImport` 供导入用）、拨号、host key、ProxyJump |
+| `internal/app/ssh.go` | 237 | `config`/`sshConn` 与拨号（`dial`/`dialClient`/`ptyTerm`/`algorithmList`/`checkAlgorithms`/`addr`）；`~/.ssh/config` 在 `sshconfig.go`、认证与 host key 在 `sshauth.go` |
+| `internal/app/sshconfig.go` | 165 | `~/.ssh/config`：`sshAliases`/`sshImport`（别名当名字、`sshFile` 可替换）、`sshConfig`/`sshValue`/`jumpHost`/`expandTokens` |
+| `internal/app/sshauth.go` | 147 | 认证与 host key：`authMethods`/`keyFile`/`expandHome`、`hostKeyCallback`/`unknownHostKey`（`Trust`） |
 | `internal/app/conn.go` | 448 | 把 session 接到真实终端与连接上（`start` = `buildTerm` + 加 tab），telnet/serial/tcp/shell 四个分支，`shellCommandOf`/`splitArgs` |
 | `internal/app/telnet.go` | 142 | 纯 telnet：`telnetConn` 拒绝选项、转义 0xFF、`connectTelnet` |
 | `internal/app/tcp.go` | 31 | 裸 TCP：`connectTCP`（`net.DialTimeout`，20s），连不上就 `errorConn(err)` |
@@ -32,8 +36,11 @@
 | `internal/app/startup.go` | 210 | 启动方式、上次的 tab、工作区的存与恢复 |
 | `internal/app/store.go` | 46 | hosts/settings 的读写包装 |
 | `internal/layout/layout.go` | 232 | 折分树：分割/删除/归一化/克隆，JSON 即存盘格式 |
-| `internal/ui/ui.go` | 772 | State/Actions/Form/Ask、面板的过滤排序（筛选也匹配 `Host.Tags`）、`GroupPath`/`groupTree` |
-| `internal/ui/view.go` | 585 | 一帧的全部布局（`nodeView` 递归画折分树）；`tabStrip(c, i, extra...)`/`tab` 画方角分段标签（设置的卡是 `extra`），`tab` 与 `tabMenu` 分开；`findBar`/`closeFind` 是终端的查找条 |
+| `internal/ui/ui.go` | 536 | State（每帧重置的字段也在这里）/Actions/Form/Ask、会话的便捷访问器、`takeKeys`、`View`；面板数据在 `ui_hosts.go`、落盘名字在 `ui_names.go` |
+| `internal/ui/ui_hosts.go` | 198 | 面板的数据：`HostsIn`（每帧要，按 query/排序/主机数/`InvalidateHosts` 缓存）、`hasTag`、`GroupPath`、`GroupChoices`/`UngroupHosts`、`groupNode`/`groupTree` |
+| `internal/ui/ui_names.go` | 69 | 落盘名字：`DockName`/`ViewName`/`ParseView`/`RailSlotName`/`RailSlotFromName` |
+| `internal/ui/view.go` | 318 | 一帧的全部布局（`nodeView` 递归画折分树、`paneView` 的 1px 框、`findBar`/`closeFind` 是终端的查找条）；标签条在 `tabs.go` |
+| `internal/ui/tabs.go` | 276 | 标签条：`tabBy`/`tabStrip`/`tabMenu`/`tab`（方角分段、中键关页、拖换位）、`tabDrag` |
 | `internal/ui/palette.go` | 174 | 命令面板：`commands()` 一张带 `group` 的表、`paletteHits()` 按小写子串过滤、`palette()` 用 `Modal` 画 8 行 `listRow`（跟随选中项滚动、每组一条组名），`openPalette`/`runPalette` |
 | `internal/app/search.go` | 180 | 内容搜索的走目录与 `filterTypes` |
 | `internal/ui/searchPanel.go` | 77 | 搜索卡与结果行 |
@@ -47,10 +54,15 @@
 | `internal/ui/files.go` | 211 | 文件视图：路径条、搜索框、条目行、上传按钮 |
 | `internal/ui/transfer.go` | 86 | 传输队列：最近四行进度、在飞的每行一个 ✕、多出来的报「还有 N 个」 |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 60/59/41 | 面板的三个列表视图 |
-| `internal/ui/dialogs.go` | 820 | 连接/管理/关于/密码/主机密钥对话框、五个协议页（`sshPage`/`shellPage`/`serialPage`/`tcpPage`）、标签 chips |
+| `internal/ui/dialogs.go` | 334 | 对话框的窗口骨架与左树：`DialogView`/`dialogBody`/`dialogBar`/`dialogTabs`/`dialogTree`/`dialogFooter`、`manageDialog`、`fieldErr`；协议页在 `dialogs_pages.go`，问一句的卡在 `dialogs_ask.go` |
+| `internal/ui/dialogs_pages.go` | 397 | 五个协议页与它们的共用字段：`sshPage`/`shellPage`/`serialPage`/`tcpPage`、`nameField`/`nameHostPort`/`colorGroup`/`descriptionField`/`tagsField`/`algorithmFields`、`dialogPage`/`ChooseTab`/`TabPort` |
+| `internal/ui/dialogs_ask.go` | 79 | 问一句的三张卡：`vaultDialog`/`submitVault`/`passwordNote`、`aboutDialog` |
 | `internal/ui/settings.go` | 340 | 设置页：左栏分区、六张卡（启动/语言/主题/重连/终端/日志）与取消/应用/确定 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 408/303/439/98 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏（视图菜单三条：`Panel`/`Theme`/`Terminal theme`）、标题栏 |
-| `internal/session/session.go` | 864 | Pane/Tab/Set 模型（窗格 ≤ 4、树排布、快照）与 Terminal 接口 |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 408/303/240/98 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏（视图菜单三条：`Panel`/`Theme`/`Terminal theme`）、标题栏；菜单的 canvas 在 `menu_draw.go` |
+| `internal/ui/menu_draw.go` | 200 | 菜单的画法：`menuPopup`/`drawMenu`/`menuPressKeys`/`menuRow`/`menuBeside`/`besideRow`（子菜单是主面板的兄弟，不能放 Children） |
+| `internal/session/session.go` | 329 | `Terminal` 接口与 `Session`（一个 tab：标题、重连、钉住、尺寸） |
+| `internal/session/pane.go` | 42 | `MaxPanes = 4` 与 `Pane` 的 `At`/`Add`/`Show` |
+| `internal/session/set.go` | 495 | `Set` 的全量：增/切/关/拆/合、`PrunePanes`、`Snapshot`/`Restore` |
 | `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 256/171/55/66 | hosts.json（含 shell host 与 tags）、settings.json（含 `palette`/`font`/`termTheme` 与界面配置 `ui`）、workspace.json、DPAPI |
 | `internal/store/dark_windows.go` | 61 | `SystemDarkMode()`：读系统明暗（advapi32，缓存 2 秒），「跟随系统」的主题靠它 |
 | `internal/store/file.go` | 50 | `dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |

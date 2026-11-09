@@ -15,7 +15,7 @@ internal/session -> {store, i18n}                     # 只认 Terminal 接口 (
 internal/store, internal/i18n -> 无内部依赖
 ```
 
-`internal/ui` 要关窗口、重连、弹对话框，一律调 `ui.State.Act`（`ui.Actions` 接口，`internal/ui/ui.go`），实现在 `internal/app/actions.go`。这是项目唯一的分层缝，别绕过。
+`internal/ui` 要关窗口、重连、弹对话框，一律调 `ui.State.Act`（`ui.Actions` 接口，`internal/ui/ui.go`），实现在 `internal/app/actions*.go`。这是项目唯一的分层缝，别绕过。
 
 `internal/layout` 谁都能 import，它不 import 任何内部包：折分树是纯数据（`Node` 的 JSON 就是存盘格式）。`internal/store` 因此可以存工作区形状，`internal/session` 可以把它当成窗格的排布。
 
@@ -45,7 +45,7 @@ internal/store, internal/i18n -> 无内部依赖
 
 ## 验证
 
-- `go vet ./...` + `go test ./...`（172 个测试）。
+- `go vet ./...` + `go test ./...`（174 个测试）。
 - 改 UI 必须 `-mcp` 起窗口，`ui.state` 看结构 + `ui.capture` 截图核像素；四层验证法与命令在 `docs/testing.md`。
 
 ## 文档索引
