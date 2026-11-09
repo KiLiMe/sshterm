@@ -5,6 +5,9 @@
 | 路径 | 行数 | 干什么 |
 | --- | --- | --- |
 | `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
+| `cmd/toolsmd/main.go` | 48 | 把 `app.ToolsMarkdown()` 写进 `docs/api-tools.md` 的两条标记之间；工具表只由它生成 |
+| `internal/app/docs.go` | 41 | `ToolsMarkdown()` 与两条标记：66 个工具的表（名字/线程/做什么）由注册表直接拼出来 |
+| `scripts/smoke.ps1` | 80 | 一键自检：临时 `APPDATA`、`go build`、起窗口、等 `/health`、打 `ui.state`、`ui.capture`、关掉 |
 | `internal/app/run.go` | 168 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
 | `internal/app/actions.go` | 265 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；表单在 `actions_form.go`、主题与设置在 `actions_config.go` |

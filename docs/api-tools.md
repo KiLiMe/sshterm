@@ -5,17 +5,20 @@
 `-mcp 127.0.0.1:7337` 起 HTTP：`GET /health`、`GET /tools`、`POST /call`、`POST /mcp`（JSON-RPC 2.0，protocolVersion `2025-06-18`）；`-mcp-stdio` 是行分隔 JSON-RPC。
 
 - 工具表：`internal/app/api.go` 的 `var tools []tool`；每个 tool 有 `name/desc/schema/offThread/fn`（`internal/app/api.go` 的 `type tool`）。
-- `offThread: true` 的只有 6 个：`ui.capture`、`files.open`、`files.search`、`files.grep`、`files.download`、`files.upload`——它们在窗口线程外跑，因为要等窗口线程（`a.Do` 把请求交过去再等）。
 - 其余经 `a.onUI`（`internal/app/api.go`）在 UI 线程执行并**等界面追上**才返回，所以 `ui.state` 一定看得见上一次调用的效果；5 秒不答报 `the window did not answer in five seconds`。
 - `ui.state` 顶层还有 `layout`、`files`、`transfers`（队列，最老在前，最多 20 条）、`transfer`（最后一条，旧脚本仍能用）、`broadcast`、`snippets`、`triggers`、`history`、`dialog_tab`。
 - `ui.state` 的 `panes[]` 带 `id`（`p1`…），顶层 `layout` 是整棵树；`layout.split` 的 `pane` 认 id 或下标，缺省是聚焦窗格；多于两个窗格时 `split` 答 `custom`。
 - `sessions.list` 的 `id` 是 tab 的 key，`profile` 是面板入口；`sessions.open` 带 `"new": true` 再开一个；`close/focus/input/read/clear` 认 key，也认入口（落到它的第一个 tab）。
 - 无鉴权，只听 loopback；flag 一开，本机任何程序都能驱动窗口。
 
-## 工具表（66 个，按注册顺序）
+## 工具表（按注册顺序）
 
 > 注册表是 `internal/app/api.go` 的 `var tools = joinTools(…)`，按域拆成 11 个 `api_*.go`。
-> 本表由程序生成：`go run ./cmd/sshterm -mcp 127.0.0.1:7337` 后 `GET /tools`；改了工具就重跑一次，别手改。
+> 本表由 `go run ./cmd/toolsmd -write docs/api-tools.md` 生成，改了工具就重跑一次，别手改；
+> `internal/app/docs_test.go` 会对不上就失败。
+
+<!-- tools:start -->
+共 66 个工具；`offThread: true` 的 6 个：`ui.capture`、`files.open`、`files.search`、`files.grep`、`files.download`、`files.upload`——它们要等窗口线程，所以跑在窗口线程外（`a.Do` 把请求交过去再等）。
 
 | 工具 | 线程 | 做什么 |
 | --- | --- | --- |
@@ -85,3 +88,4 @@
 | `dialog.close` | ui | Closes the dialog open, if any. |
 | `form.fill` | ui | Fills the connection form's fields, as typing into it does. |
 | `form.submit` | ui | Presses Connect on the connection form, saving and opening the host. |
+<!-- tools:end -->

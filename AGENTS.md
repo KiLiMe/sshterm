@@ -6,10 +6,19 @@
 
 Go + [mygo](https://github.com/egoist/mygo) v0.8.3 的原生窗口 SSH 客户端；终端仿真是 mygo 的 terminal 插件（Ghostty 的 libghostty-vt）；无 webview、无 cgo。模块名 `sshterm`，Go 1.27.3。
 
+## 命令
+
+- `go run ./cmd/sshterm`（按 settings 的启动方式）；`-host h -user u -key ~/.ssh/id_ed25519` 直连；`-capture x.png` 截一张就退；`-mcp 127.0.0.1:7337` 起控制接口（`-mcp-stdio` 走 stdio，flag 全表在 `cmd/sshterm/main.go`）。
+- `go test ./...`、`go vet ./...`。
+- `pwsh -File scripts/smoke.ps1`：临时 APPDATA 起窗口、打 `ui.state`、截 `tmp_smoke/smoke.png`、收工 kill；改 UI 后的第一件事。
+- `go run ./cmd/toolsmd -write docs/api-tools.md`：动了控制工具就重生成那张表（`internal/app/docs_test.go` 会盯着）。
+
+`go tool mygo build` 产出 `build/`（自带 `-H windowsgui`，`mygo.json` 里有 name/identifier/version）；本地发行用 `go build -ldflags "-H=windowsgui" -o sshterm.exe ./cmd/sshterm`。`go run` 必然带 console，它是开发时看日志用的。
+
 ## 依赖方向（硬规则，违反即循环导入）
 
 ```
-cmd/sshterm -> internal/app -> {internal/ui, internal/session, internal/store, internal/i18n}
+cmd/sshterm, cmd/toolsmd -> internal/app -> {internal/ui, internal/session, internal/store, internal/i18n}
 internal/ui      -> {session, store, i18n, mygo/ui}   # 不 import app
 internal/session -> {store, i18n}                     # 只认 Terminal 接口 (`internal/session/session.go`)
 internal/store, internal/i18n -> 无内部依赖
@@ -45,8 +54,8 @@ internal/store, internal/i18n -> 无内部依赖
 
 ## 验证
 
-- `go vet ./...` + `go test ./...`（174 个测试）。
-- 改 UI 必须 `-mcp` 起窗口，`ui.state` 看结构 + `ui.capture` 截图核像素；四层验证法与命令在 `docs/testing.md`。
+- `go vet ./...` + `go test ./...`（175 个测试）。
+- 改 UI 先跑 `pwsh -File scripts/smoke.ps1`：它起临时窗口、打 `ui.state`、截一张 `tmp_smoke/smoke.png` 再关掉。四层验证法与手做步骤在 `docs/testing.md`。
 
 ## 文档索引
 

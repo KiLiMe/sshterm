@@ -4,7 +4,7 @@
 
 ## 测试现状
 
-`go test ./...` 绿，**174 个测试、33 个测试文件**：
+`go test ./...` 绿，**175 个测试、34 个测试文件**：
 
 - `internal/ui/find_test.go`（1 个）：`TestTheFindFieldOutlivesThePass`——连续画三帧并每帧问 `SearchField.FocusWithin(c)`，守的是「`State` 里存 `Element` 会 panic、必须用 `Handle`」。
 - **文件搜索窗**：文件视图标题右边的放大镜（或工具 `files.find`）打开一张卡（`internal/ui/searchPanel.go` 的 `searchPanelView`）：两行——查询、要走的目录、类型、✕；「区分大小写 / 包含隐藏 / 搜索」。`Act.RunSearch()`（`internal/app/search.go`）在窗口线程外走目录，把 `[]store.SearchHit{Path,Line,Text}` 交回来；`searchContents` 复用名字搜索的预算（4 层、3000 个文件）并只读 4 MB 以内的文件，`filterTypes` 认 `*`、`*.go`、`*.log`、`*/*.log`、`go`。
@@ -51,6 +51,9 @@
 - `internal/ui/session_test.go`（2 个）：`会话设置` 对话框——四个字段（终端路径/终端参数/工作目录/标签）与 `确定` 交给 `Act.SaveSession`；`addSessionTag` 去空白与大小写重复。
 - `internal/ui/themes_test.go`（6 个）：`TestEveryFamilyHasBothLooks`（每个家族两套、key 不重、`theme.Dark` 与 `-dark` 后缀一致）、`TestTheWindowThemeFollowsTheKey`（`nord-dark`/`nord-light` 各取对的那套；空名与未知名都返回 nil，让 mygo 自己的主题跟着系统走）、`TestTheThemeMenuTicksTheOneInUse`（`gruvbox-dark` 时恰好一行勾着、是 radio、跑一下把 `Act.Palette` 收到 `gruvbox-dark`，`Default` 行收到空串）、`TestTheTerminalHasAPaletteOfItsOwn`（终端与窗口各勾各的，`nord-dark` 与 `github-dark` 互不影响，首项把 `Act.TerminalPalette` 收到空串）。
 - `internal/ui/tab_test.go`（2 个）：`TestOnlyTheTabInFrontCarriesTheCloseButton`（两个 shell tab 的 `Tester` 里 `T("Close")` 恰好一次，`one`/`two`/`T("All tabs")` 都在）、`TestTheTabListGoesToTheTabPicked`（点 `▾` 后 `tt.Menu()` 的标签里有 `one`、`two`；`Tester.Menu()` 返回 `[]string`）。
+- `internal/app/docs_test.go`（1 个）：`TestTheToolTableIsTheOneTheWindowAnswers`——把 `docs/api-tools.md` 两条标记之间的内容与 `app.ToolsMarkdown()` 逐字比，不相等就失败并让你跑 `go run ./cmd/toolsmd -write docs/api-tools.md`（生成的东西必须真是生成的）。
+- `internal/i18n/i18n_test.go`（1 个）：`TestEveryLabelHasAChinese`——全树扫 `T("…")` 字面量，漏翻就按名字失败；白名单 `Disconnected`/`SOCKS5`/`host`。
+- `internal/ui/hosts_cache_test.go`（1 个）：`TestTheHostListIsKeptUntilTheHostsChange`——同一问题给同一块内存、改查询立刻生效、加主机不用招呼、改名要 `InvalidateHosts()`。
 - `internal/ui/palette_key_test.go`（1 个）：`TestCtrlShiftPOpensThePalette` 用 900×600 的 `Tester` 画整个 `st.view(c)`，`tt.Key(ui.Ctrl|ui.Shift, ui.KeyP)` 之后 `PaletteOpen` 为真——全局快捷键登记在 `view()` 末尾。
 
 **UI 布局没有单测**，只能靠 `-mcp` + `ui.capture` 截图 + `ui.state` 结构。改动布局必须截图核一遍；**但可点的控件（菜单、子菜单、行）能测**，`myui.NewTester(...).Click/Move/HasText/Find` 不需要桌面。设置页也有一个：`internal/ui/settings_ui_test.go` 的 `TestSettingsPagePicksASection`（`idle` 需要 `VaultLocked()`，安全页会问它）在 860×560 的 `Tester` 里点 `Security` 那一行，验 `SettingsSection` 跟着变。
@@ -59,7 +62,7 @@
 
 | 层 | 工具 | 适合什么 |
 | --- | --- | --- |
-| 单测 | `go test ./...`（174 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、传输账本、SOCKS5、`ssh_config` 解析 |
+| 单测 | `go test ./...`（175 个） | 纯数据：layout 树、session 模型、store 往返、面板过滤/分组树、传输账本、SOCKS5、`ssh_config` 解析 |
 | UI 单测 | `myui.NewTester(func(c){…}, w, h)` + `Click/Move/HasText/Find/Texts/Menu` | 菜单、子菜单、可点的行（`internal/ui/menu_test.go` 是模板） |
 | 结构 + 像素 | `-mcp 127.0.0.1:7337`：`ui.state` 看结构、`ui.capture` 看像素 | 布局、停靠、空态、翻译漏翻 |
 | 真窗口 | `SetProcessDPIAware` + `SetCursorPos`/`mouse_event` + 全屏抓图 | 原生弹出菜单（`ContextMenu`）、原生文件对话框 |
@@ -67,6 +70,9 @@
 
 ## 改 UI 后的标准验证流程（无桌面也能跑）
 
+一键：`pwsh -File scripts/smoke.ps1` —— 它把 `APPDATA` 指到 `tmp_smoke/appdata`（不碰真实的 hosts/settings）、`go build` 到 `tmp_smoke/`、起窗口、等 `/health`、打 `ui.state`（打印 panes/tabs/panel）、`ui.capture` 到 `tmp_smoke/smoke.png`，最后停掉进程并删掉临时 APPDATA；成功是 `smoke: ok` 与退出码 0，失败走退出码 1。`-Port 7444` 换端口，`-Keep` 留着临时目录看落盘文件。
+
+手做（脚本坏了，或要看别的工具）：
 1. 把 `$env:APPDATA` 指到临时目录，别动真实的 hosts/settings。
 2. 后台起 `go run ./cmd/sshterm -mcp 127.0.0.1:7337`。
 3. `Invoke-RestMethod http://127.0.0.1:7337/call -Method Post -ContentType application/json -Body '{"name":"ui.state","arguments":{}}'`
