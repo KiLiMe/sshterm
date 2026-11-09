@@ -79,16 +79,17 @@
 > 「界面像 IDE，带有标签页、可分割窗格、会话树和文件浏览器，布局可保存。」
 
 - [x] 标签页、可分割窗格、布局保存
-- [x] 本地终端可保存成 host（程序/参数/工作目录/标签，见 AGENTS.md「本地终端也是一种 host」）
+- [x] 本地终端可保存成 host（程序/参数/工作目录/标签，见 `docs/protocols.md`「本地终端也是一种 host」）
 - [ ] 标签栏与按标签分组：`Host.Tags` 目前只参与筛选
 - [x] 文件浏览器（面板文件视图）
-- [x] 3.1 会话树 — `Host.Group` 用 `>` 分层（`prod>web`），`panel.go` 的
+- [x] 3.1 会话树 — `Host.Group` 用 `>` 分层（`prod>web`），`internal/ui/panel.go` 的
       `groupRows` 递归画、`State.Collapsed` 折叠、组菜单与 `hosts.move`
       归类（`148ea2d`、`cf52fc8`）；**还差拖拽归类**，数据侧仍是字符串
 - [ ] 3.2 布局预设 — 保存若干份 `layout.Node`，`layout.split` 之上加
       `layouts.list/save/apply`
-- [x] 3.3 标签页颜色 — 右键 tab 的「标签页颜色」（`sessions.colour`，写回
-      hosts.json）；**改名还没做**
+- [x] 3.3 标签页颜色与改名 — 右键 tab 的「标签页颜色」（`sessions.colour`，写回
+      hosts.json）与「重命名…」（`internal/ui/rename.go`、`Act.OpenRename`/`SaveRename`、
+      `sessions.rename`；名字只在内存里，不落盘）
 
 验收：新建一个「生产」分组，把三台机器拖进去，折叠后只剩一行。
 
@@ -123,15 +124,16 @@
 ## 阶段 5：打磨
 
 - [x] 记住窗口大小与位置 — 不用写：mygo 的 `WindowOptions.StateKey: "main"`
-      自己记（`internal/app/run.go:72`），落 `%AppData%\sshterm\window-state.json`
+      自己记（`internal/app/run.go` 的 `StateKey: "main"`），落 `%AppData%\sshterm\window-state.json`
       （`main` 与 `connection-dialog` 两条，含最大化状态）
 - [x] **字体、字号、行高、配色** — 设置→常规→终端（`settings.json` 的 `font`/`fontSize`/`lineHeight`/`termTheme`；`App.applyLook()` 对已开的终端立即生效）；窗口的字体仍是 mygo 的默认，只换了终端
-- [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外加 `Default`（跟系统）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`。**终端默认跟着窗口主题，也可另选一套**：`ui.TerminalTheme(key)` 给出同家族的背景/前景/光标与十六色（`ansi` 表）；`视图 → 终端主题 ▸` 与设置里的「终端配色」写 `settings.json` 的 `termPalette`（首项「跟随窗口主题」= 空），`termLook()` 的优先级是 `termPalette` → `termTheme` 三档 → 窗口的 `palette`，`Act.Palette`/`Act.TerminalPalette` 都即时 `applyLook()`
+- [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外加 `Default`（跟系统）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`。
+  **终端默认跟着窗口主题，也可另选一套**：`ui.TerminalTheme(key)` 给出同家族的背景/前景/光标与十六色（`ansi` 表）；`视图 → 终端主题 ▸` 与设置里的「终端配色」写 `settings.json` 的 `termPalette`（首项「跟随窗口主题」= 空），`termLook()` 的优先级是 `termPalette` → `termTheme` 三档 → 窗口的 `palette`，`Act.Palette`/`Act.TerminalPalette` 都即时 `applyLook()`
       **没做**：自定义主题（用户自备 JSON）
 - [x] **界面配置保存** — 面板的位置与开关、面板的视图、轨道上关掉的按钮存进 `settings.json` 的 `ui`（`App.RememberUI()` 在每次工具调用后与关窗时写，UI 改动调 `st.rememberChrome()`），启动时 `newApp` 回灌；主题与字体本来就在 `settings.json`
 - [x] **响铃开关** — `settings.json` 的 `bell`（空/`sound`，`none` 静音），`buildTerm` 的 `terminal.Options.OnBell` → `a.Do` → `ringBell()`（`user32!MessageBeep`，无 cgo）；设置 → 常规 → 终端 → 响铃
 - [x] **会话日志** — `settings.json` 的 `log`/`logDir`（空则 `%AppData%\sshterm\logs`），`buildTerm` 把 `Conn` 包进 `internal/app/log.go` 的 `logConn`（在 relay 外面，广播写出去的不记），每会话一个 `名字-yyyymmdd-hhmmss.log`；本地 shell 没有可读管道，不记
-- [ ] 快捷键表与自定义（现在散在 `menu.go` 与 `view.go`）
+- [ ] 快捷键表与自定义（现在散在 `internal/ui/menu.go` 与 `internal/ui/view.go`）
 - [ ] 多窗口（现在是单实例单窗口，`State` 全局单例）
 - [ ] 首次启动的引导（现在直接空窗口）
 
@@ -146,4 +148,4 @@
 5. 4.1 ssh-agent（半天，解锁一批现有功能）
 6. 其余按需
 
-每完成一项，在 `AGENTS.md` 的代码地图与工具表里同步，别让它腐。
+每完成一项，在 `docs/code-map.md`（代码地图）与 `docs/api-tools.md`（工具表）里同步，别让它腐。

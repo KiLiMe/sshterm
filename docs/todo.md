@@ -14,8 +14,8 @@
 - 症状：在 `relayConn.Write` 里拦 `0x09` 不生效——`sessions.input "\t"`
   之后输入行凭空多出几个字符（`uname` → `ere`，`echo comp` →
   `n-hello`），`log.Printf` 一次都没打印。
-- 已知事实：
-  - `sessions.input` 走 `s.Term.Send([]byte(text))`（`internal/app/api.go:296`）
+- 已知事实（下面 mygo 的行号是 v0.7.4 时记的，升到 v0.8.3 后行号变了、符号没变）：
+  - `sessions.input` 走 `s.Term.Send([]byte(text))`（`internal/app/api_sessions.go` 的 `sessions.input`）
   - `Terminal.Send` 是 `t.in.push(...)`（`mygo@v0.7.4/plugins/terminal/terminal.go:1062`），
     队列线程 `inputQueue.run` 把每项写进 `t.src`
   - `t.src = opts.Conn`（同文件 `terminal.go:654`），理论上是我们的
@@ -35,11 +35,13 @@
 没有按标签分组、没有标签栏、没有自动补全。下一步：管理对话框里列出全部
 标签（点击即筛选）、面板加一行"活跃的标签"，再考虑保存成"会话组"。
 
-### 3. 保存的 shell host 与临时 shell 各管各的
+### 3. 左轨 `</>` 与保存的壳主机是两套
 
-左轨 `</>` 与面板的 cmd/powershell 三条仍是硬编码（`internal/ui/panel.go`
-的 `shells`），不进 hosts.json；保存的 shell host 只能从面板与对话框进。
-合并的办法：把三条固定项改成"用过的 shell"记录，或干脆删掉、只留面板。
+面板里的 `Local shell`/`cmd.exe`/`powershell.exe` 已是普通 host（`seedShellHosts`
+落进 hosts.json 的 `Shell` 组，可改名/移动/删除）；只有左轨 `</>`
+（`Act.OpenLocal`，host 只有 `Shell` 字段、id 是 `local`）仍是"临时开一个"、不进 hosts.json，
+参数走 `a.localOptions()`。要不要把左轨那个也改成"复制 `Local shell`"是待定项——
+现在两套并存，用户看不出区别，但删掉 `Local shell` 之后左轨还能开。
 
 ### 4. 文件视图不跟外部变化
 
@@ -72,19 +74,19 @@
 | 串口没有流控 | `go.bug.st/serial` v1.8.0 的 `serial.Mode` 没有流控字段（数据位/校验/停止位都有），要流控得换 `x/sys` 自己开串口 | `internal/app/serial.go` 的 `dialSerial` |
 | 没开保管库时密码用 DPAPI | Windows 账户绑定，换账户读不出 | `internal/store/secret_windows.go` |
 | 主密码只在内存里 | 关窗即失效，每次启动都要输 | `internal/app/vault.go` |
-| 历史 500 行上限、文件搜索深度 4 / 300 命中 / 3000 次访问 | 硬编码，够用但不可调 | `history.go` `historyMax`、`files.go` `searchMax`/`searchDepth`/`searchVisit` |
-| 中文漏翻会显示英文 | 故意的：`i18n.go` 查不到就返回原文 | `internal/i18n/i18n.go` |
+| 历史 500 行上限、文件搜索深度 4 / 300 命中 / 3000 次访问 | 硬编码，够用但不可调 | `internal/app/history.go` `historyMax`、`internal/app/files.go` `searchMax`/`searchDepth`/`searchVisit` |
+| 中文漏翻会显示英文 | 故意的：`internal/i18n/i18n.go` 查不到就返回原文 | `internal/i18n/i18n.go` |
 | 命令面板的搜索框在真窗口里要点击后才过滤（不是 bug，是输入法的合成文字） | 键盘打字时屏幕上显示的是 IME 的 marked text，绑定值要等合成提交（空格/回车）或粘贴才更新：`Set-Clipboard "设置后台"` + Ctrl+V 立刻写进 `panel.query`，打 `a`/`b` 再按空格则一次性得到「设置后台阿布」。`myui.Tester` 的 `tt.Type` 直接改绑定值，所以单测看不出这件事。结论：绑定与过滤逻辑没问题，真窗口里用粘贴或提交后的合成文字即可；写 UI 自动化时别用 `keybd_event` 打字母去断言 `query` | `internal/ui/palette.go` 的 `palette`、`internal/ui/ui.go` 的 `takeKeys` |
-| 终端调色板只搬颜色的一部分 | `themes.go` 的 `ansi` 只按家族名给 16 色，没有把窗口主题的 `Surface`/`Border` 也搬到终端（终端只看背景/前景/光标/选择）；终端可独立选（`termPalette`）但仍是这九套 | `internal/ui/themes.go`、`internal/app/conn.go` 的 `termLook` |
-| 面板一次只能看一个视图 | `PanelView` 是单值 | `internal/ui/ui.go` |
+| 终端调色板只搬颜色的一部分 | `internal/ui/themes.go` 的 `ansi` 只按家族名给 16 色，没有把窗口主题的 `Surface`/`Border` 也搬到终端（终端只看背景/前景/光标/选择）；终端可独立选（`termPalette`）但仍是这九套 | `internal/ui/themes.go`、`internal/app/conn.go` 的 `termLook` |
 
 ---
 
 ## 三、技术债
 
-- ~~`internal/app/api.go` 1457 行、52 个工具挤在一个 `var tools []tool`~~：已拆成 11 个 `api_*.go`（每个域一个文件），`api.go` 只剩 370 行注册表与辅助；`internal/ui/dialogs.go` 也从 977 行减到 752 行（设置页搬去 `internal/ui/settings.go`）。剩的长函数：`internal/app/mcp.go` 的 `serveMCP` 76 行、`internal/ui/menu.go` 的 `menuPopup` 75 行、`internal/app/files.go` 的 `searchTree` 75 行、`internal/app/conn.go` 的 `connect` 68 行、`internal/ui/panel.go` 的 `hostRow` 67 / `panel` 64 行。
-- **UI 布局没有单测**：只能 `-mcp` + `ui.capture` 截图核。每次改布局都要
-  重跑一次截图，这是当前的验收手段，别偷懒。
+- ~~`internal/app/api.go` 1457 行、52 个工具挤在一个 `var tools []tool`~~：已拆成 11 个 `api_*.go`（每个域一个文件），`internal/app/api.go` 只剩 370 行注册表与辅助；`internal/ui/dialogs.go` 也从 977 行减到 752 行（设置页搬去 `internal/ui/settings.go`）。
+  剩的长函数：`internal/app/mcp.go` 的 `serveMCP` 76 行、`internal/ui/menu.go` 的 `menuPopup` 75 行、`internal/app/files.go` 的 `searchTree` 75 行、`internal/app/conn.go` 的 `connect` 68 行、`internal/ui/panel.go` 的 `hostRow` 67 / `panel` 64 行。
+- **UI 布局没有单测**：只能 `-mcp` + `ui.capture` 截图核（四层验证法见
+  `docs/testing.md`）。每次改布局都要重跑一次截图，这是当前的验收手段，别偷懒。
 - `i18n` 是手工 map，漏一条不报警（规则：新增文案必须同时进 map）。
 - 状态既在 `App` 又在 `ui.State`：`Reconnect`/`Complete` 这类「指针设置
   + 复选框」的双份是历史包袱，`Complete` 那条已经删掉了，剩下的
@@ -104,12 +106,12 @@
 ## 五、基线（改动前后对照用）
 
 ```pwsh
-go test ./...                    # 138 个测试，全绿
+go test ./...                    # 172 个测试，全绿
 go build ./...                   # 无警告
 go vet ./...                     # 干净
 ```
 
-- 内部依赖方向见 `AGENTS.md`，违反即循环导入。
-- 控制接口 52 个工具，`GET /tools` 列出。
+- 内部依赖方向见 `AGENTS.md`，违反即循环导入；分层与不变量在 `docs/architecture.md`。
+- 控制接口 66 个工具，`GET /tools` 列出；工具表见 `docs/api-tools.md`。
 - 无桌面验证流程：`$env:APPDATA` 指到 `tmp_*` 目录 → 起
   `-mcp 127.0.0.1:7337` → `POST /call` → `ui.capture` 看像素。
