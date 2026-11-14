@@ -13,11 +13,14 @@
 7. 提交信息风格：`sshterm: <小写描述短语>`，空行后分段讲行为变化与修掉的 bug。
 8. 版本用**语义化版本**，不用日历版本：`X.Y.Z`——不兼容改动升 X、兼容新增升 Y、修 bug 升 Z，高位升时低位归零；预发布加 `-alpha`/`-beta`/`-rc`，构建信息用 `+` 且不参与比较；`0.y.z` 是初始开发期。版本号的唯一来源是 `internal/app/version.go` 的 `Version`，`mygo.json` 的 `version` 是给打包器的副本（`internal/app/version_test.go` 盯着两者一致）；发布打 `vX.Y.Z` 标签。
 
+9. 结构性的决定写进 `docs/decisions.md` 的 ADR（编号 + 状态 + 背景 + 决定 + 后果），一条决定一段，不改旧编号；改了行为就同时改 `docs/architecture.md` 与相关 ADR 的「后果」，别让文档各说各话。
+
 ## 路径
 
 | 路径 | 什么时候读 |
 | --- | --- |
 | `docs/commands.md` | 跑、测、自检、发行：命令全表 |
+| `docs/decisions.md` | 改结构、换依赖、动打包之前：为什么是现在这样（ADR） |
 | `docs/architecture.md` | 改任何结构前：依赖方向、核心不变量、落盘与保管库 |
 | `docs/code-map.md` | 找代码在哪（含行数） |
 | `docs/api-tools.md` | 用/改控制接口：66 个工具的表由程序生成 |

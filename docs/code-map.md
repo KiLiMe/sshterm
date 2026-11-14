@@ -6,8 +6,12 @@
 | --- | --- | --- |
 | `cmd/sshterm/main.go` | 28 | flag 解析，调 `app.Run` |
 | `cmd/toolsmd/main.go` | 48 | 把 `app.ToolsMarkdown()` 写进 `docs/api-tools.md` 的两条标记之间；工具表只由它生成 |
+| `resources/icon.png` + `LICENSE` | 二进制 / 21 | 图标（由 `tools/genicon` 画出）与 MIT 许可证；`mygo.json` 的 `resources` 让它们被拷到 exe 旁边 |
+| `tools/genicon/main.go` | 133 | 画 `resources/icon.png`：超采样 4× 的圆角方块 + `>` + 光标块；改图标就改它再重跑 |
+| `.github/workflows/ci.yml` | 66 | CI：gofmt/vet/`test -race`（ubuntu）+ vet/test（windows）；单个 job 文件，打包不在里面 |
 | `internal/app/docs.go` | 41 | `ToolsMarkdown()` 与两条标记：66 个工具的表（名字/线程/做什么）由注册表直接拼出来 |
 | `scripts/smoke.ps1` | 80 | 一键自检：临时 `APPDATA`、`go build`、起窗口、等 `/health`、打 `ui.state`、`ui.capture`、关掉 |
+| `scripts/build.ps1` | 110 | 唯一的打包入口：`-Test`/`-Clean`/`-Package`/`-Version`；断言两处版本一致，打包后读回 exe 的 `FileVersion` |
 | `internal/app/run.go` | 168 | 组装 State/App，开主窗口，`-capture` 截图 |
 | `internal/app/app.go` | 187 | App：UI 线程调度、标题同步、模态对话框窗口、各功能的锁 |
 | `internal/app/actions.go` | 265 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；表单在 `actions_form.go`、主题与设置在 `actions_config.go` |
@@ -26,7 +30,7 @@
 | `internal/app/serial.go` | 68 | 串口：`dialSerial`（`go.bug.st/serial`，8N1）、`connectSerial` |
 | `internal/app/redial.go` | 120 | 断线重连：`redial`/`revive`/`dropped`，三次退避 2s/5s/10s |
 | `internal/app/relay.go` | 77 | 广播与触发器与历史的接缝：`relayConn` 的 `Read`/`Write`、`relay` |
-| `internal/app/bell.go` | 23 | 响铃：`bellEnabled`（`Settings.Bell != "none"`）与 `ringBell`（`user32!MessageBeep`，无 cgo） |
+| `internal/app/bell.go` `bell_windows.go` `bell_other.go` | 5/21/7 | 响铃：`bellEnabled`（`Settings.Bell != "none"`）与 `ringBell`（Windows 走 `user32!MessageBeep`，别处空实现） |
 | `internal/app/log.go` | 94 | 会话日志：`logConn`（在 relay 外面读什么写什么）、`logFileName`、`logFolder`、`sessionLog` |
 | `internal/app/triggers.go` | 210 | 输出模式 → 自动输入：切行、去色、800ms 冷却、`trigMu`/`lineMu` |
 | `internal/app/vault.go` | 172 | 主密码：`secretOf`/`sealSecret`/`SetVault`（读旧密码再换新）/`UnlockVault` |
@@ -69,7 +73,8 @@
 | `internal/session/pane.go` | 42 | `MaxPanes = 4` 与 `Pane` 的 `At`/`Add`/`Show` |
 | `internal/session/set.go` | 495 | `Set` 的全量：增/切/关/拆/合、`PrunePanes`、`Snapshot`/`Restore` |
 | `internal/store/config.go` `settings.go` `workspace.go` `secret_windows.go` | 256/171/55/66 | hosts.json（含 shell host 与 tags）、settings.json（含 `palette`/`font`/`termTheme` 与界面配置 `ui`）、workspace.json、DPAPI |
-| `internal/store/dark_windows.go` | 61 | `SystemDarkMode()`：读系统明暗（advapi32，缓存 2 秒），「跟随系统」的主题靠它 |
+| `internal/app/deps_test.go` | 91 | 依赖方向与纯包的规则：`rules` 表（`TestDeps`）、`pure` 切片（`TestPure` 禁 `os`/`filepath`/注册表），用 `go list` 读真实 import |
+| `internal/store/dark_windows.go` `dark_other.go` | 61/8 | `SystemDarkMode()`：读系统明暗（advapi32，缓存 2 秒），「跟随系统」的主题靠它；别处恒 false |
 | `internal/store/file.go` | 50 | `dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 37/44/37 | snippets.json、triggers.json、history.json |
 | `internal/store/vault.go` | 95 | scrypt + AES-GCM：`SealVault`/`OpenVault`/`IsVaultSecret` |

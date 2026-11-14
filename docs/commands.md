@@ -40,10 +40,15 @@ go run ./cmd/toolsmd -write docs/api-tools.md   # 动了控制工具就重生成
 ## 发行
 
 ```pwsh
-go tool mygo build                                                # 产出 build/，自带 -H windowsgui
-go build -ldflags "-H=windowsgui" -o sshterm.exe ./cmd/sshterm    # 本地发行件
+pwsh -File scripts/build.ps1                  # 打包到 build\windows-amd64\sshterm.exe（图标、版本资源、native 库都在里面）
+pwsh -File scripts/build.ps1 -Test            # 先 vet + test 再打包
+pwsh -File scripts/build.ps1 -Clean           # 先删 build/ 与 dist/
+pwsh -File scripts/build.ps1 -Package         # 分发包到 dist\（不造安装器）
+pwsh -File scripts/build.ps1 -Version 0.1.0   # 断言 mygo.json 的 version 是这一串（发版对 tag 用）
 ```
 
-`mygo.json` 里有 name/identifier/version。
+`mygo.json` 里有 name/identifier/version，`resources` 决定哪些文件（`LICENSE`、`icon.png`）被拷到 exe 旁边。版本号两处必须一致（`internal/app/version.go` 的 `Version` 与 `mygo.json` 的 `version`）：脚本断言两者相等，打包后还会读回 exe 的 `VersionInfo.FileVersion` 对账。
 
-`go run` 会把原生终端库下到用户缓存，并且按 console 程序跑——开发时日志就留在启动它的终端里，这是故意的。发行件要 `-H windowsgui`：不加它继承默认的 console 子系统，从资源管理器启动时黑窗会留在窗口后面。
+`go build` 只用来快速验证编译：它带不了图标、manifest 与版本资源，产物不能发。
+
+`go run` 会把原生终端库下到用户缓存，并且按 console 程序跑——开发时日志就留在启动它的终端里，这是故意的。发行件要 `-H windowsgui`，`mygo build` 自带。
