@@ -378,8 +378,12 @@ type State struct {
 	Edit      int
 
 	Managing bool
-	About    bool
-	Ask      *Ask
+	// About shows the card about the window, and Version is what it
+	// names there: the app fills it in, since the interface cannot read
+	// the version of the program it is drawn in.
+	About   bool
+	Version string
+	Ask     *Ask
 
 	// SessionOpen shows 会话设置: SessionForm is the copy being edited,
 	// SessionTagDraft the tag being typed.

@@ -47,7 +47,7 @@ func (a *App) rpc(req rpcRequest) *rpcResponse {
 		resp.Result = map[string]any{
 			"protocolVersion": protocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "sshterm", "version": "0.1.0"},
+			"serverInfo":      map[string]any{"name": "sshterm", "version": Version},
 		}
 	case "notifications/initialized", "notifications/cancelled":
 		return nil

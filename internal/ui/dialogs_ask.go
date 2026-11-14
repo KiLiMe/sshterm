@@ -64,6 +64,9 @@ func (st *State) aboutDialog(c *myui.Context) {
 				myui.Icon(c, iconTerminal.svg).Size(28, 28).TextColor(c.Theme().Accent)
 				myui.Text(c, "sshterm").FontSize(18).Bold()
 			})
+			if st.Version != "" {
+				myui.Text(c, "v"+st.Version).FontSize(12).TextColor(c.Theme().TextMuted)
+			}
 			myui.Text(c, T("A terminal and an SSH client, on mygo.")).FontSize(12).TextColor(c.Theme().TextMuted)
 			myui.Text(c, "github.com/KiLiMe/sshterm").FontSize(12).TextColor(c.Theme().TextMuted)
 			myui.Row(c).Justify(myui.End).Children(func() {

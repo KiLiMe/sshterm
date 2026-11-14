@@ -64,6 +64,7 @@ func newApp(o Options) *App {
 		Hosts:     hosts,
 		Settings:  set,
 		Remember:  set.SavePasswords,
+		Version:   Version,
 		Tabs:      session.New(),
 		PanelOpen: true,
 		PanelDock: "left",
