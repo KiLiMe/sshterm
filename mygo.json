@@ -3,5 +3,6 @@
   "identifier": "dev.kilime.sshterm",
   "version": "0.1.0",
   "out": "build",
-  "main": "./cmd/sshterm"
+  "main": "./cmd/sshterm",
+  "resources": ["LICENSE"]
 }

@@ -24,7 +24,14 @@ go run ./cmd/sshterm -host example.com -user me -key ~/.ssh/id_ed25519
 
 ## License
 
-No `LICENSE` file at the repository root, so no license is granted for this
-code yet. The Remix Icon SVGs embedded in `internal/ui/icons/svg` keep their own
-license: Apache 2.0, with `internal/ui/icons/LICENSE` and
-`internal/ui/icons/NOTICE` beside them.
+sshterm is [MIT](LICENSE): use it, change it, ship it, commercially too, as long
+as the copyright and the permission notice stay in every copy. It comes as it
+is, with no warranty.
+
+The parts it is built on keep their own licenses:
+
+| Part | What it is | License |
+| --- | --- | --- |
+| mygo v0.8.3 | the window, the UI toolkit and the terminal plugin | MIT |
+| libghostty-vt (Ghostty) | the terminal core inside mygo's terminal plugin | MIT |
+| Remix Icon v4.8.0 | the SVGs in `internal/ui/icons/svg` | Apache 2.0, in `internal/ui/icons/LICENSE` and `NOTICE` |

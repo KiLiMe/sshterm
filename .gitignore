@@ -6,3 +6,6 @@ build/
 
 # Scratch runs: logs and screenshots of a manual test.
 tmp_*/
+
+# The packaged distribution mygo build -o dist writes.
+dist/
