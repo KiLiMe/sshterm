@@ -1,11 +1,20 @@
 # 架构与不变量
 
+## 这是什么
+
+Go + [mygo](https://github.com/egoist/mygo) v0.8.3 的原生窗口 SSH 客户端；终端仿真是 mygo 的 terminal 插件（Ghostty 的 libghostty-vt）；无 webview、无 cgo。模块名 `sshterm`，Go 1.27.3。
+
 改结构之前读这一份。每条都是「动了就会炸」的东西；注释里写的是 why。
 - **本仓的引用只写文件与符号，不写行号**：代码一搬行号就漂，而扫文档的人验证不了错的行号。
 
 ## 依赖方向（硬规则，违反即循环导入）
 
-图在 `AGENTS.md` 的「依赖方向」那一节。
+```
+cmd/sshterm, cmd/toolsmd -> internal/app -> {internal/ui, internal/session, internal/store, internal/i18n}
+internal/ui      -> {session, store, i18n, mygo/ui}   # 不 import app
+internal/session -> {store, i18n}                     # 只认 Terminal 接口 (`internal/session/session.go`)
+internal/store, internal/i18n -> 无内部依赖
+```
 
 `internal/ui` 要关窗口、重连、弹对话框，一律调 `ui.State.Act`（`ui.Actions` 接口，`internal/ui/ui.go`），实现在 `internal/app/actions*.go`。这是项目唯一的分层缝，别绕过。
 

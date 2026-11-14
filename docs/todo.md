@@ -99,7 +99,7 @@
 - 不做 webview：整个界面是 mygo 的原生 UI，终端是 libghostty-vt。
 - 不引进 cgo：串口用 `go.bug.st/serial` 的纯 Go 实现。
 - 不把会话数据放云端：全部落 `%AppData%\sshterm\`，沙箱规则见
-  `AGENTS.md`。
+  `docs/architecture.md` 的「落盘与保管库」。
 
 ---
 
@@ -111,7 +111,7 @@ go build ./...                   # 无警告
 go vet ./...                     # 干净
 ```
 
-- 内部依赖方向见 `AGENTS.md`，违反即循环导入；分层与不变量在 `docs/architecture.md`。
+- 内部依赖方向见 `docs/architecture.md`，违反即循环导入；分层与不变量在同一份。
 - 控制接口 66 个工具，`GET /tools` 列出；工具表见 `docs/api-tools.md`。
 - 无桌面验证流程：`$env:APPDATA` 指到 `tmp_*` 目录 → 起
   `-mcp 127.0.0.1:7337` → `POST /call` → `ui.capture` 看像素。
