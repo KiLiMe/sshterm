@@ -35,11 +35,12 @@ func TestDeps(t *testing.T) {
 }
 
 // pure are the packages that parse and draw rather than load: the pane tree,
-// the words, the session model and the frame. They reach no file and start no
-// process; the app reads and the window acts.
+// the session model and the frame. They reach no file and start no process;
+// the app reads and the window acts. i18n is not here: off Windows it reads
+// the locale out of the environment (`lang_other.go`), which is a way of
+// touching the machine, harmless or not.
 var pure = []string{
 	"sshterm/internal/layout",
-	"sshterm/internal/i18n",
 	"sshterm/internal/session",
 	"sshterm/internal/ui",
 }
@@ -56,9 +57,8 @@ func TestPure(t *testing.T) {
 			}
 		}
 	}
-	// i18n's test is left out on purpose: it walks the repository to check
-	// that every T("…") literal has a zh entry, so it audits the other
-	// packages and reaches no farther than reading their sources.
+	// i18n is out of the list above, so its test's walk of the repository
+	// never comes up here.
 	for _, pkg := range []string{"sshterm/internal/layout", "sshterm/internal/session", "sshterm/internal/ui"} {
 		for _, imp := range imports(t, pkg, "-test") {
 			if slices.Contains(impure, imp) {

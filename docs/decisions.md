@@ -34,8 +34,8 @@
 
 - **状态**：采纳（2026-11）。
 - **背景**：依赖方向靠人记，两三次「顺手 import 一下」就成环，而 Go 的循环导入报错发生在你最不想改结构的时候。
-- **决定**：`internal/app/deps_test.go` 用 `go list` 读真实 import 图，`TestDeps` 按 `rules` 表比对允许的边；`TestPure` 另外规定纯包（`layout`/`i18n`/`session`/`ui`）不得 import `os`/`os/exec`/`path/filepath`/注册表。
-- **后果**：新增包或新增一条边，必须同时改 `deps_test.go` 的表，否则测试红——这是有意的摩擦；纯包要读文件时，得把读文件的那半挪到调用方（`i18n_test.go` 是唯一例外，它的工作就是扫全仓）。
+- **决定**：`internal/app/deps_test.go` 用 `go list` 读真实 import 图，`TestDeps` 按 `rules` 表比对允许的边；`TestPure` 另外规定纯包（`layout`/`session`/`ui`）不得 import `os`/`os/exec`/`path/filepath`/注册表。
+- **后果**：新增包或新增一条边，必须同时改 `deps_test.go` 的表，否则测试红——这是有意的摩擦；纯包要读文件时，得把读文件的那半挪到调用方。`i18n` 不在纯包名单里：非 Windows 上 `lang_other.go` 要从环境变量读语言，那就是碰了机器；它的测试还要扫全仓的 `T("…")`，两边都是有意的例外。
 
 ## ADR-4 折分树是纯数据，它的 JSON 就是存盘格式
 

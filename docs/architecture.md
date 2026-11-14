@@ -18,7 +18,7 @@ internal/store, internal/i18n -> 无内部依赖
 
 `internal/ui` 要关窗口、重连、弹对话框，一律调 `ui.State.Act`（`ui.Actions` 接口，`internal/ui/ui.go`），实现在 `internal/app/actions*.go`。这是项目唯一的分层缝，别绕过。
 
-这张图不是靠人记：`internal/app/deps_test.go` 的 `TestDeps` 用 `go list` 读真实 import 图比对，`TestPure` 另外规定 `layout`/`i18n`/`session`/`ui` 不得碰 `os`/`os/exec`/`path/filepath`/注册表。为什么这么定见 `docs/decisions.md` 的 ADR-3。
+这张图不是靠人记：`internal/app/deps_test.go` 的 `TestDeps` 用 `go list` 读真实 import 图比对，`TestPure` 另外规定 `layout`/`session`/`ui` 不得碰 `os`/`os/exec`/`path/filepath`/注册表（`i18n` 不算纯包：非 Windows 上要从环境变量读语言）。为什么这么定见 `docs/decisions.md` 的 ADR-3。
 
 `internal/layout` 谁都能 import，它不 import 任何内部包：折分树是纯数据（`Node` 的 JSON 就是存盘格式）。`internal/store` 因此可以存工作区形状，`internal/session` 可以把它当成窗格的排布。
 
