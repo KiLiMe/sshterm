@@ -134,6 +134,14 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ### 连接与协议
 
+- **终端接的是 `Conn`，不是进程**：mygo 的 terminal 插件取一个 `Conn io.ReadWriteCloser`，窗口改尺寸时对它调 `Resize(cols, rows int) error`；`internal/app/ssh.go` 把 `*ssh.Session` 适配成这个接口，两条管道各走一头：
+
+  ```go
+  func (c *sshConn) Read(p []byte) (int, error)  { return c.in.Read(p) }
+  func (c *sshConn) Write(p []byte) (int, error) { return c.out.Write(p) }
+  func (c *sshConn) Resize(cols, rows int) error { return c.sess.WindowChange(rows, cols) }
+  ```
+
 - **拨号失败的 tab 必须让 `Session.Conn` 保持 nil**（`internal/app/conn.go` 的 `connect`）：否则 `Conn.(*sshConn)` 成功而指针是 nil，文件视图空指针崩（修过一次）。失败的那一刻 `buildTerm` 看到的是 `*failConn`（`internal/app/conn.go`，把错误文本喂给终端后一直阻塞，所以 tab 不会关），顺手 `s.SetDead()`：tab 标 `✕`、状态读「已断开」，别让它假装已连接。
 
 - 会话的协议由 `store.Host.Protocol` 决定（`"telnet"` 或空/ssh）：telnet 走 `internal/app/telnet.go`（`dialTelnet` 返回 `*telnetConn`，拒绝所有选项、转义 0xFF），没有 SFTP（`files.open` 给 "A telnet session has no files."），也**不进重连**（`dropped` 提前返回）。`Host.DialPort()` 对 telnet 缺省 23；新建会话窗口也把端口一起带过去（`ui.State.ChooseTab`/`ui.TabPort`，`internal/ui/dialogs_pages.go`：telnet 23、TCP 空（占位 4444）、其余 22，用户自己写过的端口不动）。

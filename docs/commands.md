@@ -45,3 +45,5 @@ go build -ldflags "-H=windowsgui" -o sshterm.exe ./cmd/sshterm    # 本地发行
 ```
 
 `mygo.json` 里有 name/identifier/version。
+
+`go run` 会把原生终端库下到用户缓存，并且按 console 程序跑——开发时日志就留在启动它的终端里，这是故意的。发行件要 `-H windowsgui`：不加它继承默认的 console 子系统，从资源管理器启动时黑窗会留在窗口后面。

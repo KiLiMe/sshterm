@@ -16,6 +16,7 @@
 | `internal/app/api.go` | 380 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
 | `internal/app/api_*.go` | 55/163/252/174/223/113/85/66/40/48/445 | 66 个工具按域分文件（上列数字依次是 ui/hosts/sessions/layout/files/tunnel/snippets/triggers/history/vault/windowtools）：layout 里含 workspace 与 panel，windowtools 里含 settings、menu、dialog、form |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
+| `internal/app/version.go` | 6 | 版本号的唯一来源：`Version`（`mygo.json` 是打包副本，测试盯着两者一致） |
 | `internal/app/ssh.go` | 237 | `config`/`sshConn` 与拨号（`dial`/`dialClient`/`ptyTerm`/`algorithmList`/`checkAlgorithms`/`addr`）；`~/.ssh/config` 在 `sshconfig.go`、认证与 host key 在 `sshauth.go` |
 | `internal/app/sshconfig.go` | 165 | `~/.ssh/config`：`sshAliases`/`sshImport`（别名当名字、`sshFile` 可替换）、`sshConfig`/`sshValue`/`jumpHost`/`expandTokens` |
 | `internal/app/sshauth.go` | 147 | 认证与 host key：`authMethods`/`keyFile`/`expandHome`、`hostKeyCallback`/`unknownHostKey`（`Trust`） |
@@ -62,6 +63,7 @@
 | `internal/ui/dialogs_ask.go` | 79 | 问一句的三张卡：`vaultDialog`/`submitVault`/`passwordNote`、`aboutDialog` |
 | `internal/ui/settings.go` | 340 | 设置页：左栏分区、六张卡（启动/语言/主题/重连/终端/日志）与取消/应用/确定 |
 | `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 408/303/240/98 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏（视图菜单三条：`Panel`/`Theme`/`Terminal theme`）、标题栏；菜单的 canvas 在 `menu_draw.go` |
+| `internal/ui/icons.go` | 94 | 内嵌的 Remix Icon 集（`icons/svg/*.svg` 走 `//go:embed`）、`loadIcon`、`iconButton` |
 | `internal/ui/menu_draw.go` | 200 | 菜单的画法：`menuPopup`/`drawMenu`/`menuPressKeys`/`menuRow`/`menuBeside`/`besideRow`（子菜单是主面板的兄弟，不能放 Children） |
 | `internal/session/session.go` | 329 | `Terminal` 接口与 `Session`（一个 tab：标题、重连、钉住、尺寸） |
 | `internal/session/pane.go` | 42 | `MaxPanes = 4` 与 `Pane` 的 `At`/`Add`/`Show` |
