@@ -1,0 +1,66 @@
+# One workflow for everything: the shape of the code, the tests, and the one
+# place that says how a release is built. It is a single file on purpose — a
+# second workflow would have to repeat the setup, and the two would drift.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  workflow_dispatch:
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # gofmt, vet and the race detector need one runner, and Linux is the cheap
+  # one. The build has to compile for Linux anyway (store has a stub for the
+  # system's dark mode there), so a broken stub fails here first.
+  check:
+    name: gofmt, vet, test -race
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: gofmt
+        run: |
+          out="$(gofmt -l .)"
+          if [ -n "$out" ]; then
+            echo "::error::gofmt wants to change:"
+            echo "$out"
+            exit 1
+          fi
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -race -count=1 ./...
+
+  # The app is a Windows program: its theme reads the registry, its vault uses
+  # DPAPI, its keyboard layout comes from the system. The tests run there too,
+  # because that is the only place those files are compiled.
+  test:
+    name: vet, test (windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -count=1 ./...
