@@ -23,7 +23,8 @@
 | `docs/decisions.md` | 改结构、换依赖、动打包之前：为什么是现在这样（ADR） |
 | `docs/architecture.md` | 改任何结构前：依赖方向、核心不变量、落盘与保管库 |
 | `docs/code-map.md` | 找代码在哪（含行数） |
-| `docs/api-tools.md` | 用/改控制接口：66 个工具的表由程序生成 |
+| `docs/api-tools.md` | 用/改控制接口：67 个工具的表由程序生成 |
+| `docs/ui-shell.md` | 动窗口外壳（rail / 坞 / 面板 / 尺寸）之前：结构、尺寸表与 NyaTerm 的出处 |
 | `docs/testing.md` | 写测试、验证 UI 改动（四层验证法） |
 | `docs/protocols.md` | 动 telnet / 串口 / TCP / 本地 shell |
 | `docs/mygo.md` | 用 mygo 的 API 之前（12 条踩过的坑） |

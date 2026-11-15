@@ -1,133 +1,209 @@
-// panels.go holds where the panel is: one per edge of the window, so the
-// left and the right can both show something at the same time.
+// panels.go holds where the views live: the left and the right column of the
+// window, each a stack of views, top first.
 package ui
 
-// edgeNames are the four places a panel can sit, in menu order: each side of
-// the window, in its top half or its bottom one.
-var edgeNames = []string{"left-top", "left-bottom", "right-top", "right-bottom"}
+import "strings"
 
-// sideOfDock is the side of the window a dock is on.
-func sideOfDock(dock string) string {
-	if len(dock) >= 4 && dock[:4] == "left" {
+// dockSides are the two sides of the window a column can take.
+var dockSides = []string{"left", "right"}
+
+// SideName is whether a name is a side of the window.
+func SideName(name string) bool { return name == "left" || name == "right" }
+
+// ParseSide reads a side of the window, "" when the name is none: the four
+// corners of older settings land on the side they hang from.
+func ParseSide(name string) string {
+	if strings.HasPrefix(name, "left") {
 		return "left"
 	}
-	return "right"
-}
-
-// panelMap is what each edge shows. A State built the old way — PanelOpen
-// with a PanelView and a PanelDock — is read as one panel on that dock, so
-// older callers keep working.
-func (st *State) panelMap() map[string]int {
-	if st.Panels == nil {
-		st.Panels = map[string]int{}
-		if st.PanelOpen {
-			edge := st.PanelDock
-			if edge == "" {
-				edge = "left-top"
-			}
-			st.Panels[edge] = st.PanelView
-		}
+	if strings.HasPrefix(name, "right") {
+		return "right"
 	}
-	return st.Panels
+	return ""
 }
 
-// EdgeName is whether a name is one of the four docks.
-func EdgeName(name string) bool {
-	for _, e := range edgeNames {
-		if e == name {
-			return true
-		}
+// The width of a dock, and what the pointer may drag it to: the numbers
+// NyaTerm uses, so that a window of the same size holds about as much.
+const (
+	dockHandle = 5
+
+	dockLeftWidth  = 240
+	dockRightWidth = 320
+	dockLeftMin    = 160
+	dockLeftMax    = 720
+	dockRightMin   = 200
+	dockRightMax   = 720
+)
+
+// dockDefault is the width a side starts at, and goes back to when the
+// handle is double clicked.
+func dockDefault(side string) float32 {
+	if side == "right" {
+		return dockRightWidth
 	}
-	return false
+	return dockLeftWidth
 }
 
-// panelOn is what an edge shows, and whether it shows anything.
-func (st *State) panelOn(edge string) (int, bool) {
-	v, ok := st.panelMap()[edge]
-	return v, ok
-}
-
-// putPanel shows a view on an edge. A view shows once: it leaves whatever
-// edge it was on.
-func (st *State) putPanel(edge string, view int) {
-	m := st.panelMap()
-	for e, v := range m {
-		if v == view && e != edge {
-			delete(m, e)
-		}
+// dockLimits are the narrowest and the widest a side may be.
+func dockLimits(side string) (float32, float32) {
+	if side == "right" {
+		return dockRightMin, dockRightMax
 	}
-	m[edge] = view
-	st.syncPanel(edge, view)
+	return dockLeftMin, dockLeftMax
 }
 
-// dropPanel closes whatever an edge shows.
-func (st *State) dropPanel(edge string) {
-	delete(st.panelMap(), edge)
-	st.syncPanel("", -1)
+// dockWidth is how wide a side is now.
+func (st *State) dockWidth(side string) float32 {
+	w := st.DockLWidth
+	if side == "right" {
+		w = st.DockRWidth
+	}
+	return ClampDockWidth(side, w)
 }
 
-// togglePanel is what a rail button does: show on its own edge, or hide what
-// is already showing there.
-func (st *State) togglePanel(view int) {
-	edge := st.railSideOf(view)
-	if v, ok := st.panelOn(edge); ok && v == view {
-		st.dropPanel(edge)
+// ClampDockWidth keeps a width within what a side may take.
+func ClampDockWidth(side string, w float32) float32 {
+	lo, hi := dockLimits(side)
+	if w <= 0 {
+		return dockDefault(side)
+	}
+	return min(max(w, lo), hi)
+}
+
+// DefaultDockWidth is the width a side starts at, for the tools that put one
+// back.
+func DefaultDockWidth(side string) float32 { return dockDefault(side) }
+
+// dockOf is the side a view's button and its panel sit on.
+func (st *State) dockOf(view int) string { return DockName(st.railSideOf(view)) }
+
+// dockList is what one side shows, top first.
+func (st *State) dockList(side string) []int {
+	if side == "right" {
+		return st.DockRight
+	}
+	return st.DockLeft
+}
+
+// setDock replaces what one side shows.
+func (st *State) setDock(side string, views []int) {
+	if side == "right" {
+		st.DockRight = views
 		return
 	}
-	st.putPanel(edge, view)
+	st.DockLeft = views
 }
 
-// Shown is whether a view is on show on any edge.
-func (st *State) Shown(view int) bool {
-	for _, v := range st.panelMap() {
+// indexIn is where a view sits in a stack, -1 when it is not in it.
+func indexIn(views []int, view int) int {
+	for i, v := range views {
 		if v == view {
-			return true
+			return i
 		}
 	}
-	return false
+	return -1
 }
 
-// SyncPanels reads the summary back from the edges, after a start put them
+// dockOfView is the side a view is stacked on, "" when it shows nowhere.
+func (st *State) dockOfView(view int) string {
+	for _, side := range dockSides {
+		if indexIn(st.dockList(side), view) >= 0 {
+			return side
+		}
+	}
+	return ""
+}
+
+// normalizeDocks reads a State built the old way — PanelOpen with a
+// PanelView and a PanelDock — as that one view in the dock of its side, so
+// older callers and older settings keep working.
+func (st *State) normalizeDocks() {
+	if len(st.DockLeft) > 0 || len(st.DockRight) > 0 || !st.PanelOpen {
+		return
+	}
+	st.putPanel(DockName(st.PanelDock), st.PanelView)
+}
+
+// putPanel stacks a view at the bottom of a side. A view shows once: it
+// leaves the other side first.
+func (st *State) putPanel(side string, view int) {
+	st.takePanel(view)
+	st.setDock(side, append(st.dockList(side), view))
+	st.syncPanel(view, side)
+}
+
+// takePanel lifts a view out of whichever stack holds it.
+func (st *State) takePanel(view int) bool {
+	found := false
+	for _, side := range dockSides {
+		views := st.dockList(side)
+		if i := indexIn(views, view); i >= 0 {
+			st.setDock(side, append(views[:i:i], views[i+1:]...))
+			found = true
+		}
+	}
+	return found
+}
+
+// dropPanel lifts one view out of its stack, and reads the summary back:
+// a stack that just ran empty leaves no panel open.
+func (st *State) dropPanel(view int) {
+	st.takePanel(view)
+	st.syncPanel(-1, "")
+}
+
+// togglePanel is what a rail button does: stack the view on its side, or
+// take it away when it is already up.
+func (st *State) togglePanel(view int) {
+	if st.Shown(view) {
+		st.dropPanel(view)
+		return
+	}
+	st.putPanel(st.dockOf(view), view)
+}
+
+// Shown is whether a view is stacked on a side.
+func (st *State) Shown(view int) bool { return st.dockOfView(view) != "" }
+
+// SyncPanels reads the summary back from the stacks, after a start put them
 // in place.
-func (st *State) SyncPanels() { st.syncPanel("", -1) }
+func (st *State) SyncPanels() { st.normalizeDocks(); st.syncPanel(-1, "") }
 
-// ShowPanel is putPanel for the rest of the window.
-func (st *State) ShowPanel(edge string, view int) { st.putPanel(edge, view) }
+// ShowPanel stacks a view on a side.
+func (st *State) ShowPanel(side string, view int) { st.putPanel(DockName(side), view) }
 
-// CloseView hides a view from whichever edge shows it.
-func (st *State) CloseView(view int) {
-	for _, edge := range edgeNames {
-		if v, ok := st.panelOn(edge); ok && v == view {
-			st.dropPanel(edge)
+// CloseView takes a view out of its stack, whichever side holds it.
+func (st *State) CloseView(view int) { st.dropPanel(view) }
+
+// Docks is what each side shows, by view name, for the tools.
+func (st *State) Docks() map[string][]string {
+	out := map[string][]string{}
+	for _, side := range dockSides {
+		names := []string{}
+		for _, v := range st.dockList(side) {
+			names = append(names, ViewName(v))
 		}
-	}
-}
-
-// Edges is what each edge shows, by name, for the tools.
-func (st *State) Edges() map[string]string {
-	out := map[string]string{}
-	for _, edge := range edgeNames {
-		if v, ok := st.panelOn(edge); ok {
-			out[edge] = ViewName(v)
-		}
+		out[side] = names
 	}
 	return out
 }
 
-// syncPanel keeps the summary fields in step with the edges.
-func (st *State) syncPanel(edge string, view int) {
-	m := st.panelMap()
-	if view < 0 || m[edge] != view {
-		edge, view = "", -1
-		for _, e := range edgeNames {
-			if v, ok := m[e]; ok {
-				edge, view = e, v
-				break
+// syncPanel keeps the summary fields in step with the stacks: whether
+// anything shows, which view the panel is about, and the side it is on.
+func (st *State) syncPanel(view int, side string) {
+	st.PanelOpen = len(st.DockLeft) > 0 || len(st.DockRight) > 0
+	if view < 0 || side == "" {
+		// The view the window talks about is the last one stacked, or the
+		// last one left in a stack after a close.
+		side, view = "", -1
+		for _, s := range dockSides {
+			views := st.dockList(s)
+			if len(views) > 0 {
+				side, view = s, views[len(views)-1]
 			}
 		}
 	}
-	st.PanelOpen = len(m) > 0
 	if view >= 0 {
-		st.PanelView, st.PanelDock = view, edge
+		st.PanelView, st.PanelDock = view, side
 	}
 }

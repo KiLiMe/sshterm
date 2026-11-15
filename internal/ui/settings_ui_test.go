@@ -80,7 +80,7 @@ func TestTheSettingsLeaveThePanelBe(t *testing.T) {
 	defer i18n.Set(was)
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New(), SettingsOpen: true, PanelOpen: true,
-		PanelView: ViewFiles, PanelDock: "left-top", MenuOpen: -1, MenuSub: -1}
+		PanelView: ViewFiles, PanelDock: "left", MenuOpen: -1, MenuSub: -1}
 	st.Tabs.Add(shellSession("one"))
 	tt := myui.NewTester(func(c *myui.Context) { st.view(c) }, 900, 600)
 	if !tt.HasText("FILES") {

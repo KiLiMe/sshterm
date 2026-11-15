@@ -68,10 +68,11 @@ var apiLayout = []tool{
 	},
 	{
 		name: "panel.show",
-		desc: "Shows the panel, on the hosts, the sessions or the files, or hides it.",
+		desc: "Stacks a view in a dock, on the hosts, the sessions, the files or the transfers, or takes it out of the dock.",
 		schema: obj(map[string]any{
-			"view": prop("string", "\"hosts\" (the default), \"sessions\", \"files\", \"snippets\" or \"triggers\"."),
-			"open": prop("boolean", "Whether the panel shows; true when empty."),
+			"view": prop("string", "\"hosts\" (the default), \"sessions\", \"files\", \"snippets\", \"triggers\", \"history\" or \"transfers\"."),
+			"side": prop("string", "\"left\" or \"right\"; the side the view's button is already on when empty."),
+			"open": prop("boolean", "Whether the view shows; true when empty."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			view := ui.ParseView(argStr(args, "view"))
@@ -80,14 +81,17 @@ var apiLayout = []tool{
 				a.Invalidate()
 				return a.uiState()["panel"], nil
 			}
-			edge := ui.DockName(argStr(args, "side"))
-			if argStr(args, "side") == "" {
-				edge = a.SideOf(view)
+			side := argStr(args, "side")
+			if side != "" && ui.ParseSide(side) == "" {
+				return nil, fmt.Errorf("panel: no side %q, the left or the right", side)
 			}
-			if !ui.EdgeName(edge) {
-				return nil, fmt.Errorf("panel: no side %q", edge)
+			if side == "" {
+				a.ShowPanel(a.SideOf(view), view)
+			} else {
+				// A side of its own moves the button with the dock: one
+				// setting per view, never a button that opens a dock elsewhere.
+				a.PutRail(view, side)
 			}
-			a.ShowPanel(edge, view)
 			if view == ui.ViewHistory {
 				a.RefreshHistory()
 			}
@@ -109,11 +113,11 @@ var apiLayout = []tool{
 		},
 	},
 	{
-		name: "panel.icons",
-		desc: "Puts one view's button and its panel on an edge of the window.",
+		name: "panel.dock",
+		desc: "Moves a view — its rail button and the dock it stacks in — to a side of the window.",
 		schema: obj(map[string]any{
 			"view": prop("string", "hosts (the default), sessions, files, snippets, triggers or history."),
-			"side": prop("string", "left-top (the default), left-bottom, right-top or right-bottom."),
+			"side": prop("string", "left (the default) or right."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
 			view := ui.ParseView(argStr(args, "view"))
@@ -121,30 +125,13 @@ var apiLayout = []tool{
 			if side == "" {
 				side = "left"
 			}
-			if !ui.EdgeName(side) {
-				return nil, fmt.Errorf("panel: no side %q", side)
+			if !ui.SideName(side) {
+				return nil, fmt.Errorf("panel: no side %q, the left or the right", side)
 			}
 			a.PutRail(view, side)
 			a.RememberUI()
 			a.Invalidate()
-			return map[string]any{"view": ui.ViewName(view), "side": a.SideOf(view), "panel": a.PanelDock}, nil
-		},
-	},
-	{
-		name: "panel.dock",
-		desc: "Moves the panel on show to an edge of the window.",
-		schema: obj(map[string]any{
-			"dock": prop("string", "left-top (the default), left-bottom, right-top or right-bottom."),
-		}),
-		fn: func(a *App, args map[string]any) (any, error) {
-			dock := ui.DockName(argStr(args, "dock"))
-			if !ui.EdgeName(dock) {
-				return nil, fmt.Errorf("panel: no dock %q", dock)
-			}
-			a.PutRail(a.PanelView, dock)
-			a.RememberUI()
-			a.Invalidate()
-			return map[string]any{"dock": a.PanelDock, "panels": a.Edges()}, nil
+			return map[string]any{"view": ui.ViewName(view), "side": a.SideOf(view), "docks": a.Docks()}, nil
 		},
 	},
 	{

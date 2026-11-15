@@ -19,6 +19,9 @@ func (st *State) view(c *myui.Context) {
 	st.WindowW, st.WindowH = c.Size()
 	st.HasTermFocus = false
 	st.Act.SyncTitle(st.Active())
+	// The stacks are what the window draws; the summary a start reads back
+	// from the settings is turned into stacks here, once per frame.
+	st.SyncPanels()
 	// The file view follows the session in front, listing its home the
 	// first time the panel shows it.
 	if st.Shown(ViewFiles) {
@@ -95,46 +98,118 @@ func (st *State) view(c *myui.Context) {
 	}
 }
 
-// railAndBody lays the window out: a strip on each side that has buttons,
-// the panels of that side beside it, and the page in what is left. A side
-// holds two panels, one above the other, so the left and the right can each
-// show something at the same time.
+// railAndBody lays the window out: a rail and its dock on each side, and the
+// page in what is left. A side without a view shows neither.
 func (st *State) railAndBody(c *myui.Context) {
 	myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
 		st.rail(c, "left")
-		st.panelsSide(c, "left")
+		st.dockColumn(c, "left")
 		st.work(c)
-		st.panelsSide(c, "right")
+		st.dockColumn(c, "right")
 		st.rail(c, "right")
 	})
 }
 
-// panelsSide stacks the panels of one side: the top half above the bottom
-// one, and the one that is alone takes the whole side.
-func (st *State) panelsSide(c *myui.Context, side string) {
-	docks := []string{side + "-top", side + "-bottom"}
-	shown := 0
-	for _, dock := range docks {
-		if _, ok := st.panelOn(dock); ok {
-			shown++
-		}
-	}
-	if shown == 0 {
+// dockColumn is one side of the window: the views stacked in it, top first,
+// each taking its share of the height, and the handle that drags its width.
+func (st *State) dockColumn(c *myui.Context, side string) {
+	views := st.dockList(side)
+	if len(views) == 0 {
 		return
 	}
-	height := st.WindowH - 40
-	if shown > 1 {
-		height /= 2
+	if side == "right" {
+		st.dockHandle(c, side)
+		st.dockStack(c, side, views)
+		return
 	}
-	myui.Column(c).Shrink(0).FillHeight().Children(func() {
-		for _, dock := range docks {
-			v, ok := st.panelOn(dock)
-			if !ok {
-				continue
-			}
-			st.panel(c, v, dock, height)
+	st.dockStack(c, side, views)
+	st.dockHandle(c, side)
+}
+
+// dockStack draws the views of one side: one above the other, parted by the
+// 1px border each but the first one carries.
+// dockStack is the dock of one side: its views in a column, one above the
+// other, parted by the split handle the pointer drags to give one of them
+// more room. The shares are kept beside the views, so dragging one does not
+// move the others about on the next frame.
+func (st *State) dockStack(c *myui.Context, side string, views []int) {
+	if len(views) == 0 {
+		return
+	}
+	t := c.Theme()
+	// The line that parts the dock from the page is on its inner side.
+	border := [4]float32{0, 1, 0, 0}
+	if side == "right" {
+		border = [4]float32{0, 0, 0, 1}
+	}
+	b := myui.Column(c).Key("dock-"+side).Width(st.dockWidth(side)).FillHeight().Shrink(0).
+		Background(t.Surface).BorderWidth(border[0], border[1], border[2], border[3]).BorderColor(t.Border)
+	b.Children(func() {
+		if len(views) == 1 {
+			st.panel(c, views[0], side, false)
+			return
 		}
+		st.splitDock(c, side, views, 0)
 	})
+}
+
+// splitDock draws views[at:] as a split: the view at the top, the rest under
+// it, which is what a stack of three or more ends up as.
+func (st *State) splitDock(c *myui.Context, side string, views []int, at int) {
+	share := st.dockShare(side, at)
+	myui.SplitVerticalPercent(c, share, func() {
+		st.panel(c, views[at], side, at > 0)
+	}, func() {
+		if at+2 == len(views) {
+			st.panel(c, views[at+1], side, true)
+			return
+		}
+		st.splitDock(c, side, views, at+1)
+	})
+}
+
+// dockShare is the share of the room the view at index at takes, out of the
+// views from there down: half each until the pointer says otherwise.
+func (st *State) dockShare(side string, at int) *float32 {
+	shares := st.dockSplits(side)
+	for len(*shares) <= at {
+		*shares = append(*shares, dockEvenShare)
+	}
+	return &(*shares)[at]
+}
+
+// dockSplits is the shares of one side, which belong to the window and are
+// not kept: a dock's shape is read from the settings, its shares are not.
+func (st *State) dockSplits(side string) *[]float32 {
+	if side == "right" {
+		return &st.DockRSplit
+	}
+	return &st.DockLSplit
+}
+
+// dockEvenShare is where a stack starts: the views take the room in equal
+// parts until one of them is dragged. SplitPercent takes a percentage.
+const dockEvenShare float32 = 50
+
+// dockHandle is the 5px strip the pointer drags to make a dock wider or
+// narrower, and double clicks to put back the width it starts at.
+func (st *State) dockHandle(c *myui.Context, side string) {
+	h := myui.Box(c).Key("dock-handle-" + side).Width(dockHandle).FillHeight().Shrink(0).
+		Cursor(myui.CursorResizeEW)
+	if dx, _, held := h.Dragged(); held && dx != 0 {
+		if side == "right" {
+			dx = -dx
+		}
+		st.Act.ResizeDock(side, dx)
+	}
+	// The width is the settings' once the pointer lets go, not once per
+	// frame of the drag.
+	if _, _, done := h.DragEnded(); done {
+		st.Act.RememberUI()
+	}
+	if h.DoubleClicked() {
+		st.Act.ResetDock(side)
+	}
 }
 
 // work is what the panes' room holds: the terminals, or the card that a

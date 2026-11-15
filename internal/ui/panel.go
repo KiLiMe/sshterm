@@ -3,9 +3,11 @@
 package ui
 
 import (
-	myui "github.com/egoist/mygo/ui"
+	"fmt"
 	"strconv"
 	"strings"
+
+	myui "github.com/egoist/mygo/ui"
 )
 
 // What the panel lists.
@@ -16,35 +18,100 @@ const (
 	ViewSnippets
 	ViewTriggers
 	ViewHistory
+	// ViewTransfers is the copies in flight and the last ones that ended:
+	// it has no button of its own until a copy starts, so the rail stays
+	// short until there is something to watch.
+	ViewTransfers
 	// panelViewCount is how many views there are, the length of RailOff.
 	panelViewCount
 )
 
-// panel is the saved connections or the sessions, and the field that
-// filters them, on one edge of the window: a side is a column, the top and
-// the bottom are a band, and the border is the side the page is on.
-func (st *State) panel(c *myui.Context, view int, dock string, height float32) {
+// panel is one view of a dock: its heading, what it lists, and the line of
+// counts under it. The carry says whether the view is stacked under another
+// one, which is what the 1px line above it parts it from.
+func (st *State) panel(c *myui.Context, view int, side string, stacked bool) {
 	t := c.Theme()
 	title, n := st.panelTitle(view)
-	box := myui.Column(c).Key("panel-" + dock).Shrink(0).Width(272).Height(height).
-		Background(t.Surface).BorderColor(t.Border)
-	if sideOfDock(dock) == "left" {
-		box.BorderWidth(0, 1, 0, 0)
-	} else {
-		box.BorderWidth(0, 0, 0, 1)
+	box := myui.Column(c).Key("panel-" + side + "-" + ViewName(view)).FillHeight().MinHeight(48).
+		Background(t.Surface)
+	if stacked {
+		box.BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
 	}
 	box.Children(func() {
-		myui.Row(c).Padding(12, 12, 2, 14).Shrink(0).Gap(6).AlignItems(myui.Center).Children(func() {
-			myui.Text(c, strings.ToUpper(title)).FontSize(10).Bold().TextColor(t.TextMuted).
-				Grow(1).SingleLine()
-			myui.Text(c, strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
-			box := myui.Row(c).Size(20, 20).Radius(4).Shrink(0).
-				Cursor(myui.CursorPointer).Tooltip(T("Search in files"))
-			box.Children(func() { myui.Icon(c, iconSearch.svg).Size(13, 13) })
-			box.OnClick(func() { st.Act.Do(st.Act.OpenSearch) })
-		})
+		st.panelHeader(c, view, title, n, side)
 		st.panelBody(c, view)
+		st.panelFooter(c, view)
 	})
+}
+
+// panelHeader is the line over a view: its name in small capitals, how many
+// things it has, and its own actions on the right.
+func (st *State) panelHeader(c *myui.Context, view int, title string, n int, side string) {
+	t := c.Theme()
+	myui.Row(c).Padding(3, 12, 3, 12).MinHeight(36).Shrink(0).Gap(6).AlignItems(myui.Center).
+		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+		myui.Text(c, strings.ToUpper(title)).FontSize(11).Bold().TextColor(t.TextMuted).
+			Grow(1).SingleLine()
+		myui.Text(c, strconv.Itoa(n)).FontSize(11).TextColor(t.TextMuted)
+		if view == ViewFiles {
+			iconButton(c, iconSearch, T("Search in files"), false).OnClick(func() {
+				st.Act.Do(st.Act.OpenSearch)
+			})
+		}
+		iconButton(c, iconMore, T("More"), false).Menu(func(m *myui.Menu) {
+			m.Submenu(T("Move to"), func(s *myui.Menu) {
+				for _, d := range railSides {
+					d := d
+					if s.Item(T(d.label)).Radio(st.dockOf(view) == d.key).Chosen() {
+						st.Act.Do(func() {
+							st.setRailSide(view, d.key)
+							st.rememberChrome()
+						})
+					}
+				}
+			})
+			if m.Item(fmt.Sprintf(T(`Hide "%s"`), title)).Chosen() {
+				st.Act.Do(func() { st.railCloses(view) })
+			}
+		})
+	})
+}
+
+// panelFooter is the line under a view: how many things it lists and, for
+// the files, how much they weigh. NyaTerm has no status bar for this and
+// puts the counts in each panel instead.
+func (st *State) panelFooter(c *myui.Context, view int) {
+	t := c.Theme()
+	note := st.panelStat(view)
+	myui.Row(c).Height(26).Shrink(0).Padding(0, 12).Gap(6).AlignItems(myui.Center).
+		BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
+		myui.Text(c, note).FontSize(11).TextColor(t.TextMuted).SingleLine()
+	})
+}
+
+// panelStat is what the footer of a view says.
+func (st *State) panelStat(view int) string {
+	said := func(n int, one string) string {
+		if n == 1 {
+			return T(one)
+		}
+		return fmt.Sprintf(T("%d items"), n)
+	}
+	switch view {
+	case ViewSessions:
+		return said(len(st.All()), "1 session")
+	case ViewFiles:
+		return said(len(st.Files.Entries), "1 entry") + " · " + humanSize(listedSize(st.Files.Entries))
+	case ViewSnippets:
+		return said(len(st.Snippets), "1 snippet")
+	case ViewTriggers:
+		return said(len(st.Triggers), "1 trigger")
+	case ViewHistory:
+		return said(len(st.History), "1 line")
+	case ViewTransfers:
+		return said(len(st.Transfers), "1 transfer") + transferSpeed(st.Transfers)
+	}
+	return said(len(st.Hosts), "1 host")
 }
 
 // panelTitle is the heading of the view on show, and how many things it has.
@@ -60,6 +127,8 @@ func (st *State) panelTitle(view int) (string, int) {
 		return T("Triggers"), len(st.Triggers)
 	case ViewHistory:
 		return T("History"), len(st.History)
+	case ViewTransfers:
+		return T("Transfers"), len(st.Transfers)
 	}
 	return T("Saved connections"), len(st.Hosts)
 }
@@ -80,10 +149,13 @@ func (st *State) panelBody(c *myui.Context, view int) {
 	case ViewHistory:
 		st.historyView(c)
 		return
+	case ViewTransfers:
+		st.transferView(c)
+		return
 	}
 	myui.Row(c).Padding(0, 10, 8, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {
 		myui.SearchField(c, &st.Query).Placeholder(T("Filter…")).Grow(1).MinWidth(0)
-		st.panelMenus(c)
+		st.panelMenus(c, view)
 	})
 	myui.Scroll(c).Grow(1).ContextMenu(func(m *myui.Menu) {
 		if m.Item(T("New session (N)")).Chosen() {
@@ -104,7 +176,7 @@ func (st *State) panelBody(c *myui.Context, view int) {
 }
 
 // panelMenus is the panel's sort and more buttons.
-func (st *State) panelMenus(c *myui.Context) {
+func (st *State) panelMenus(c *myui.Context, view int) {
 	if add := iconButton(c, iconAdd, T("New connection…"), false); add.Clicked() {
 		st.Act.Do(st.Act.OpenForm)
 	}
@@ -122,9 +194,12 @@ func (st *State) panelMenus(c *myui.Context) {
 		m.Submenu(T("Move to"), func(s *myui.Menu) {
 			for _, d := range panelDocks {
 				d := d
-				if s.Item(T(d.label)).Radio(st.PanelDock == d.key).Chosen() {
+				if s.Item(T(d.label)).Radio(st.dockOf(view) == d.key).Chosen() {
 					st.Act.Do(func() {
-						st.PanelDock = d.key
+						st.setRailSide(view, d.key)
+						if st.Shown(view) {
+							st.putPanel(d.key, view)
+						}
 						st.rememberChrome()
 					})
 				}
@@ -144,14 +219,8 @@ func (st *State) panelMenus(c *myui.Context) {
 	})
 }
 
-// panelDocks are the edges the panel can sit on. The top and the bottom are
-// bands across the window, so the left and the right can both have one.
-var panelDocks = []struct{ key, label string }{
-	{"left", "Left"},
-	{"right", "Right"},
-	{"top", "Top"},
-	{"bottom", "Bottom"},
-}
+// panelDocks are the sides the panel can sit on.
+var panelDocks = railSides
 
 // hostTree is the saved hosts, in their groups, the ungrouped ones last.
 // The local terminals are hosts too, written once by seedShellHosts, so a
@@ -405,4 +474,14 @@ func (st *State) sessionList(c *myui.Context) {
 func (st *State) panelNote(c *myui.Context, text string) {
 	t := c.Theme()
 	myui.Text(c, text).FontSize(12).TextColor(t.TextMuted).Padding(12, 8).SingleLine()
+}
+
+// listedSize is what the files of a listing weigh together, for the line
+// under the file view.
+func listedSize(entries []FileEntry) int64 {
+	var n int64
+	for _, e := range entries {
+		n += e.Size
+	}
+	return n
 }

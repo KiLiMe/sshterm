@@ -68,7 +68,7 @@
       `IDataObject`，mygo 目前只给了「拖入」。短期改用「拖到终端以外的
       「下载区」」这种自制目标
 - [ ] 2.3 双栏文件视图 — 左本地右远程，中间两列都带面包屑；拖动源/目标
-- [x] 2.4 传输队列 — `State.Transfers` 留 20 条、每行一个 ✕ 取消（`stopOn` 让拷贝在下一次读停下）、`files.cancel`；就差把队列摆到窗口底部
+- [x] 2.4 传输队列 — `State.Transfers` 留 20 条，有了自己的坞视图（`ViewTransfers`，第一笔拷贝时自动摆到左侧）：行内进度条、速度、ETA，⏸/▶ 暂停继续（`gate.hold` 在 `stream.Read` 里等，已写的字节不丢）、✕ 取消（`stream` 让拷贝在下一次读停下）；工具 `files.pause`/`files.resume`/`files.cancel`。还差：并发上限、失败重试、把队列摆到窗口底部的常驻面板带
 
 验收：在面板里对 `/var/log` 右键下载到桌面；`sz` 一个文件能弹出保存框。
 

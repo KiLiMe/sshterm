@@ -18,7 +18,7 @@
 > `internal/app/docs_test.go` 会对不上就失败。
 
 <!-- tools:start -->
-共 66 个工具；`offThread: true` 的 6 个：`ui.capture`、`files.open`、`files.search`、`files.grep`、`files.download`、`files.upload`——它们要等窗口线程，所以跑在窗口线程外（`a.Do` 把请求交过去再等）。
+共 67 个工具；`offThread: true` 的 6 个：`ui.capture`、`files.open`、`files.search`、`files.grep`、`files.download`、`files.upload`——它们要等窗口线程，所以跑在窗口线程外（`a.Do` 把请求交过去再等）。
 
 | 工具 | 线程 | 做什么 |
 | --- | --- | --- |
@@ -45,10 +45,9 @@
 | `layout.unsplit` | ui | Closes a pane, giving its tabs to the pane that takes its place; the last pane stays. |
 | `workspace.save` | ui | Saves the shape of the window and the entries of its tabs, which a workspace restore reads back. |
 | `workspace.restore` | ui | Opens the panes and tabs of the saved workspace, as a new window does. |
-| `panel.show` | ui | Shows the panel, on the hosts, the sessions or the files, or hides it. |
+| `panel.show` | ui | Stacks a view in a dock, on the hosts, the sessions, the files or the transfers, or takes it out of the dock. |
 | `panel.labels` | ui | Writes the name under each rail button, or takes the names away again. |
-| `panel.icons` | ui | Puts one view's button and its panel on an edge of the window. |
-| `panel.dock` | ui | Moves the panel on show to an edge of the window. |
+| `panel.dock` | ui | Moves a view — its rail button and the dock it stacks in — to a side of the window. |
 | `panel.query` | ui | Filters the panel's hosts. |
 | `panel.sort` | ui | Orders the panel's hosts. |
 | `files.open` | off | Lists a directory of the session in front in the panel's file view: local disk for a local shell, SFTP for an SSH session. |
@@ -57,6 +56,8 @@
 | `files.grep` | off | Looks inside the files under a folder for the lines that hold the text. |
 | `files.download` | off | Copies a file of the session in front to this machine, without asking where. |
 | `files.cancel` | ui | Stops a transfer the panel shows, by the id ui.state gives it. |
+| `files.pause` | ui | Holds a transfer the panel shows, keeping what it has already written; files.resume lets it go on. |
+| `files.resume` | ui | Lets a held transfer go on from where it stopped. |
 | `files.read` | ui | Read a file of the file view's session as text. |
 | `files.edit` | ui | Open a file in the editor card. |
 | `files.write` | ui | Write text to a file of the file view's session. |

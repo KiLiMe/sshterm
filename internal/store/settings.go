@@ -65,20 +65,22 @@ type Settings struct {
 	UI *UI `json:"ui,omitempty"`
 }
 
-// UI is the window's furniture as it was left: the side and the view of the
-// panel, whether it was up, and the rail buttons that were turned off. It is
-// kept in the settings rather than the workspace because it is about the
-// window, not about any session.
+// UI is the window's furniture as it was left: the views stacked in each
+// dock, how wide the docks are, and the rail buttons that were turned off.
+// It is kept in the settings rather than the workspace because it is about
+// the window, not about any session.
 type UI struct {
-	// Dock is the side of the panel, as ui.DockName names it; empty is the
-	// rail's side.
-	Dock string `json:"dock,omitempty"`
-	// PanelOpen is whether the panel was showing; unset means yes.
+	// DockLeft and DockRight are the views stacked in each side, top first,
+	// as ui.ViewName names them.
+	DockLeft  []string `json:"dockLeft,omitempty"`
+	DockRight []string `json:"dockRight,omitempty"`
+	// DockLeftWidth and DockRightWidth are how wide a side was, which the
+	// pointer drags; unset means the width it starts at.
+	DockLeftWidth  float32 `json:"dockLeftWidth,omitempty"`
+	DockRightWidth float32 `json:"dockRightWidth,omitempty"`
+	// PanelOpen is whether anything was stacked; unset means yes.
 	PanelOpen *bool `json:"panelOpen,omitempty"`
-	// Panels is the view each edge showed, by edge name, as ui.ViewName
-	// names it: the left and the right can each have one.
-	Panels map[string]string `json:"panels,omitempty"`
-	// PanelView is the view the panel listed, as ui.ViewName names it.
+	// PanelView is the view the window talks about, as ui.ViewName names it.
 	PanelView string `json:"panelView,omitempty"`
 	// Rail are the rail buttons that were turned off, as ui.RailSlotName
 	// names them.
@@ -86,7 +88,7 @@ type UI struct {
 	// Labels writes the name of each rail button under its icon.
 	Labels *bool `json:"railLabels,omitempty"`
 	// RailSides says which views sit on the right: the rest are on the
-	// left, and a view's panel opens on the side its button is on.
+	// left, and a view's dock opens on the side its button is on.
 	RailSides map[string]string `json:"railSides,omitempty"`
 }
 

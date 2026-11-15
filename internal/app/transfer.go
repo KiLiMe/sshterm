@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sync"
 	"time"
 
 	mygo "github.com/egoist/mygo"
@@ -127,8 +128,8 @@ func (a *App) copyFile(s *session.Session, remote, local string, toLocal bool) e
 		return err
 	}
 	defer out.Close()
-	tr, ctx := a.startTransfer(name, toLocal, sizeOf(in))
-	_, err = io.Copy(out, io.TeeReader(&stopOn{ctx: ctx, r: in}, &progress{a: a, tr: tr}))
+	tr, ctx, g := a.startTransfer(name, toLocal, sizeOf(in))
+	_, err = io.Copy(out, io.TeeReader(&stream{ctx: ctx, gate: g, r: in}, &progress{a: a, tr: tr}))
 	a.endTransfer(s, tr, ctx.Err(), err)
 	return err
 }
@@ -161,15 +162,57 @@ func sizeOf(r io.Reader) int64 {
 	return 0
 }
 
-// stopOn is a reader that gives up when its context does, so a cancel ends
-// the copy at the next read instead of at the end of the file.
-type stopOn struct {
-	ctx context.Context
-	r   io.Reader
+// gate is a copy's door: a paused copy waits in front of it, and a resume
+// lets it through. It is the only way to hold a copy still — the alternative,
+// cancelling and starting again, would lose what was already copied.
+type gate struct {
+	mu   sync.Mutex
+	held bool
+	wake chan struct{}
 }
 
-func (s *stopOn) Read(b []byte) (int, error) {
-	if err := s.ctx.Err(); err != nil {
+func newGate() *gate { return &gate{wake: make(chan struct{}, 1)} }
+
+// hold waits while the copy is paused, and answers with the reason to stop
+// when its context ends instead.
+func (g *gate) hold(ctx context.Context) error {
+	for {
+		g.mu.Lock()
+		held := g.held
+		g.mu.Unlock()
+		if !held {
+			return ctx.Err()
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-g.wake:
+		}
+	}
+}
+
+// set holds the copy or lets it go, and wakes whoever is waiting either way.
+func (g *gate) set(held bool) {
+	g.mu.Lock()
+	g.held = held
+	g.mu.Unlock()
+	select {
+	case g.wake <- struct{}{}:
+	default:
+	}
+}
+
+// stream is a reader that gives up when its context does and waits while the
+// copy is paused: a cancel ends the copy at the next read instead of at the
+// end of the file, and a pause stops it there instead of tearing it down.
+type stream struct {
+	ctx  context.Context
+	gate *gate
+	r    io.Reader
+}
+
+func (s *stream) Read(b []byte) (int, error) {
+	if err := s.gate.hold(s.ctx); err != nil {
 		return 0, err
 	}
 	return s.r.Read(b)
@@ -186,19 +229,31 @@ func sftpOf(s *session.Session) (*sftp.Client, error) {
 }
 
 // startTransfer puts a transfer in the panel before its first byte, so that
-// a cancel can find it, and hands back the context that ends it.
-func (a *App) startTransfer(name string, local bool, total int64) (*ui.Transfer, context.Context) {
+// a cancel can find it, and hands back the context that ends it and the door
+// that holds it still.
+func (a *App) startTransfer(name string, local bool, total int64) (*ui.Transfer, context.Context, *gate) {
 	ctx, stop := context.WithCancel(context.Background())
+	g := newGate()
 	a.trMu.Lock()
 	a.nextTransfer++
 	tr := &ui.Transfer{ID: a.nextTransfer, Name: name, Local: local, Total: total}
 	if a.trStops == nil {
 		a.trStops = make(map[int]context.CancelFunc)
 	}
+	if a.trGates == nil {
+		a.trGates = make(map[int]*gate)
+	}
 	a.trStops[tr.ID] = stop
+	a.trGates[tr.ID] = g
 	a.trMu.Unlock()
-	a.Do(func() { a.Transfers = addTransfer(a.Transfers, tr) })
-	return tr, ctx
+	a.Do(func() {
+		a.Transfers = addTransfer(a.Transfers, tr)
+		// The view comes up with the first copy, the way a terminal that owns
+		// a transfers panel does: a copy nobody can see is a copy nobody can
+		// stop. Stacking twice is harmless, the view shows once.
+		a.ShowPanel(a.SideOf(ui.ViewTransfers), ui.ViewTransfers)
+	})
+	return tr, ctx, g
 }
 
 // endTransfer marks a transfer ended, cancelled or failed, and forgets the
@@ -206,8 +261,10 @@ func (a *App) startTransfer(name string, local bool, total int64) (*ui.Transfer,
 func (a *App) endTransfer(s *session.Session, tr *ui.Transfer, cancelled, err error) {
 	a.trMu.Lock()
 	delete(a.trStops, tr.ID)
+	delete(a.trGates, tr.ID)
 	a.trMu.Unlock()
 	a.Do(func() {
+		tr.Paused, tr.Speed = false, 0
 		switch {
 		case cancelled != nil:
 			tr.Cancelled = true
@@ -221,6 +278,38 @@ func (a *App) endTransfer(s *session.Session, tr *ui.Transfer, cancelled, err er
 			}
 		}
 		tr.Ended = true
+	})
+}
+
+// PauseTransfer holds a copy where it is, keeping what it has already
+// written: a slow link can make room for something that matters more without
+// throwing away the bytes that went through.
+func (a *App) PauseTransfer(id int) { a.holdTransfer(id, true) }
+
+// ResumeTransfer lets a held copy go on from where it stopped.
+func (a *App) ResumeTransfer(id int) { a.holdTransfer(id, false) }
+
+// holdTransfer is both buttons: it sets the door of the copy and says so in
+// the panel, where the row reads it.
+func (a *App) holdTransfer(id int, held bool) {
+	a.trMu.Lock()
+	g := a.trGates[id]
+	a.trMu.Unlock()
+	if g == nil {
+		return
+	}
+	g.set(held)
+	a.Do(func() {
+		for _, tr := range a.Transfers {
+			if tr.ID != id {
+				continue
+			}
+			tr.Paused = held
+			if held {
+				tr.Speed = 0
+			}
+			return
+		}
 	})
 }
 
@@ -257,21 +346,44 @@ func (a *App) lastTransfer() *ui.Transfer {
 	return a.Transfers[len(a.Transfers)-1]
 }
 
-// progress is the write end of a copy: it counts what it sees and tells the
-// window, often enough to look alive and rarely enough to keep the frames.
+// progress is the write end of a copy: it counts what it sees, works out
+// how fast it is going, and tells the window often enough to look alive and
+// rarely enough to keep the frames.
 type progress struct {
-	a    *App
-	tr   *ui.Transfer
-	n    int64
-	last time.Time
+	a     *App
+	tr    *ui.Transfer
+	n     int64
+	seen  int64
+	speed float64
+	last  time.Time
 }
+
+// speedWindow is how often the rate is worked out: often enough that a pause
+// shows at once, rarely enough that a fast copy does not rewrite the row on
+// every frame.
+const speedWindow = 200 * time.Millisecond
 
 func (p *progress) Write(b []byte) (int, error) {
 	p.n += int64(len(b))
-	if time.Since(p.last) > 100*time.Millisecond {
-		p.last = time.Now()
-		n, tr := p.n, p.tr
-		p.a.Do(func() { tr.Done = n })
+	if now := time.Now(); now.Sub(p.last) > speedWindow {
+		if !p.last.IsZero() {
+			dt := now.Sub(p.last).Seconds()
+			moved := float64(p.n - p.seen)
+			if dt > 0 {
+				// A little smoothing: a single slow chunk should not make the
+				// row jump about.
+				if p.speed == 0 {
+					p.speed = moved / dt
+				} else {
+					p.speed = 0.6*p.speed + 0.4*moved/dt
+				}
+			}
+		}
+		p.last, p.seen = now, p.n
+		n, speed, tr := p.n, int64(p.speed), p.tr
+		p.a.Do(func() {
+			tr.Done, tr.Speed = n, speed
+		})
 	}
 	return len(b), nil
 }

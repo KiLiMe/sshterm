@@ -166,6 +166,7 @@ func transferState(t *ui.Transfer) any {
 	return map[string]any{
 		"id": t.ID, "name": t.Name, "local": t.Local, "done": t.Done, "total": t.Total,
 		"percent": t.Percent(), "err": t.Err, "cancelled": t.Cancelled, "ended": t.Ended,
+		"paused": t.Paused, "speed": t.Speed,
 	}
 }
 
@@ -213,7 +214,7 @@ func (a *App) uiState() map[string]any {
 		"panes":     panes,
 		"layout":    a.Tabs.Layout,
 		"split":     a.splitName(),
-		"panel":     map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected, "dock": a.PanelDock, "edges": a.Edges()},
+		"panel":     map[string]any{"open": a.PanelOpen, "view": view, "query": a.Query, "sort": a.SortBy, "selected": a.Selected, "dock": a.PanelDock, "docks": a.Docks(), "dockLeftWidth": ui.ClampDockWidth("left", a.DockLWidth), "dockRightWidth": ui.ClampDockWidth("right", a.DockRWidth)},
 		"files":     files,
 		"transfers": transfersState(a.Transfers),
 		"palette": map[string]any{

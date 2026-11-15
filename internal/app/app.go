@@ -79,8 +79,11 @@ type App struct {
 	// trStops is how to stop each transfer still in flight, keyed by its
 	// id: a cancel comes from the UI thread while the copy runs elsewhere,
 	// hence trMu. The list itself (ui.Transfers) is the UI thread's.
-	trMu         sync.Mutex
-	trStops      map[int]context.CancelFunc
+	trMu    sync.Mutex
+	trStops map[int]context.CancelFunc
+	// trGates is the door each copy in flight waits behind while it is
+	// paused, keyed by its id, guarded by the same lock.
+	trGates      map[int]*gate
 	nextTransfer int
 }
 

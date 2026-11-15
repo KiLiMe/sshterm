@@ -15,6 +15,7 @@
 | ADR-7 | 文案英文写在代码里，中文进 `i18n` 的 map | 采纳 |
 | ADR-8 | 保管库用 scrypt + AES-GCM，Windows 的密码交给 DPAPI | 采纳 |
 | ADR-9 | 发行产物只经 `mygo build` 出，许可证是 MIT | 采纳 |
+| ADR-10 | 窗口壳重做成「活动栏 + 两侧坞」，参照 NyaTerm | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 
@@ -78,3 +79,10 @@
 - **背景**：图标、manifest、版本资源、`-H windowsgui` 与 native 库，`go build` 一样都不带；自己拼这些等于重写打包器。而在此之前仓库根没有许可证，按法律等于「保留所有权利」，别人连用都不许。
 - **决定**：发行产物一律 `go tool mygo build`（入口是 `scripts/build.ps1`），图标由 `tools/genicon` 画进 `resources/icon.png`；项目本身 MIT（`LICENSE`），第三方许可见 `README.md` 的 License 节。
 - **后果**：`go build` 只用来快速验证编译；改图标要改 `tools/genicon/main.go` 再重跑（图标是代码画的，不是二进制）；`mygo.json` 的 `resources` 决定哪些文件被拷到 exe 旁边（`LICENSE` 与 `icon.png` 都在里面）。
+
+## ADR-10 窗口壳重做成「活动栏 + 两侧坞」，参照 NyaTerm
+
+- **状态**：采纳（2026-11）。
+- **背景**：原来的壳把面板摊在四个角（`left-top`/`left-bottom`/`right-top`/`right-bottom`），每个角一个视图：设置按角存、右键菜单要在四个方向里选、控制工具要传角名；可真实用起来左右各一条就够，而「同一侧同时看两个视图」反而得占掉两个角、每个角只剩半屏。`refs/nyaterm`（Rust + GPUI，只读参考）的壳是一条 48px 活动栏 + 一个能竖向堆叠多个面板的侧坞，坞宽可拖、点图标收展。
+- **决定**：面板模型从「四角各一个视图」改成「左右各一条坞，坞里是按顺序堆叠的视图列表」：`ui.State.DockLeft`/`DockRight` 是 `[]int`（视图，自上而下）；`RailSide` 只剩 `left`/`right`；坞宽左右各记一份（默认 240/320，夹 160–720、200–720，照 NyaTerm）。rail 保留「写不写图标名」两种宽度（NyaTerm 也有），面板统一「标题行 + 内容 + 统计尾行」。
+- **后果**：`settings.json` 里 `ui.panels`（按角）读进来时只保留视图在哪一侧，角信息丢弃；`panel.dock` 工具的参数从角名改成 `left`/`right`；同一坞内多个视图之间**不能拖比例**（等分），与其它未做的部分一起记在 `docs/ui-shell.md`。

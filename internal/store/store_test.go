@@ -455,24 +455,25 @@ func TestTheChromeSurvivesTheFile(t *testing.T) {
 	}
 	closed := false
 	want := Settings{Lang: "en", UI: &UI{
-		Dock:      "left",
-		PanelOpen: &closed,
-		PanelView: "files",
-		Panels:    map[string]string{"left-top": "files", "right-top": "sessions"},
-		Rail:      []string{"local-shell", "settings"},
+		PanelOpen:     &closed,
+		PanelView:     "files",
+		DockLeft:      []string{"files"},
+		DockRight:     []string{"sessions"},
+		DockLeftWidth: 240,
+		Rail:          []string{"local-shell", "settings"},
 	}}
 	if err := SaveSettings(want); err != nil {
 		t.Fatalf("SaveSettings: %v", err)
 	}
 	got := LoadSettings("en")
-	if got.UI == nil || got.UI.Dock != "left" || got.UI.PanelView != "files" {
+	if got.UI == nil || got.UI.PanelView != "files" || got.UI.DockLeftWidth != 240 {
 		t.Fatalf("the chrome came back as %+v, want %+v", got.UI, want.UI)
 	}
 	if got.UI.PanelOpen == nil || *got.UI.PanelOpen {
 		t.Fatalf("the panel's openness came back as %v, want false", got.UI.PanelOpen)
 	}
-	if got.UI.Panels["left-top"] != "files" || got.UI.Panels["right-top"] != "sessions" {
-		t.Fatalf("the edges came back as %v, want %v", got.UI.Panels, want.UI.Panels)
+	if !slices.Equal(got.UI.DockLeft, []string{"files"}) || !slices.Equal(got.UI.DockRight, []string{"sessions"}) {
+		t.Fatalf("the docks came back as %v / %v, want %v / %v", got.UI.DockLeft, got.UI.DockRight, want.UI.DockLeft, want.UI.DockRight)
 	}
 	if !slices.Equal(got.UI.Rail, want.UI.Rail) {
 		t.Fatalf("the rail buttons that were off came back as %v, want %v", got.UI.Rail, want.UI.Rail)

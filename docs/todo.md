@@ -106,12 +106,12 @@
 ## 五、基线（改动前后对照用）
 
 ```pwsh
-go test ./...                    # 175 个测试，全绿
+go test ./...                    # 185 个测试，全绿
 go build ./...                   # 无警告
 go vet ./...                     # 干净
 ```
 
 - 内部依赖方向见 `docs/architecture.md`，违反即循环导入；分层与不变量在同一份。
-- 控制接口 66 个工具，`GET /tools` 列出；工具表见 `docs/api-tools.md`。
+- 控制接口 67 个工具，`GET /tools` 列出；工具表见 `docs/api-tools.md`。
 - 无桌面验证流程：`$env:APPDATA` 指到 `tmp_*` 目录 → 起
   `-mcp 127.0.0.1:7337` → `POST /call` → `ui.capture` 看像素。

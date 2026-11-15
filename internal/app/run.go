@@ -82,24 +82,17 @@ func newApp(o Options) *App {
 	// A vault that sealed something is asked for once the window is up: it
 	// is what opens the saved passwords, and the run starts without them.
 	st.VaultPrompt = set.Vault && a.VaultCountSealed() > 0
-	// The chrome the last window showed: the panel's side and view, whether
-	// it was up, and the rail buttons that were turned off.
+	// The chrome the last window showed: the views stacked in each dock,
+	// how wide they were, and the rail buttons that were turned off.
 	if u := set.UI; u != nil {
-		if u.Dock != "" {
-			st.PanelDock = ui.DockName(u.Dock)
-		}
+		st.DockLeft = dockViews(u.DockLeft)
+		st.DockRight = dockViews(u.DockRight)
+		st.DockLWidth = u.DockLeftWidth
+		st.DockRWidth = u.DockRightWidth
 		for name, side := range u.RailSides {
 			st.RailSide[ui.ParseView(name)] = side
 		}
-		if len(u.Panels) > 0 {
-			st.Panels = map[string]int{}
-			for edge, name := range u.Panels {
-				if ui.EdgeName(edge) {
-					st.Panels[edge] = ui.ParseView(name)
-				}
-			}
-			st.SyncPanels()
-		} else if u.PanelView != "" {
+		if u.PanelView != "" {
 			st.PanelView = ui.ParseView(u.PanelView)
 		}
 		if u.PanelOpen != nil {
@@ -113,6 +106,7 @@ func newApp(o Options) *App {
 				st.RailOff[slot] = true
 			}
 		}
+		st.SyncPanels()
 	}
 	return a
 }

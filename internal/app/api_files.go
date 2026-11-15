@@ -145,6 +145,28 @@ var apiFiles = []tool{
 			return map[string]any{"ok": true}, nil
 		},
 	},
+	{
+		name: "files.pause",
+		desc: "Holds a transfer the panel shows, keeping what it has already written; files.resume lets it go on.",
+		schema: obj(map[string]any{
+			"id": prop("number", "The transfer's id."),
+		}, "id"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.PauseTransfer(argInt(args, "id"))
+			return map[string]any{"ok": true, "paused": transferState(a.lastTransfer())}, nil
+		},
+	},
+	{
+		name: "files.resume",
+		desc: "Lets a held transfer go on from where it stopped.",
+		schema: obj(map[string]any{
+			"id": prop("number", "The transfer's id."),
+		}, "id"),
+		fn: func(a *App, args map[string]any) (any, error) {
+			a.ResumeTransfer(argInt(args, "id"))
+			return map[string]any{"ok": true, "paused": transferState(a.lastTransfer())}, nil
+		},
+	},
 	// files.read is the editor's reading half: the file as text, from the
 	// server the file view is of or from this machine.
 	{

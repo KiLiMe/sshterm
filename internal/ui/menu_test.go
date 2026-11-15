@@ -100,7 +100,7 @@ func TestPanelSubmenuHidesThePanel(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelDock: "right-top", PanelView: ViewHosts}
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelDock: "right", PanelView: ViewHosts}
 	tt := band(st.Act.(*idle), st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -153,7 +153,7 @@ func TestPanelSubmenuBringsItBack(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelDock: "right-bottom", RailOff: [railButtonCount]bool{ViewSnippets: true}}
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelDock: "right", RailOff: [railButtonCount]bool{ViewSnippets: true}}
 	tt := band(st.Act.(*idle), st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -177,7 +177,7 @@ func TestPanelSubmenuBringsItBack(t *testing.T) {
 	if !st.PanelOpen || st.PanelView != ViewSnippets {
 		t.Errorf("open=%v view=%d, want the snippets view showing", st.PanelOpen, st.PanelView)
 	}
-	if st.PanelDock != "left-top" {
+	if st.PanelDock != "left" {
 		t.Errorf("the panel sits at %q, want the left top beside the rail", st.PanelDock)
 	}
 }
@@ -189,7 +189,7 @@ func TestMenuItemTakesTheChoice(t *testing.T) {
 	i18n.Set("en")
 	defer i18n.Set(was)
 	act := &idle{}
-	st := &State{Act: act, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelView: ViewHosts, PanelDock: "right-bottom", RailOff: [railButtonCount]bool{ViewHistory: true}}
+	st := &State{Act: act, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: true, PanelView: ViewHosts, PanelDock: "right", RailOff: [railButtonCount]bool{ViewHistory: true}}
 	tt := band(act, st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -210,7 +210,7 @@ func TestMenuItemTakesTheChoice(t *testing.T) {
 	if st.PanelView != ViewHistory || !st.PanelOpen || !act.hist {
 		t.Errorf("view=%d open=%v refresh=%v, want the history view", st.PanelView, st.PanelOpen, act.hist)
 	}
-	if st.PanelDock != "left-top" {
+	if st.PanelDock != "left" {
 		t.Errorf("the panel sits at %q, want the left top beside the rail", st.PanelDock)
 	}
 }
@@ -222,7 +222,7 @@ func TestPanelResetGoesBackToTheRailSide(t *testing.T) {
 	i18n.Set("en")
 	defer i18n.Set(was)
 	off := [railButtonCount]bool{ViewHosts: true, ViewHistory: true}
-	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: false, PanelDock: "right-bottom", RailOff: off}
+	st := &State{Act: &idle{}, Tabs: session.New(), MenuOpen: -1, MenuSub: -1, PanelOpen: false, PanelDock: "right", RailOff: off}
 	tt := band(st.Act.(*idle), st)
 	tt.Frame()
 	if err := tt.Click(i18n.T("View")); err != nil {
@@ -243,7 +243,7 @@ func TestPanelResetGoesBackToTheRailSide(t *testing.T) {
 	if st.RailOff != [railButtonCount]bool{} {
 		t.Errorf("the views are still off: %v", st.RailOff)
 	}
-	if !st.PanelOpen || st.PanelDock != "left-top" || st.PanelView != ViewHosts {
+	if !st.PanelOpen || st.PanelDock != "left" || st.PanelView != ViewHosts {
 		t.Errorf("open=%v dock=%q view=%d, want the panel on the hosts, left top", st.PanelOpen, st.PanelDock, st.PanelView)
 	}
 }
@@ -279,7 +279,7 @@ func TestPanelMenuTurnsTheRailOnAndOff(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
 	defer i18n.Set(was)
-	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, PanelDock: "left-top"}
+	st := &State{Act: &idle{}, Tabs: session.New(), PanelOpen: true, PanelView: ViewHosts, PanelDock: "left"}
 	if len(st.RailOff) != railButtonCount {
 		t.Fatalf("the rail has %d slots, want %d", len(st.RailOff), railButtonCount)
 	}

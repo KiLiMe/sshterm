@@ -81,16 +81,18 @@ func (a *App) TerminalPalette(name string) {
 }
 
 // RememberUI keeps the chrome the window shows now, so the next start opens
-// the same way: the panel's side and view, whether it is up, and the rail
-// buttons that are turned off.
+// the same way: the views stacked in each dock, how wide the docks are, and
+// the rail buttons that are turned off.
 func (a *App) RememberUI() {
 	open, labels := a.PanelOpen, a.RailLabels
 	u := store.UI{
-		Dock:      a.PanelDock,
-		PanelOpen: &open,
-		PanelView: ui.ViewName(a.PanelView),
-		Panels:    a.Edges(),
-		Labels:    &labels,
+		PanelOpen:      &open,
+		PanelView:      ui.ViewName(a.PanelView),
+		Labels:         &labels,
+		DockLeft:       dockNames(a.DockLeft),
+		DockRight:      dockNames(a.DockRight),
+		DockLeftWidth:  ui.ClampDockWidth("left", a.DockLWidth),
+		DockRightWidth: ui.ClampDockWidth("right", a.DockRWidth),
 	}
 	for slot := ui.ViewHosts; slot <= ui.ViewHistory; slot++ {
 		if side := a.SideOf(slot); side != "left" {
@@ -114,6 +116,30 @@ func (a *App) RememberUI() {
 	}
 }
 
+// resizeDockTop is where a dock drag starts from when nothing moved it yet.
+
+// ResizeDock moves the edge of a dock by dx: the width itself, which
+// RememberUI writes once the pointer is let go.
+func (a *App) ResizeDock(side string, dx float32) {
+	if side == "right" {
+		a.DockRWidth = ui.ClampDockWidth(side, ui.ClampDockWidth(side, a.DockRWidth)+dx)
+	} else {
+		a.DockLWidth = ui.ClampDockWidth(side, ui.ClampDockWidth(side, a.DockLWidth)+dx)
+	}
+	a.Invalidate()
+}
+
+// ResetDock puts a dock back to the width it starts at.
+func (a *App) ResetDock(side string) {
+	if side == "right" {
+		a.DockRWidth = ui.DefaultDockWidth(side)
+	} else {
+		a.DockLWidth = ui.DefaultDockWidth(side)
+	}
+	a.RememberUI()
+	a.Invalidate()
+}
+
 // sameOpen compares two remembered panel states, where nil is yes.
 func sameOpen(x, y *bool) bool {
 	v := func(b *bool) bool { return b == nil || *b }
@@ -126,7 +152,13 @@ func sameChrome(x, y *store.UI) bool {
 	if x == nil || y == nil {
 		return x == y
 	}
-	if x.Dock != y.Dock || x.PanelView != y.PanelView || !sameOpen(x.PanelOpen, y.PanelOpen) {
+	if x.PanelView != y.PanelView || !sameOpen(x.PanelOpen, y.PanelOpen) {
+		return false
+	}
+	if x.DockLeftWidth != y.DockLeftWidth || x.DockRightWidth != y.DockRightWidth {
+		return false
+	}
+	if !sameNames(x.DockLeft, y.DockLeft) || !sameNames(x.DockRight, y.DockRight) {
 		return false
 	}
 	if len(x.Rail) != len(y.Rail) {
@@ -138,6 +170,41 @@ func sameChrome(x, y *store.UI) bool {
 		}
 	}
 	return true
+}
+
+// sameNames compares two lists of names in order.
+func sameNames(x, y []string) bool {
+	if len(x) != len(y) {
+		return false
+	}
+	for i := range x {
+		if x[i] != y[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// dockNames is what a dock stacks, as the settings spell it.
+func dockNames(views []int) []string {
+	if len(views) == 0 {
+		return nil
+	}
+	names := make([]string, len(views))
+	for i, v := range views {
+		names[i] = ui.ViewName(v)
+	}
+	return names
+}
+
+// dockViews is the views a saved dock names, in order, skipping the ones
+// this build does not know.
+func dockViews(names []string) []int {
+	views := make([]int, 0, len(names))
+	for _, name := range names {
+		views = append(views, ui.ParseView(name))
+	}
+	return views
 }
 
 // saveSettingsNow writes the settings back, complaining to the log only:

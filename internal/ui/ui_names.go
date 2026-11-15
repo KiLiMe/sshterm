@@ -1,27 +1,18 @@
 package ui
 
-// DockName is the place a saved name means: the whole height on the left,
-// beside the rail, for an empty or unknown one, since the rail is on the
-// left and the panel it opens belongs beside it.
+// DockName is the side a saved name means: the left for an empty or unknown
+// one, since the rail is on the left and the dock it opens belongs beside
+// it. The four corners of older settings land on the side they hang from.
 func DockName(name string) string {
-	// The old halves and the whole sides fold onto a dock too: the window
-	// keeps its panels in the top and the bottom half of each side.
-	switch name {
-	case "left", "left-top":
-		return "left-top"
-	case "left-bottom":
-		return "left-bottom"
-	case "right-top":
-		return "right-top"
-	case "right", "right-bottom":
-		return "right-bottom"
+	if side := ParseSide(name); side != "" {
+		return side
 	}
-	return "left-top"
+	return "left"
 }
 
 // viewNames are the names the settings keep of the panel's views, by the
 // order of the View constants.
-var viewNames = []string{"hosts", "sessions", "files", "snippets", "triggers", "history"}
+var viewNames = []string{"hosts", "sessions", "files", "snippets", "triggers", "history", "transfers"}
 
 // ViewName is the name a panel view is saved as; unknown ones are the hosts.
 func ViewName(view int) string {

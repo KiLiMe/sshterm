@@ -99,6 +99,10 @@ type Actions interface {
 	// CancelTransfer stops the copy with that id, if it is still going:
 	// the panel's ✕ beside the transfer does it, too.
 	CancelTransfer(id int)
+	// PauseTransfer holds a copy where it is and ResumeTransfer lets it go
+	// on, so a slow link can make room for something that matters more.
+	PauseTransfer(id int)
+	ResumeTransfer(id int)
 	// RunSnippet types a snippet into the terminal in front, and DeleteSnippet
 	// forgets it.
 	RunSnippet(i int)
@@ -151,9 +155,13 @@ type Actions interface {
 	// TerminalPalette is the palette of the terminal's colours, apart from
 	// the window's: empty follows the window.
 	TerminalPalette(name string)
-	// RememberUI keeps the panel's side and view, whether it is up, and the
-	// rail buttons that are off, so the next start opens the same way.
+	// RememberUI keeps the docks' views and widths, and the rail buttons
+	// that are off, so the next start opens the same way.
 	RememberUI()
+	// ResizeDock makes a dock wider (dx above zero) or narrower, and
+	// ResetDock puts it back to the width it starts at.
+	ResizeDock(side string, dx float32)
+	ResetDock(side string)
 	// RefreshHistory fills the history view for the session in front, with
 	// the query the panel is showing; SendHistory types a line into that
 	// session and ClearHistory forgets the lines it has.
@@ -251,21 +259,26 @@ type State struct {
 	// Hosts are the saved hosts the panel lists.
 	Hosts []store.Host
 
-	// Panels is what each edge of the window shows, by edge name (left,
-	// right, top, bottom): the left and the right can show a panel at the
-	// same time. PanelOpen, PanelView and PanelDock are the summary of it —
-	// whether anything is open, what the last one opened lists, and the edge
-	// it is on — for the parts of the interface that talk about one panel.
-	Panels map[string]int
+	// DockLeft and DockRight are the views stacked in each side of the
+	// window, top first: a side shows all of them at once. DockLWidth and
+	// DockRWidth are how wide a side is when it shows anything, which the
+	// pointer drags. PanelOpen, PanelView and PanelDock are the summary of
+	// the stacks — whether anything is up, what the last one stacked lists,
+	// and its side — for the parts of the interface that talk about one
+	// panel.
+	DockLeft, DockRight    []int
+	DockLWidth, DockRWidth float32
+	// DockLSplit and DockRSplit are the shares the views of a dock take,
+	// top first, as the pointer last dragged them: the window keeps them
+	// for itself, a start reads the shape of a dock from the settings.
+	DockLSplit, DockRSplit []float32
 
 	// PanelOpen shows the panel; PanelView is what it lists, and Query
 	// filters it. Collapsed remembers the groups it shows folded, and
 	// SortBy orders the hosts, by name or by address.
 	PanelOpen bool
 	PanelView int
-	// PanelDock is where the panel sits: "" or "right" for the whole
-	// height beside the panes, "left" for the other side, and "left-top",
-	// "right-bottom" and the rest for half of one side.
+	// PanelDock is the side the panel sits on: "left" or "right".
 	PanelDock string
 	// RailOff turns a button of the left rail off for good: it is not
 	// drawn, and a view it opens cannot show either. All on unless it is
@@ -313,9 +326,9 @@ type State struct {
 	// oldest first: the panel shows the newest few under the file view.
 	Transfers []*Transfer
 
-	// RailSide is the edge each button sits on, by slot: empty is the left.
-	// A view's button and the panel it opens are on the same side, which is
-	// why this is one array rather than two settings.
+	// RailSide is the side each button sits on, by slot: empty is the left.
+	// A view's button and the dock it stacks into are on the same side,
+	// which is why this is one array rather than two settings.
 	RailSide [railButtonCount]string
 
 	// RailLabels is whether the rail writes the name of each button under

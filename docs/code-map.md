@@ -47,7 +47,7 @@
 | `internal/ui/ui.go` | 536 | State（每帧重置的字段也在这里）/Actions/Form/Ask、会话的便捷访问器、`takeKeys`、`View`；面板数据在 `ui_hosts.go`、落盘名字在 `ui_names.go` |
 | `internal/ui/ui_hosts.go` | 198 | 面板的数据：`HostsIn`（每帧要，按 query/排序/主机数/`InvalidateHosts` 缓存）、`hasTag`、`GroupPath`、`GroupChoices`/`UngroupHosts`、`groupNode`/`groupTree` |
 | `internal/ui/ui_names.go` | 69 | 落盘名字：`DockName`/`ViewName`/`ParseView`/`RailSlotName`/`RailSlotFromName` |
-| `internal/ui/view.go` | 318 | 一帧的全部布局（`nodeView` 递归画折分树、`paneView` 的 1px 框、`findBar`/`closeFind` 是终端的查找条）；标签条在 `tabs.go` |
+| `internal/ui/view.go` | 393 | 一帧的全部布局（`railAndBody`→`dockColumn`/`dockStack` 两条坞按 `SplitVerticalPercent` 叠视图、`nodeView` 递归画折分树、`paneView` 的 1px 框、`findBar`/`closeFind` 是终端的查找条）；标签条在 `tabs.go` |
 | `internal/ui/tabs.go` | 276 | 标签条：`tabBy`/`tabStrip`/`tabMenu`/`tab`（方角分段、中键关页、拖换位）、`tabDrag` |
 | `internal/ui/palette.go` | 174 | 命令面板：`commands()` 一张带 `group` 的表、`paletteHits()` 按小写子串过滤、`palette()` 用 `Modal` 画 8 行 `listRow`（跟随选中项滚动、每组一条组名），`openPalette`/`runPalette` |
 | `internal/app/search.go` | 180 | 内容搜索的走目录与 `filterTypes` |
@@ -57,16 +57,16 @@
 | `internal/ui/themes.go` | 408 | 窗口主题：`families()` 九个家族各两套 `ink`、`palettes()`（`sync.Once`）、`recolor`、`windowTheme`、`themeMenu`、`settingsPalette`、`PaletteNames`/`PaletteLabel`；终端版 `TerminalThemeFor(key, dark)`/`TerminalTheme(key)`、`ansi` 十六色表、`systemDark`/`SystemDark`、`terminalMenu`、`settingsTermPalette` |
 | `internal/ui/editor.go` | 41 | 文件编辑器卡：路径条、未保存、保存/关闭、`TextArea` |
 | `internal/ui/rename.go` | 34 | 重命名标签页的小对话框（`renameDialog`） |
-| `internal/ui/panels.go` | 133 | 每条边的面板：`Panels`、`putPanel/dropPanel/togglePanel`、`Shown`、`Edges` |
+| `internal/ui/panels.go` | 211 | 两条坞：`DockLeft/DockRight`、`putPanel/dropPanel/togglePanel`、`Shown`、`Docks`、坞宽常量与夹取 |
 | `internal/ui/rows.go` | 24 | `listRow`：文件/片段/触发器/历史/设置分区共用的可选行（选中、悬停、指针） |
 | `internal/ui/files.go` | 211 | 文件视图：路径条、搜索框、条目行、上传按钮 |
-| `internal/ui/transfer.go` | 86 | 传输队列：最近四行进度、在飞的每行一个 ✕、多出来的报「还有 N 个」 |
+| `internal/ui/transfer.go` | 240 | 传输：`transferView`（坞里的传输视图：进度条 + 速度 + ETA + ⏸/▶/✕）、`transferBar`（文件视图上方的最近四行）、`transferMeta`/`transferETA`/`transferSpeed` |
 | `internal/ui/history.go` `snippets.go` `triggers.go` | 60/59/41 | 面板的三个列表视图 |
 | `internal/ui/dialogs.go` | 334 | 对话框的窗口骨架与左树：`DialogView`/`dialogBody`/`dialogBar`/`dialogTabs`/`dialogTree`/`dialogFooter`、`manageDialog`、`fieldErr`；协议页在 `dialogs_pages.go`，问一句的卡在 `dialogs_ask.go` |
 | `internal/ui/dialogs_pages.go` | 397 | 五个协议页与它们的共用字段：`sshPage`/`shellPage`/`serialPage`/`tcpPage`、`nameField`/`nameHostPort`/`colorGroup`/`descriptionField`/`tagsField`/`algorithmFields`、`dialogPage`/`ChooseTab`/`TabPort` |
 | `internal/ui/dialogs_ask.go` | 79 | 问一句的三张卡：`vaultDialog`/`submitVault`/`passwordNote`、`aboutDialog` |
 | `internal/ui/settings.go` | 340 | 设置页：左栏分区、六张卡（启动/语言/主题/重连/终端/日志）与取消/应用/确定 |
-| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 408/303/240/98 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏（视图菜单三条：`Panel`/`Theme`/`Terminal theme`）、标题栏；菜单的 canvas 在 `menu_draw.go` |
+| `internal/ui/panel.go` `rail.go` `menu.go` `chrome.go` | 487/327/240/98 | 右面板（`groupRows` 递归画会话树）、左右轨（`viewButton`/`railSlot`/`railEmpty`）、菜单栏（视图菜单三条：`Panel`/`Theme`/`Terminal theme`）、标题栏；菜单的 canvas 在 `menu_draw.go` |
 | `internal/ui/icons.go` | 94 | 内嵌的 Remix Icon 集（`icons/svg/*.svg` 走 `//go:embed`）、`loadIcon`、`iconButton` |
 | `internal/ui/menu_draw.go` | 200 | 菜单的画法：`menuPopup`/`drawMenu`/`menuPressKeys`/`menuRow`/`menuBeside`/`besideRow`（子菜单是主面板的兄弟，不能放 Children） |
 | `internal/session/session.go` | 329 | `Terminal` 接口与 `Session`（一个 tab：标题、重连、钉住、尺寸） |
