@@ -7,5 +7,8 @@ build/
 # Scratch runs: logs and screenshots of a manual test.
 tmp_*/
 
+# Symlink to the reference implementations (outside the repo).
+/refs
+
 # The packaged distribution mygo build -o dist writes.
 dist/
