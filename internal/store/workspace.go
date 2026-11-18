@@ -47,9 +47,5 @@ func LoadWorkspace() (Workspace, error) {
 
 // SaveWorkspace writes the workspace back, readable by this account only.
 func SaveWorkspace(w Workspace) error {
-	path, err := WorkspacePath()
-	if err != nil {
-		return err
-	}
-	return writeJSON(path, w)
+	return saveFile("workspace.json", w)
 }

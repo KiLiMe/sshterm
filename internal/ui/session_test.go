@@ -45,9 +45,9 @@ func TestTheSessionDialogShowsTheFourFields(t *testing.T) {
 func TestTheSessionDialogAddsTags(t *testing.T) {
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New(), SessionOpen: true, SessionTagDraft: " dev "}
-	st.addSessionTag()
+	addTag(&st.SessionForm.Tags, &st.SessionTagDraft)
 	st.SessionTagDraft = "DEV"
-	st.addSessionTag()
+	addTag(&st.SessionForm.Tags, &st.SessionTagDraft)
 	if len(st.SessionForm.Tags) != 1 || st.SessionForm.Tags[0] != "dev" {
 		t.Fatalf("tags are %v, want one dev", st.SessionForm.Tags)
 	}

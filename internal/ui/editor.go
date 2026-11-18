@@ -22,16 +22,7 @@ func (st *State) editorCard(c *myui.Context) {
 			if b := myui.Button(c, T("Save")); b.Clicked() {
 				st.Act.Do(st.Act.SaveEditor)
 			}
-			x := myui.Box(c).Size(22, 22).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
-				AlignItems(myui.Center).Justify(myui.Center).
-				Label(T("Close")).Tooltip(T("Close"))
-			if x.Hovered() {
-				x.Background(t.SurfaceHover)
-			}
-			x.Children(func() { myui.Icon(c, iconClose.svg).Size(12, 12).TextColor(t.TextMuted) })
-			if x.Clicked() {
-				st.Act.Do(st.Act.CloseEditor)
-			}
+			closeBox(c, 22, 12, t.SurfaceHover, func() { st.Act.Do(st.Act.CloseEditor) })
 		})
 		if st.EditorErr != "" {
 			myui.Text(c, st.EditorErr).FontSize(12).TextColor(t.Danger).Padding(12, 6)

@@ -24,6 +24,21 @@ func (st *State) tabBy(step int) {
 // pane, so a drop anywhere else can put it there.
 type tabDrag struct{ pi, ti int }
 
+// tabWithClose is the tab of a card that is not a session — the settings and
+// the session settings sit in the strip the sessions do — drawn like the
+// others, its ✕ closing whatever opened it.
+func (st *State) tabWithClose(c *myui.Context, key, label string, ic *icon, close func()) {
+	t := c.Theme()
+	tab := myui.Row(c).Key(key).Height(34).Shrink(0).Padding(0, 12).Gap(6).
+		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(T(label)).
+		Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
+	tab.Children(func() {
+		myui.Icon(c, ic.svg).Size(12, 12).TextColor(t.TextMuted)
+		myui.Text(c, T(label)).FontSize(12).SingleLine().TextColor(t.Text)
+		closeBox(c, 16, 10, t.SurfacePressed, close)
+	})
+}
+
 // tabStrip is a pane's tabs, the button that adds one, and the list of the
 // ones the strip is too narrow to show.
 func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
@@ -93,7 +108,6 @@ func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
 		})
 		list.Menu(func(m *myui.Menu) {
 			for j, s := range p.Tabs {
-				j, s := j, s
 				if m.Item(s.TabLabel()).Radio(j == p.Current).Chosen() {
 					st.Act.Do(func() {
 						st.Tabs.Focus = i
@@ -110,7 +124,6 @@ func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
 func (st *State) tabMenu(c *myui.Context, m *myui.Menu, pi, ti int, s *session.Session, focusTab func()) {
 	m.Submenu(T("Tab colour"), func(sm *myui.Menu) {
 		for _, name := range tabColors {
-			name := name
 			label := T("Theme colour")
 			if name != "" {
 				label = T(name)
@@ -238,19 +251,11 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 		// The close button keeps its room on every tab and fades out on the
 		// ones behind: a button that came and went would widen the tab under
 		// the pointer as it slid along the strip.
-		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
-			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
+		x := closeBox(c, 16, 10, t.SurfacePressed, func() {
+			st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
+		})
 		if !sel && !tab.Hovered() {
 			x.Opacity(0)
-		}
-		if x.Hovered() {
-			x.Background(t.SurfacePressed)
-		}
-		x.Children(func() {
-			myui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
-		})
-		if x.Clicked() {
-			st.Act.Do(func() { st.Act.CloseTab(pi, ti) })
 		}
 	})
 	// The menu acts on this tab, not on the one in front: pick it first, so
@@ -272,5 +277,3 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 	}
 	return tab
 }
-
-// emptyPane is a pane with no tab, telling how to open one.

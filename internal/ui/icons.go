@@ -32,17 +32,13 @@ func loadIcon(name string) *icon {
 var (
 	iconFolder    = loadIcon("folder-3-line")
 	iconFolderOn  = loadIcon("folder-3-fill")
-	iconFolderUp  = loadIcon("folder-open-line")
 	iconUp        = loadIcon("arrow-up-s-line")
 	iconRefresh   = loadIcon("refresh-line")
 	iconCopy      = loadIcon("file-copy-line")
 	iconHost      = loadIcon("server-line")
-	iconKey       = loadIcon("key-2-line")
-	iconGlobe     = loadIcon("global-line")
 	iconTerminal  = loadIcon("terminal-box-line")
 	iconTermOn    = loadIcon("terminal-box-fill")
 	iconDownload  = loadIcon("download-cloud-2-line")
-	iconBolt      = loadIcon("flashlight-line")
 	iconCode      = loadIcon("code-s-slash-line")
 	iconSettings  = loadIcon("settings-3-line")
 	iconGearOn    = loadIcon("settings-3-fill")
@@ -50,24 +46,16 @@ var (
 	iconAdd       = loadIcon("add-line")
 	iconMore      = loadIcon("more-line")
 	iconSearch    = loadIcon("search-line")
-	iconNewFolder = loadIcon("folder-add-line")
 	iconSort      = loadIcon("arrow-up-down-line")
 	iconDown      = loadIcon("arrow-down-s-line")
 	iconRight     = loadIcon("arrow-right-s-line")
-	iconSplitDown = loadIcon("layout-row-line")
 	iconSplitSide = loadIcon("layout-column-line")
 	iconClose     = loadIcon("close-line")
 	iconCheck     = loadIcon("check-line")
-	iconReconnect = loadIcon("restart-line")
-	iconBroadcast = loadIcon("broadcast-line")
 	iconBooklet   = loadIcon("booklet-line")
 	iconTrigger   = loadIcon("links-line")
-	iconEdit      = loadIcon("edit-line")
-	iconDelete    = loadIcon("delete-bin-line")
-	iconLocal     = loadIcon("computer-line")
 	iconFile      = loadIcon("file-3-line")
 	iconHistory   = loadIcon("history-line")
-	iconInbox     = loadIcon("inbox-unarchive-line")
 )
 
 // iconButton is a square button showing only an icon, lit while the
@@ -91,4 +79,22 @@ func iconButton(c *myui.Context, ic *icon, label string, on bool) myui.Element {
 		myui.Icon(c, ic.svg).Size(15, 15).TextColor(color)
 	})
 	return b
+}
+
+// closeBox is the ✕ that closes what it sits in: a tab, a dialog's bar and
+// the editor all close with this square, which lights up under the pointer.
+// hover is the colour it takes then, since the tabs light pressed and the
+// bars hovered.
+func closeBox(c *myui.Context, size, iconSize float32, hover myui.Color, fn func()) myui.Element {
+	t := c.Theme()
+	x := myui.Box(c).Size(size, size).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
+		AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
+	if x.Hovered() {
+		x.Background(hover)
+	}
+	x.Children(func() { myui.Icon(c, iconClose.svg).Size(iconSize, iconSize).TextColor(t.TextMuted) })
+	if x.Clicked() {
+		fn()
+	}
+	return x
 }

@@ -59,7 +59,6 @@ func (st *State) searchResultsView(c *myui.Context) {
 	myui.Scroll(c).Grow(1).FillHeight().Children(func() {
 		myui.Column(c).Padding(0, 8).Gap(2).Children(func() {
 			for i, hit := range st.SearchHits {
-				i, hit := i, hit
 				row := listRow(c, "search-hit-"+strconv.Itoa(i), 42, i == st.SearchAt, func() {
 					myui.Text(c, fmt.Sprintf("%s:%d", hit.Path, hit.Line)).FontSize(10).
 						TextColor(c.Theme().TextMuted).SingleLine()

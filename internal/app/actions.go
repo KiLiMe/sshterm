@@ -32,15 +32,25 @@ func (a *App) NewHostInGroup(group string) {
 // ImportSSH adds the hosts ~/.ssh/config names and hosts.json does not
 // have yet: the panel shows them without a trip through the form.
 func (a *App) ImportSSH() {
-	adds := sshImport(a.Hosts)
-	if len(adds) == 0 {
-		return
-	}
-	a.Hosts = append(a.Hosts, adds...)
-	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+	if _, err := a.addSSHHosts(); err != nil {
 		log.Printf("ssh import: %v", err)
 	}
 	a.Invalidate()
+}
+
+// addSSHHosts appends the hosts ~/.ssh/config has and hosts.json does not,
+// and saves them. It answers what it added, and whether saving worked: the
+// callers differ in what they do with a failure, so it is not logged here.
+func (a *App) addSSHHosts() ([]host, error) {
+	adds := sshImport(a.Hosts)
+	if len(adds) == 0 {
+		return nil, nil
+	}
+	a.Hosts = append(a.Hosts, adds...)
+	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
+		return adds, err
+	}
+	return adds, nil
 }
 
 // NewHostOfKind opens the connection form on the tab a group of that kind
@@ -171,16 +181,14 @@ func (a *App) EditHost(i int) {
 	a.Edit = i
 	a.FromManage = true
 	a.NewTab = ui.TabSSH
-	if h.Protocol == "telnet" {
+	switch h.Protocol {
+	case "telnet":
 		a.NewTab = ui.TabTelnet
-	}
-	if h.Protocol == "tcp" {
+	case "tcp":
 		a.NewTab = ui.TabTCP
-	}
-	if h.Protocol == "shell" {
+	case "shell":
 		a.NewTab = ui.TabShell
-	}
-	if h.Protocol == "serial" {
+	case "serial":
 		a.NewTab = ui.TabSerial
 	}
 	a.NewSection = "session"
@@ -224,11 +232,6 @@ func (a *App) OpenManage() { a.Managing = true }
 
 func (a *App) OpenAbout() { a.About = true }
 
-// askClose drops the current tab.
-func (a *App) askClose() {
-	a.Do(a.CloseCurrent)
-}
-
 // hostIndex is where the host with this sidebar id is saved, or -1.
 func (a *App) HostIndex(id string) int {
 	for i, h := range a.Hosts {
@@ -239,8 +242,6 @@ func (a *App) HostIndex(id string) int {
 	return -1
 }
 
-// keepSecret stores the encrypted password of the host with this id, when
-// that host is saved.
 // KeepPassword seals a password the way the settings say and keeps it.
 func (a *App) KeepPassword(id, password string) {
 	secret, err := a.sealSecret(password)

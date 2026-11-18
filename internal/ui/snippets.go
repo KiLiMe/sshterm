@@ -14,33 +14,25 @@ import (
 // types, since a name alone says little.
 func (st *State) snippetsView(c *myui.Context) {
 	t := c.Theme()
-	if len(st.Snippets) == 0 {
-		st.panelNote(c, T("No snippets yet."))
-		return
-	}
-	myui.Scroll(c).Grow(1).Children(func() {
-		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
-			for i, sn := range st.Snippets {
-				i, sn := i, sn
-				row := listRow(c, "snippet:"+strconv.Itoa(i), 34, false, func() {
-					myui.Icon(c, iconBooklet.svg).Size(14, 14).TextColor(t.TextMuted)
-					myui.Column(c).Gap(1).Grow(1).Children(func() {
-						myui.Text(c, sn.Name).FontSize(12).TextColor(t.Text).SingleLine()
-						myui.Text(c, oneLine(sn.Text)).FontSize(10).TextColor(t.TextMuted).SingleLine()
-					})
-				})
-				if row.DoubleClicked() {
-					st.Act.Do(func() { st.Act.RunSnippet(i) })
-				}
-				row.ContextMenu(func(m *myui.Menu) {
-					if m.Item(T("Run")).Chosen() {
-						st.Act.Do(func() { st.Act.RunSnippet(i) })
-					}
-					m.Separator()
-					if m.Item(T("Delete")).Chosen() {
-						st.Act.Do(func() { st.Act.DeleteSnippet(i) })
-					}
-				})
+	st.listPanel(c, "No snippets yet.", len(st.Snippets), func(i int) {
+		sn := st.Snippets[i]
+		row := listRow(c, "snippet:"+strconv.Itoa(i), 34, false, func() {
+			myui.Icon(c, iconBooklet.svg).Size(14, 14).TextColor(t.TextMuted)
+			myui.Column(c).Gap(1).Grow(1).Children(func() {
+				myui.Text(c, sn.Name).FontSize(12).TextColor(t.Text).SingleLine()
+				myui.Text(c, oneLine(sn.Text)).FontSize(10).TextColor(t.TextMuted).SingleLine()
+			})
+		})
+		if row.DoubleClicked() {
+			st.Act.Do(func() { st.Act.RunSnippet(i) })
+		}
+		row.ContextMenu(func(m *myui.Menu) {
+			if m.Item(T("Run")).Chosen() {
+				st.Act.Do(func() { st.Act.RunSnippet(i) })
+			}
+			m.Separator()
+			if m.Item(T("Delete")).Chosen() {
+				st.Act.Do(func() { st.Act.DeleteSnippet(i) })
 			}
 		})
 	})

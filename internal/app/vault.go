@@ -5,6 +5,8 @@ package app
 import (
 	"errors"
 	"log"
+
+	"sshterm/internal/store"
 )
 
 // vaultMu guards vault, and vault is empty while the window is locked.
@@ -56,7 +58,7 @@ func (a *App) secretOf(h host) string {
 		}
 		return plain
 	}
-	plain, err := unprotect(h.Secret)
+	plain, err := store.Unprotect(h.Secret)
 	if err != nil {
 		log.Printf("vault: %v", err)
 		return ""

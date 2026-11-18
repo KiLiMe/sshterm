@@ -4,6 +4,8 @@ package app
 import (
 	"errors"
 	"fmt"
+
+	"sshterm/internal/store"
 )
 
 var apiSnippets = []tool{
@@ -38,17 +40,7 @@ var apiSnippets = []tool{
 			"index": prop("integer", "Its place in the list, when the name does not name it."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
-			i := -1
-			if name := argStr(args, "name"); name != "" {
-				for j, sn := range a.Snippets {
-					if sn.Name == name {
-						i = j
-						break
-					}
-				}
-			} else if n, ok := args["index"].(float64); ok {
-				i = int(n)
-			}
+			i := byNameOrIndex(a.Snippets, args, func(sn store.Snippet) string { return sn.Name })
 			if i < 0 || i >= len(a.Snippets) {
 				return nil, fmt.Errorf("snippets: no snippet %q", argStr(args, "name"))
 			}
@@ -64,17 +56,7 @@ var apiSnippets = []tool{
 			"index": prop("integer", "Its place in the list, when the name does not name it."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
-			i := -1
-			if name := argStr(args, "name"); name != "" {
-				for j, sn := range a.Snippets {
-					if sn.Name == name {
-						i = j
-						break
-					}
-				}
-			} else if n, ok := args["index"].(float64); ok {
-				i = int(n)
-			}
+			i := byNameOrIndex(a.Snippets, args, func(sn store.Snippet) string { return sn.Name })
 			if i < 0 || i >= len(a.Snippets) {
 				return nil, fmt.Errorf("snippets: no snippet %q", argStr(args, "name"))
 			}

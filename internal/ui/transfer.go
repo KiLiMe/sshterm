@@ -43,6 +43,15 @@ func (t *Transfer) Percent() int {
 	return p
 }
 
+// transferArrow is the way a copy goes: up while it leaves the machine,
+// down while it lands on it.
+func transferArrow(tr *Transfer) string {
+	if tr.Local {
+		return "↓"
+	}
+	return "↑"
+}
+
 // transferBar is the lines under the file view's path: the copies in flight
 // and the last few that ended, newest first, each with a ✕ while it goes.
 func (st *State) transferBar(c *myui.Context) {
@@ -54,10 +63,7 @@ func (st *State) transferBar(c *myui.Context) {
 	for i := len(st.Transfers) - 1; i >= 0 && shown < transferRows; i-- {
 		tr := st.Transfers[i]
 		shown++
-		arrow := "↑"
-		if tr.Local {
-			arrow = "↓"
-		}
+		arrow := transferArrow(tr)
 		text, color := tr.Name, t.TextMuted
 		switch {
 		case tr.Err != "":
@@ -115,10 +121,7 @@ func (st *State) transferView(c *myui.Context) {
 // and the buttons that hold it or stop it while it is still going.
 func (st *State) transferRow(c *myui.Context, tr *Transfer) {
 	t := c.Theme()
-	arrow := "↑"
-	if tr.Local {
-		arrow = "↓"
-	}
+	arrow := transferArrow(tr)
 	color := t.Text
 	switch {
 	case tr.Err != "":

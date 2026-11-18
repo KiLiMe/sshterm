@@ -4,9 +4,11 @@ package app
 
 import (
 	"fmt"
+	"slices"
+	"strings"
+
 	"sshterm/internal/store"
 	"sshterm/internal/ui"
-	"strings"
 )
 
 var apiWindowtools = []tool{
@@ -15,7 +17,7 @@ var apiWindowtools = []tool{
 		desc:   "The settings the app keeps, and where it keeps them.",
 		schema: obj(nil),
 		fn: func(a *App, _ map[string]any) (any, error) {
-			path, _ := configPath()
+			path, _ := store.ConfigPath()
 			return map[string]any{
 				"lang": a.Settings.Lang, "remember": a.Settings.SavePasswords,
 				"startup": a.Settings.StartupMode(), "last": a.lastSessions(),
@@ -137,27 +139,15 @@ var apiWindowtools = []tool{
 			}
 			if _, ok := args["palette"]; ok {
 				name := argStr(args, "palette")
-				if name != "" {
-					known := false
-					for _, p := range ui.PaletteNames() {
-						known = known || p == name
-					}
-					if !known {
-						return nil, fmt.Errorf("settings: no palette called %q", name)
-					}
+				if !knownPalette(name) {
+					return nil, fmt.Errorf("settings: no palette called %q", name)
 				}
 				a.Palette(name)
 			}
 			if _, ok := args["term_palette"]; ok {
 				name := argStr(args, "term_palette")
-				if name != "" {
-					known := false
-					for _, p := range ui.PaletteNames() {
-						known = known || p == name
-					}
-					if !known {
-						return nil, fmt.Errorf("settings: no palette called %q", name)
-					}
+				if !knownPalette(name) {
+					return nil, fmt.Errorf("settings: no palette called %q", name)
 				}
 				a.TerminalPalette(name)
 			}
@@ -321,7 +311,7 @@ var apiWindowtools = []tool{
 			"cipher":    prop("string", "The ciphers, comma separated; all when empty."),
 			"host_key":  prop("string", "The host key algorithms, comma separated; all when empty."),
 			"sftp":      prop("boolean", "Whether the host wants a file browser."),
-			"forwards":  prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]."),
+			"forwards":  prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]; \"socks\": true makes one a proxy, \"remote\": true makes the server listen."),
 			"command":   prop("string", "The program of a shell session."),
 			"args":      prop("string", "What that program is started with."),
 			"dir":       prop("string", "The directory a shell session starts in."),
@@ -377,7 +367,10 @@ var apiWindowtools = []tool{
 					f, _ := item.(map[string]any)
 					listen, _ := f["listen"].(string)
 					to, _ := f["to"].(string)
-					a.Form.Forwards = append(a.Form.Forwards, store.Forward{Listen: listen, To: to})
+					socks, _ := f["socks"].(bool)
+					remote, _ := f["remote"].(bool)
+					a.Form.Forwards = append(a.Form.Forwards,
+						store.Forward{Listen: listen, To: to, SOCKS: socks, Remote: remote})
 				}
 			}
 			a.Invalidate()
@@ -421,6 +414,12 @@ func (a *App) sessionState() map[string]any {
 		s = *a.Settings.Session
 	}
 	return map[string]any{"program": s.Program, "args": s.Args, "dir": s.Dir, "tags": s.Tags}
+}
+
+// knownPalette says whether the name is a palette this build has: the empty
+// name is none of them, and follows the window instead.
+func knownPalette(name string) bool {
+	return name == "" || slices.Contains(ui.PaletteNames(), name)
 }
 
 // sessionArg reads the session of a settings.set call.

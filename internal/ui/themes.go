@@ -177,49 +177,53 @@ func (st *State) windowTheme(dark bool) *myui.Theme {
 // themeMenu is 视图 → 主题: mygo's own look, then one row per palette, the one
 // the settings name being the one ticked.
 func (st *State) themeMenu() []menuItem {
+	return st.paletteMenu("Default", st.Settings.Palette, st.Act.Palette)
+}
+
+// paletteChoices are the keys and labels the theme selects offer: the name
+// given for the window's own look (""), then every palette.
+func paletteChoices(dflt string) (labels, keys []string) {
+	labels, keys = []string{dflt}, []string{""}
+	for _, p := range palettes() {
+		labels = append(labels, p.label)
+		keys = append(keys, p.key)
+	}
+	return labels, keys
+}
+
+// paletteMenu is a menu of the window's own look, named dflt, and every
+// palette, the one cur names being the one ticked, set by put.
+func (st *State) paletteMenu(dflt, cur string, put func(string)) []menuItem {
 	out := []menuItem{{
-		label: T("Default"),
-		radio: true, checked: st.Settings.Palette == "",
-		run: func() { st.Act.Do(func() { st.Act.Palette("") }) },
+		label: T(dflt),
+		radio: true, checked: cur == "",
+		run: func() { st.Act.Do(func() { put("") }) },
 	}}
 	for _, p := range palettes() {
 		key := p.key
 		out = append(out, menuItem{
 			label: p.label,
-			radio: true, checked: st.Settings.Palette == key,
-			run: func() { st.Act.Do(func() { st.Act.Palette(key) }) },
+			radio: true, checked: cur == key,
+			run: func() { st.Act.Do(func() { put(key) }) },
 		})
 	}
 	return out
 }
 
+// paletteRow is one row of the Theme card: a select over the palettes, the
+// same labels the View menu shows, and what choosing one does. dflt names the
+// entry that follows the window.
+func (st *State) paletteRow(c *myui.Context, dflt, cur string, put func(string)) {
+	labels, keys := paletteChoices(dflt)
+	if key, ok := pickKey(c, cur, keys, labels, 220); ok {
+		st.Act.Do(func() { put(key) })
+	}
+}
+
 // settingsPalette is the Theme card: mygo's own look, then every palette,
 // chosen by the label the select shows, as the terminal's colors are.
 func (st *State) settingsPalette(c *myui.Context) {
-	list := palettes()
-	labels := []string{T("Default")}
-	keys := []string{""}
-	for _, p := range list {
-		labels = append(labels, p.label)
-		keys = append(keys, p.key)
-	}
-	now := 0
-	for i, k := range keys {
-		if k == st.Settings.Palette {
-			now = i
-		}
-	}
-	pick := labels[now]
-	if myui.Select(c, &pick, labels).Width(220).Changed() {
-		for i, l := range labels {
-			if l != pick {
-				continue
-			}
-			key := keys[i]
-			st.Act.Do(func() { st.Act.Palette(key) })
-			break
-		}
-	}
+	st.paletteRow(c, T("Default"), st.Settings.Palette, st.Act.Palette)
 	st.settingsNote(c, "The colors of the window and its panes: the open ones change at once, and the next ones start this way.")
 }
 
@@ -292,11 +296,6 @@ var ansi = map[string][2][16]string{
 	}},
 }
 
-// TerminalTheme is the terminal of a window palette, the dark look of it.
-func TerminalTheme(key string) *terminal.Theme {
-	return TerminalThemeFor(key, true)
-}
-
 // TerminalThemeFor is the terminal of a palette: the look's own background
 // and text, its accent as the cursor, its muted color as the selection, and
 // the 16 colors programs ask for. A following palette takes the look the
@@ -340,48 +339,13 @@ func TerminalThemeFor(key string, dark bool) *terminal.Theme {
 // terminalMenu is 视图 → 終端主题: the window's palette, then every palette
 // on its own, so that the terminal and the window can dress apart.
 func (st *State) terminalMenu() []menuItem {
-	out := []menuItem{{
-		label: T("Follow window theme"),
-		radio: true, checked: st.Settings.TermPalette == "",
-		run: func() { st.Act.Do(func() { st.Act.TerminalPalette("") }) },
-	}}
-	for _, p := range palettes() {
-		key := p.key
-		out = append(out, menuItem{
-			label: p.label,
-			radio: true, checked: st.Settings.TermPalette == key,
-			run: func() { st.Act.Do(func() { st.Act.TerminalPalette(key) }) },
-		})
-	}
-	return out
+	return st.paletteMenu("Follow window theme", st.Settings.TermPalette, st.Act.TerminalPalette)
 }
 
 // settingsTermPalette is the terminal's row of the Theme card: the window's
 // palette or one of its own, the same list the View menu shows.
 func (st *State) settingsTermPalette(c *myui.Context) {
-	labels := []string{T("Follow window theme")}
-	keys := []string{""}
-	for _, p := range palettes() {
-		labels = append(labels, p.label)
-		keys = append(keys, p.key)
-	}
-	now := 0
-	for i, k := range keys {
-		if k == st.Settings.TermPalette {
-			now = i
-		}
-	}
-	pick := labels[now]
-	if myui.Select(c, &pick, labels).Width(220).Changed() {
-		for i, l := range labels {
-			if l != pick {
-				continue
-			}
-			key := keys[i]
-			st.Act.Do(func() { st.Act.TerminalPalette(key) })
-			break
-		}
-	}
+	st.paletteRow(c, T("Follow window theme"), st.Settings.TermPalette, st.Act.TerminalPalette)
 }
 
 // PaletteNames are the keys the window honours, for the control tools that

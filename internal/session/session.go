@@ -287,12 +287,6 @@ func (s *Session) Redials() int {
 	return s.redials
 }
 
-func (s *Session) IsDead() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.dead
-}
-
 func (s *Session) SetClosed() {
 	s.mu.Lock()
 	s.closed = true

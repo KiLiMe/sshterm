@@ -34,10 +34,10 @@ func (st *State) drawMenu(c *myui.Context, i int, items []menuItem) myui.Element
 	panel.Children(func() {
 		for k, it := range items {
 			if it.sep {
-				rows[k] = myui.Box(c).Height(1).Margin(t.Space(1), t.Space(2)).Background(t.Border).Shrink(0)
+				rows[k] = st.menuSep(c)
 				continue
 			}
-			rows[k] = st.menuRow(c, k, it)
+			rows[k] = st.menuRow(c, menuID{menu: i, item: k}, it, &st.MenuHi)
 			if len(it.sub) > 0 && rows[k].Hovered() {
 				st.MenuSub = k
 			}
@@ -92,14 +92,22 @@ func (st *State) menuPressKeys(panel myui.Element, i int, items []menuItem) {
 	}
 }
 
-// menuRow is one item of the open menu.
-func (st *State) menuRow(c *myui.Context, k int, it menuItem) myui.Element {
+// menuSep is the line between two groups of items.
+func (st *State) menuSep(c *myui.Context) myui.Element {
+	t := c.Theme()
+	return myui.Box(c).Height(1).Margin(t.Space(1), t.Space(2)).Background(t.Border).Shrink(0)
+}
+
+// menuRow is one item of a menu: the mark of what is checked, the label, and
+// the arrow of a submenu. hi is where the keys' row is kept, and nil for the
+// rows of a submenu, which take no keys.
+func (st *State) menuRow(c *myui.Context, key menuID, it menuItem, hi *int) myui.Element {
 	t := c.Theme()
 	color := t.Text
 	if it.off {
 		color = t.TextMuted
 	}
-	row := myui.Row(c).Key(menuID{menu: st.MenuOpen, item: k}).Height(26).Shrink(0).
+	row := myui.Row(c).Key(key).Height(26).Shrink(0).
 		Padding(0, 8).Radius(5).Gap(8).AlignItems(myui.Center).Label(it.label)
 	row.Children(func() {
 		mark := myui.Box(c).Size(14, 14).Shrink(0).AlignItems(myui.Center).Justify(myui.Center)
@@ -123,8 +131,10 @@ func (st *State) menuRow(c *myui.Context, k int, it menuItem) myui.Element {
 	case it.off:
 	case row.Hovered():
 		row.Background(t.SurfaceHover)
-		st.MenuHi = k
-	case st.MenuHi == k:
+		if hi != nil {
+			*hi = key.item
+		}
+	case hi != nil && *hi == key.item:
 		row.Background(t.SurfaceHover)
 	}
 	if !it.off {
@@ -154,47 +164,11 @@ func (st *State) menuBeside(c *myui.Context, beside myui.Element, items []menuIt
 	panel.Children(func() {
 		for k, it := range items {
 			if it.sep {
-				myui.Box(c).Height(1).Margin(t.Space(1), t.Space(2)).Background(t.Border).Shrink(0)
+				st.menuSep(c)
 				continue
 			}
-			st.besideRow(c, k, it)
+			st.menuRow(c, menuID{menu: st.MenuOpen, item: 100 + k}, it, nil)
 		}
 	})
 	return panel.Hovered()
-}
-
-// besideRow is one item of a submenu: the same row as a menu's, with the
-// same marks, under its own keys.
-func (st *State) besideRow(c *myui.Context, k int, it menuItem) {
-	t := c.Theme()
-	color := t.Text
-	if it.off {
-		color = t.TextMuted
-	}
-	row := myui.Row(c).Key(menuID{menu: st.MenuOpen, item: 100 + k}).Height(26).Shrink(0).
-		Padding(0, 8).Radius(5).Gap(8).AlignItems(myui.Center).Label(it.label)
-	row.Children(func() {
-		mark := myui.Box(c).Size(14, 14).Shrink(0).AlignItems(myui.Center).Justify(myui.Center)
-		switch {
-		case it.checked && it.radio:
-			mark.Draw(func(p *myui.Painter, r myui.Rect) {
-				d := r.W / 3
-				p.Fill(myui.Rect{X: r.X + r.W/2 - d/2, Y: r.Y + r.H/2 - d/2, W: d, H: d}, color, d/2)
-			})
-		case it.checked:
-			mark.Children(func() {
-				myui.Icon(c, iconCheck.svg).Size(12, 12).TextColor(color)
-			})
-		}
-		myui.Text(c, it.label).FontSize(12).TextColor(color).SingleLine().Grow(1)
-	})
-	if !it.off && row.Hovered() {
-		row.Background(t.SurfaceHover)
-	}
-	if !it.off {
-		row.Cursor(myui.CursorPointer)
-		if row.Clicked() {
-			st.chooseItem(it)
-		}
-	}
 }

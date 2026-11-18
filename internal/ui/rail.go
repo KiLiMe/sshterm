@@ -67,29 +67,13 @@ func railEntry(c *myui.Context, side string, ic *icon, label string, on bool) my
 	return row
 }
 
-// railButton is one icon of a rail, which runs fn when clicked.
-func railButton(c *myui.Context, side string, ic *icon, label string, on bool, fn func()) {
-	b := railEntry(c, side, ic, label, on)
-	if b.Clicked() {
-		fn()
-	}
-}
-
-// railSides are the sides a view can sit on: its button and its dock go
-// together, so this one setting is both.
-var railSides = []struct{ key, label string }{
-	{"left", "Left"},
-	{"right", "Right"},
-}
-
 // railMenu is what a secondary click on a rail button offers: the side the
 // view and its dock sit on, whether the button stays at all, and whether the
 // rail writes the names under the icons.
 func (st *State) railMenu(m *myui.Menu, slot, view int, name string) {
 	if view >= 0 {
 		m.Submenu(T("Move to"), func(s *myui.Menu) {
-			for _, d := range railSides {
-				d := d
+			for _, d := range dockSides {
 				if s.Item(T(d.label)).Radio(st.railSideOf(view) == d.key).Chosen() {
 					st.Act.Do(func() {
 						st.setRailSide(view, d.key)
@@ -187,17 +171,6 @@ func (st *State) railSlot(c *myui.Context, side string, slot int, label string, 
 		return
 	}
 	st.railButtonOf(c, side, slot, -1, pick(shown, on, off), label, shown, fn)
-}
-
-// railEmpty is whether every button of the rail was turned off: the strip
-// has nothing left to show then, and it goes too.
-func (st *State) railEmpty() bool {
-	for _, off := range st.RailOff {
-		if !off {
-			return false
-		}
-	}
-	return true
 }
 
 // rail is one side of the strip. The views sit on the left unless they were

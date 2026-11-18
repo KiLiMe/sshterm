@@ -3,6 +3,7 @@
 package app
 
 import (
+	"bytes"
 	"log"
 	"regexp"
 	"strings"
@@ -43,7 +44,7 @@ func (a *App) feedTriggers(s *session.Session, p []byte) {
 	buf = append(buf, p...)
 	var lines []string
 	for {
-		i := indexByte(buf, '\n')
+		i := bytes.IndexByte(buf, '\n')
 		if i < 0 {
 			break
 		}
@@ -110,17 +111,6 @@ func (a *App) matchTriggers(s *session.Session, line string) {
 		}
 		return
 	}
-}
-
-// indexByte is bytes.IndexByte without the import, since a []byte reader
-// here runs thousands of times a second.
-func indexByte(b []byte, c byte) int {
-	for i := range b {
-		if b[i] == c {
-			return i
-		}
-	}
-	return -1
 }
 
 // loadTriggers reads the saved triggers.

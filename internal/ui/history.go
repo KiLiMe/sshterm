@@ -35,7 +35,6 @@ func (st *State) historyView(c *myui.Context) {
 				return
 			}
 			for i, h := range st.History {
-				i, h := i, h
 				key := "history:" + strconv.Itoa(i)
 				row := listRow(c, key, 26, st.Selected == key, func() {
 					myui.Text(c, h.Line).FontSize(11).SingleLine().

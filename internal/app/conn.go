@@ -283,17 +283,6 @@ func (a *App) start(s *session.Session, opts terminal.Options) {
 	a.openForwards(s)
 }
 
-// openForwards starts the tunnels a session asked for, once it is up.
-func (a *App) openForwards(s *session.Session) {
-	a.stopForwards(s)
-	if fs := a.startForwards(s); len(fs) > 0 {
-		if a.forwards == nil {
-			a.forwards = make(map[*session.Session][]*forwarder)
-		}
-		a.forwards[s] = fs
-	}
-}
-
 // buildTerm is the terminal of start, without the tab: a session that dials
 // again keeps its tab and gets a new terminal.
 func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
@@ -394,6 +383,24 @@ func (a *App) termLook() (terminal.Font, *terminal.Theme) {
 	}
 	font := terminal.Font{Family: s.Font, Size: float32(s.FontSize), LineHeight: float32(s.LineHeight)}
 	return font, theme
+}
+
+// connectAsync dials off the UI thread, since a dial can take the better
+// part of a minute, and opens the tab once it is done. A dial that fails still
+// opens one, so that the terminal says why instead of nothing happening.
+func (a *App) connectAsync(h host, pane string, dial func() (io.ReadWriteCloser, error)) {
+	go func() {
+		conn, err := dial()
+		a.Do(func() {
+			s := &session.Session{Host: h, Pane: pane}
+			if err != nil {
+				a.start(s, terminal.Options{Conn: errorConn(err)})
+				return
+			}
+			s.Conn = conn
+			a.start(s, terminal.Options{Conn: conn})
+		})
+	}()
 }
 
 // errorConn shows a dial error in the terminal instead of a window that

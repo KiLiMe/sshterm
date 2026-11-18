@@ -36,6 +36,11 @@ internal/store, internal/i18n -> 无内部依赖
 
 - `internal/session` 是纯模型（`Set`/`Pane`，`internal/session/set.go` 的 `Set`），通过 `Terminal` 接口与窗口解耦，测试用假 Terminal。
 
+### 一个窗口（ADR-13）
+
+- `internal/app/run.go` 的 `Run` 先取 `mygo.App.RequestSingleInstanceLock()`，拿不到就返回：配置、保管库、`known_hosts` 都只有一个文件，两个进程同时写会互相覆盖，而 `known_hosts` 被写坏之后每次连接都会问「主机密钥变了」。
+- 拿到锁之后 `OnSecondInstance` 把已有的窗口叫到前面（`App.raise` = `Restore` + `Focus`，`Win` 为 nil 时什么也不做）。回调在 UI 线程上跑，可以碰窗口。
+
 ### 窗格与折分
 
 - **窗格最多 4 个**（`session.MaxPanes`），排布是 `layout.Node` 树：叶子是窗格 id（`p1`、`p2`…），折分带方向（`Row` 左右 / `Col` 上下）与第一侧的百分比（`layout.MinRatio 10`–`MaxRatio 90`，默认 50）。`Set.Panes` 的顺序就是树的叶子顺序，`Set.Layout` 是唯一排布来源；分割、关闭窗格都同时改两者。
@@ -73,10 +78,10 @@ internal/store, internal/i18n -> 无内部依赖
 ### 轨道与面板
 
 - **每颗轨道按钮自己选一个停靠位**：`State.RailSide [railButtonCount]string`（空 = `left`，另一个是 `right`），`railSideOf(slot)` 读、`setRailSide(slot, side)` 写、`PutRail(view, side)` 给工具用；`internal/ui/view.go` 的 `railAndBody` 左右各画一条竖轨，`dockColumn(c, side)` 画这条坞（NyaTerm 的口径：活动栏 40 + 两侧坞，见 `docs/ui-shell.md`）。
-  **一条坞是一叠视图**：`State.DockLeft`/`DockRight []int`（栈，先入的在上），`internal/ui/panels.go` 的 `putPanel/takePanel/dropPanel/togglePanel` 是唯一写入口，视图只能出现在一条坞里（`putPanel` 先 `takePanel`）。`PanelOpen`/`PanelView`/`PanelDock` 只是摘要（有没有开、最后开的那个视图、它在哪一侧），每帧开头 `view()` 调 `SyncPanels()` 把老的 `PanelOpen/PanelView` 折成栈。坞宽是 `State.DockLWidth`/`DockRWidth`（`dockWidth(side)` 读、`ui.ClampDockWidth` 夹，左 160–720、右 200–720，默认 240/320），`dockHandle` 是 5px 拖柄（拖时 `Act.ResizeDock`，松手 `RememberUI`，双击 `Act.ResetDock`）。
+  **一条坞是一叠视图**：`State.DockLeft`/`DockRight []int`（栈，先入的在上），`internal/ui/panels.go` 的 `putPanel/takePanel/dropPanel` 是唯一写入口，视图只能出现在一条坞里（`putPanel` 先 `takePanel`）。`PanelOpen`/`PanelView`/`PanelDock` 只是摘要（有没有开、最后开的那个视图、它在哪一侧），每帧开头 `view()` 调 `SyncPanels()` 把老的 `PanelOpen/PanelView` 折成栈。坞宽是 `State.DockLWidth`/`DockRWidth`（`dockWidth(side)` 读、`ui.ClampDockWidth` 夹，左 160–720、右 200–720，默认 240/320），`dockHandle` 是 5px 拖柄（拖时 `Act.ResizeDock`，松手 `RememberUI`，双击 `Act.ResetDock`）。
   工具 `panel.show {view, side, open}`、`panel.dock {view, side}` 的 `side` 只认 `left`/`right`（`ui.DockName` 把 `left-top` 这类老名字折到它所在的那侧）；`ui.docks` 里的两条列表随 `ui.dockLeft`/`ui.dockRight` 与两个宽度落盘。
 
-- **轨道按钮的右键**：`internal/ui/rail.go` 的 `railButtonOf` → `railMenu(m, slot, view, name)`：视图按钮有「移动至 ▸」（`left`/`right`，见 `railSides`）与「隐藏 \"名称\"」（置 `RailOff[slot]`，若那条坞里正显示它就连它一起收），所有按钮最后一条是「显示工具名称」（勾上 `State.RailLabels`：按钮下方写名字、竖条 40 → 92 宽；落在 `settings.json` 的 `ui.labels`）。工具 `panel.labels {on}`。
+- **轨道按钮的右键**：`internal/ui/rail.go` 的 `railButtonOf` → `railMenu(m, slot, view, name)`：视图按钮有「移动至 ▸」（`left`/`right`，见 `internal/ui/panels.go` 的 `dockSides`，那是这两个名字的单一来源）与「隐藏 \"名称\"」（置 `RailOff[slot]`，若那条坞里正显示它就连它一起收），所有按钮最后一条是「显示工具名称」（勾上 `State.RailLabels`：按钮下方写名字、竖条 40 → 92 宽；落在 `settings.json` 的 `ui.labels`）。工具 `panel.labels {on}`。
 
 - **面板的位置是它那条坞**：`State.DockLeft`/`DockRight` 是两条栈，`PanelDock` 只是最后开的那个视图所在的一侧，`RailSide` 决定按钮在哪一侧。老 settings 的 `ui.panels`（四角）不再读，`ui.panelDock` 由 `ui.DockName` 折成左右；`panel.dock` 把**那颗按钮和它的坞**一起搬（`PutRail`），轨道右键的「移动至」与面板 `…` 菜单改同一件事。
 
@@ -117,7 +122,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
   标题栏右侧还有一颗 `themeButton`（`internal/ui/chrome.go`，一颗 accent 圆点 + 当前主题名），点开就是同一份 `themeMenu()`（`fillMenu` 转成原生菜单），换主题不用进菜单条。
   `recolor(base, ink)` 拷一份 `myui.DarkTheme()/LightTheme()` 再盖 `Background/Surface/Border/Text/TextMuted/Accent/AccentText`，其余由 `Color.Mix`/`Color.Alpha` 派生（`SurfaceHover`=surface 混 7% text、`Selection`=accent 26%）；`view()` 开头 `if th := st.windowTheme(); th != nil { c.SetTheme(th) }`——**必须第一句**，下面的控件都从 `c.Theme()` 取色。
   选它走 `Act.Palette(name)`（`internal/app/actions.go`，写 `Settings.Palette` + `SaveSettings`），存 `settings.json` 的 `palette`；`settings.get/set` 认 `palette`，`settings.get` 还答 `palette_label` 与 `palettes`（`ui.PaletteNames()`，首项是空串）。
-  **终端默认跟着窗口主题，但可以另外选**：`ui.TerminalTheme(key)` 把同一套 `ink` 变成 `terminal.Theme`（背景/前景取自 `ink`，光标用 accent，选择用 muted，16 色来自同文件里的 `ansi` 表——每个家族深/浅各一组）。
+  **终端默认跟着窗口主题，但可以另外选**：`ui.TerminalThemeFor(key, dark)` 把同一套 `ink` 变成 `terminal.Theme`（背景/前景取自 `ink`，光标用 accent，选择用 muted，16 色来自同文件里的 `ansi` 表——每个家族深/浅各一组）。
   `termLook()` 的优先级是 **`Settings.TermPalette`（`视图 → 终端主题 ▸`，首项「跟随窗口主题」= 空串）→ `Settings.TermTheme` 的三档（`dark`/`light`，老的显式覆盖）→ 窗口的 `Palette`**，都没有才用 mygo 自带；`Act.Palette()` 与 `Act.TerminalPalette()` 末尾都调 `applyLook()`，已开的终端立刻换色（所以不会再出现「窗口深色、终端白底」）。
   两条菜单共用 `palettes()`：`themeMenu()` 管窗口、`terminalMenu()` 管终端，互不牵连；`settings.json` 里分别存 `palette` 与 `termPalette`，`settings.get/set` 也都认（get 还答 `palette_label`/`term_palette_label`/`palettes`）。
 
@@ -153,6 +158,13 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - **SSH 算法按主机给**：`Host.Kex`/`Mac`/`Cipher`/`HostKey` 是逗号分隔的算法名（`hosts.json` 的 `kex`/`mac`/`cipher`/`hostKey`），`internal/app/ssh.go` 的 `algorithmList` 切开、`dialClient` 里填进 `ssh.ClientConfig` 的 `Config.KeyExchanges`/`Ciphers`/`MACs` 与 `HostKeyAlgorithms`；**提交时用 `checkAlgorithms` 对 `ssh.SupportedAlgorithms()` 校验**，因为库对不认识的算法是静默丢弃、握手只报「没有共同算法」。
   校验失败走 `failForm`，它会把对话框切到字段所在的页（`sectionOf`），否则错误写在没人看的页上（踩过）。`hosts.add`/`form.fill`/`settings` 工具与 `hostView` 都认 `kex`/`mac`/`cipher`/`host_key`。
 
+### 端口转发（ADR-15）
+
+- **配置在 host 上，事实在 forwarder 上**：`store.Forward{Listen, To, SOCKS, Remote}` 是 `hosts.json` 里那份请求；`internal/app/forward.go` 的 `forwarder` 是这一次会话里的事实（`ln`、`since`、`code`/`err`、`failed` 计数）。`a.forwards` 按 `*session.Session` 分组，会话关时 `stopForwards` 一并关。
+- **三个方向**：`Remote` 为假时本机 `net.Listen`，每条连接 `client.Dial` 过去（`spec.SOCKS` 时改成每条连接读 SOCKS5 的 CONNECT，`socksTarget`/`socksAddr`，无认证、不做 UDP）；`Remote` 为真时反过来：`client.Listen` 让服务器监听，每条回来的连接由 `toLocal` 从本机拨 `spec.To`。SOCKS 与 `Remote` 互斥（代理只在本机监听）。
+- **开不了不丢**：`startForward` 把失败的 forwarder 也留在表里，带 `code`（`E_PORT_IN_USE`/`E_LISTEN_DENIED`/`E_FORWARD_DENIED`）与原文，`forwards.list` 因此能回答「为什么没开」；连接目标失败记 `E_TARGET_UNREACHABLE` 并累加 `failed`，端口不会因此被收回。
+- **配置与运行时分开的代价**：`forwards.delete` 关掉的是配置（下次拨号不再开），`forwards.stop` 只关这一次的运行时、配置保留，`forwards.start` 再在现有会话上开一个。`resyncForwards` 把新配置推给该 host 已连的会话并重开，所以改完立即生效。
+
 ### 广播、触发器、历史
 
 - **广播**（`internal/app/relay.go`）：`buildTerm` 把连接包成 `relayConn`（`raw` 是原连接），`Write` 先写 raw、再 `recordInput` 记历史、再在 `State.Broadcast` 时 `relay` 给每个窗格**当前**的会话（隐藏 tab 收不到）；`Read` 先 `feedTriggers` 再返回，触发器的模式只在这里看得见。
@@ -166,7 +178,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 - **文件能在窗口里编辑**：文件行的菜单最后一项 `Edit…` → `Act.OpenEditor(path)` → `internal/app/editor.go` 的 `readFile`（`a.Files.Remote && a.Files.Key == s.Key()` 时走 SFTP 客户端，否则 `os.ReadFile`）读进 `State.EditorText`（`EditorSaved` 记读过时的原文），`work()` 里画 `internal/ui/editor.go` 的 `editorCard`：路径条 + 未保存时 `t.Warning` 的「未保存」+ 保存 + ✕，下面是 `myui.TextArea`；`Ctrl+S` 存（`Act.SaveEditor` → `writeFile`），读失败也开卡并红字说原因。
   工具 `files.read`/`files.write`/`files.edit` 是它的自动入口。
 
-- 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP，客户端按 `sshConn` 缓存）。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
+- 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP），**远端的 SFTP 自己拨一条连接**（ADR-14：`sftpClient` 用 `sshConn.cfg` 再 `dialClient`，连接与 jump 跳存进 `fileConn`/`fileJump`，与终端那条互不牵连）。`files.open` 用的是 `openPath` + `handOffFiles` 两步，无会话、协议不是 ssh 这两条路也照样交视图，不会再白等十秒。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
 
 - **传输是队列**（`internal/app/transfer.go`）：`State.Transfers` 最老在前、最多 `maxTransfers = 20` 条；`addTransfer` 满了只删 `Ended` 的，在飞的永不丢（取消得找得到）。每条在拷第一个字节前就入队并登记 `App.trStops[id]`（`trMu` 保护），面板的 ✕ 与 `files.cancel` 都调 `App.CancelTransfer(id)` → `context.CancelFunc` → `stopOn` 的下一次读返回 `context.Canceled` → `endTransfer` 标 `Cancelled`、把 `Ended` 置真。`ui.state` 的 `transfer` 仍是最后一条（旧脚本兼容），`transfers` 是全队列。
 

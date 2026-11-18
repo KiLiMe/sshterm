@@ -64,6 +64,23 @@
 
 ---
 
+### 7. 重构时查出来的几处真问题（等确认后修）
+
+已在 ADR-14 修掉的：「非 SSH 会话调 `files.open` 白等十秒」。剩下这几条要改行为，先记着：
+
+- **换「显示工具名称」或把按钮「移动至」不落盘**：`internal/app/actions_config.go` 的
+  `sameChrome` 只比 `PanelView`/`PanelOpen`/两个宽度/两条坞/`Rail`，漏了
+  `store.UI.Labels`（`internal/store/settings.go:89`）与 `RailSides`（同文件 :92），
+  `RememberUI` 于是判「没变」直接返回，重启后回退。
+- **`files.download`/`files.upload` 读未声明的 `id` 参数**：`internal/app/api_files.go` 的
+  两处 `argStr(args, "id")`，而各自 schema 只有 `path`/`to`。
+- **改已有片段不重画**：`internal/app/snippets.go` 的同名更新分支保存后漏
+  `a.Invalidate()`（新增分支有）。
+- **`ResizeDock` 里两次 `ClampDockWidth` 是有用的**：`w <= 0` 时它答该侧默认宽度，
+  单次夹取在「settings 被手改成 0/负数/超上限」时结果不同，别当冗余删。
+- **`internal/app/ssh.go` 的 `dial` 里第二遍 `sshConfig` 不是纯重复**：它按 `Host` 当别名
+  再查一次，`Host 1.2.3.4` 这类配置会再改名。要删先统一 `.ssh/config` 的语义。
+
 ## 二、已知问题（有原因，暂时接受）
 
 | 症状 | 原因 | 位置 |
@@ -112,6 +129,6 @@ go vet ./...                     # 干净
 ```
 
 - 内部依赖方向见 `docs/architecture.md`，违反即循环导入；分层与不变量在同一份。
-- 控制接口 67 个工具，`GET /tools` 列出；工具表见 `docs/api-tools.md`。
+- 控制接口 69 个工具，`GET /tools` 列出；工具表见 `docs/api-tools.md`。
 - 无桌面验证流程：`$env:APPDATA` 指到 `tmp_*` 目录 → 起
   `-mcp 127.0.0.1:7337` → `POST /call` → `ui.capture` 看像素。

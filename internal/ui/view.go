@@ -65,9 +65,6 @@ func (st *State) view(c *myui.Context) {
 	if st.EditorOpen {
 		c.OnShortcut(myui.Ctrl, myui.KeyS, func() { st.Act.Do(st.Act.SaveEditor) })
 	}
-	if st.EditorOpen {
-		c.OnShortcut(myui.Ctrl, myui.KeyS, func() { st.Act.Do(st.Act.SaveEditor) })
-	}
 	c.OnShortcut(myui.Ctrl|myui.Shift, myui.KeyTab, func() { st.Act.Do(func() { st.tabBy(-1) }) })
 	// Ctrl+F finds in the terminal in front: the search is the terminal's,
 	// so the bar only says what to look for.
@@ -126,8 +123,6 @@ func (st *State) dockColumn(c *myui.Context, side string) {
 	st.dockHandle(c, side)
 }
 
-// dockStack draws the views of one side: one above the other, parted by the
-// 1px border each but the first one carries.
 // dockStack is the dock of one side: its views in a column, one above the
 // other, parted by the split handle the pointer drags to give one of them
 // more room. The shares are kept beside the views, so dragging one does not
@@ -377,9 +372,6 @@ func (st *State) closeFind(term *terminal.Terminal) {
 	st.FindOpen, st.FindQuery, st.FindText = false, "", ""
 	term.EndSearch()
 }
-
-// tabBy brings the tab at the pointer's step in front, the tabs of the pane
-// in front going round: the last one's next is the first.
 
 // emptyPane is a pane with no tab, telling how to open one.
 func (st *State) emptyPane(c *myui.Context) {

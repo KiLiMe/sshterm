@@ -159,14 +159,35 @@ one shown, four levels down and up to three hundred results: a home
 directory has too much in it to wait for, so the walk gives up on what is
 unreadable and stops when it is full.
 
+A server's listing comes over its own connection, not the one the shell
+runs on: a directory that takes forever to list delays the file view alone,
+and a session that has no files at all (telnet, serial, TCP) says so at once
+instead of waiting.
+
 ## Tunnels
 
 A host's form keeps a list of them, `127.0.0.1:8080 → localhost:80` each:
-a port on this machine, and the address it reaches from the server's side.
-They open with the session and close with it, and they open again when the
-session dials again — a listener left behind a dead session would keep a
-port taken, and the port would then refuse the reconnect. `forwards.list`
-shows the running ones beside the saved ones.
+an address on one side of the connection, and the address it reaches on the
+other. They open with the session and close with it, and they open again when
+the session dials again — a listener left behind a dead session would keep a
+port taken, and the port would then refuse the reconnect.
+
+The arrow between the two addresses is the direction, and clicking it turns
+the tunnel around: `→` listens here and reaches the far side through the
+server, `←` is listened on by the server and carried back to this machine,
+which is how a service here is reached from there — `localhost:9000 ←
+127.0.0.1:9000` reads as「服务器的 9000 端口回到本机的 9000」. A remote tunnel
+needs the server to allow it (`AllowTcpForwarding`), and `forwards.list` says
+`E_FORWARD_DENIED` when it does not. A SOCKS proxy reaches wherever each
+client asks and always listens here, so it is given no arrow.
+
+A tunnel that cannot open is not dropped: `forwards.list` keeps it with
+`state: error`, a `code`, and the reason — `E_PORT_IN_USE` when another
+program holds the port, `E_LISTEN_DENIED` when this user may not take it,
+`E_FORWARD_DENIED` when the server refuses, `E_TARGET_UNREACHABLE` written on
+the tunnel when a connection could not reach the far side. `forwards.stop`
+closes one and leaves it on the host, `forwards.start` opens it again on the
+connection the host already has; `forwards.delete` forgets it altogether.
 
 ## Snippets, triggers, history
 

@@ -43,11 +43,18 @@ type sshConn struct {
 	out    io.WriteCloser
 	client *ssh.Client
 	jump   *ssh.Client
+	// cfg is what the connection was made with, so that the file view can
+	// make another one the same way.
+	cfg config
 
-	// mu guards sf, the SFTP client the file view opens over client, made
-	// once and shared, since a session costs a channel.
-	mu sync.Mutex
-	sf *sftp.Client
+	// mu guards the file view's connection: a client of its own, and the
+	// SFTP client over it, made once. Files are not a channel of the
+	// terminal's: a listing that stalls costs a listing, and the keystrokes
+	// of the shell go on.
+	mu       sync.Mutex
+	fileConn *ssh.Client
+	fileJump *ssh.Client
+	sf       *sftp.Client
 }
 
 func (c *sshConn) Read(p []byte) (int, error)  { return c.in.Read(p) }
@@ -55,6 +62,20 @@ func (c *sshConn) Write(p []byte) (int, error) { return c.out.Write(p) }
 
 func (c *sshConn) Close() error {
 	err := c.sess.Close()
+	c.mu.Lock()
+	if c.sf != nil {
+		_ = c.sf.Close()
+		c.sf = nil
+	}
+	if c.fileConn != nil {
+		_ = c.fileConn.Close()
+		c.fileConn = nil
+	}
+	if c.fileJump != nil {
+		_ = c.fileJump.Close()
+		c.fileJump = nil
+	}
+	c.mu.Unlock()
 	c.client.Close()
 	if c.jump != nil {
 		c.jump.Close()
@@ -109,7 +130,7 @@ func dial(cfg config) (*sshConn, error) {
 		client.Close()
 		return nil, fmt.Errorf("shell: %w", err)
 	}
-	return &sshConn{sess: sess, in: in, out: out, client: client, jump: jump}, nil
+	return &sshConn{sess: sess, in: in, out: out, client: client, jump: jump, cfg: cfg}, nil
 }
 
 // ptyTerm is what the server is told TERM is: what the host asks for, or

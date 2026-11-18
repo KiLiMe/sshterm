@@ -85,21 +85,29 @@ type Host struct {
 
 // Forward is one tunnel: what listens here, and what it reaches over there.
 type Forward struct {
-	// Listen is the address on this machine, as "127.0.0.1:8080".
+	// Listen is the address listened on: this machine's, as "127.0.0.1:8080",
+	// or the server's when the tunnel is a remote one.
 	Listen string `json:"listen"`
-	// To is the address on the server's side, as "localhost:80". A SOCKS
-	// proxy has none: the client says where to go on every connection.
+	// To is the address the connection is carried to: the server's side, as
+	// "localhost:80", or this machine's for a remote tunnel. A SOCKS proxy
+	// has none: the client says where to go on every connection.
 	To string `json:"to"`
 	// SOCKS makes the listen address a SOCKS5 proxy instead of one tunnel
 	// to one place.
 	SOCKS bool `json:"socks,omitempty"`
+	// Remote makes the server listen and carry each connection back to this
+	// machine, which is how a service here is reached from there.
+	Remote bool `json:"remote,omitempty"`
 }
 
 // Label is how a tunnel is written down: a listening address and the place
 // it reaches, or that it is a proxy.
 func (f Forward) Label() string {
-	if f.SOCKS {
+	switch {
+	case f.SOCKS:
 		return f.Listen + " → SOCKS5"
+	case f.Remote:
+		return f.To + " ← " + f.Listen // the server listens, this side reaches it
 	}
 	return f.Listen + " → " + f.To
 }
@@ -110,20 +118,6 @@ func ShellID(shell string, admin bool) string {
 		return "shell:admin:" + shell
 	}
 	return "shell:" + shell
-}
-
-// SavedPassword is the password this host kept, empty when there is none
-// or it cannot be read back, for example after the file moved to another
-// account.
-func (h Host) SavedPassword() string {
-	if h.Secret == "" {
-		return ""
-	}
-	password, err := Unprotect(h.Secret)
-	if err != nil {
-		return ""
-	}
-	return password
 }
 
 // DialPort is the port to dial: the saved one, or the protocol's own.
@@ -238,19 +232,10 @@ func ConfigPath() (string, error) {
 
 // LoadHosts reads the saved hosts, empty when the file is not there yet.
 func LoadHosts() (HostsFile, error) {
-	var f HostsFile
-	path, err := ConfigPath()
-	if err != nil {
-		return f, err
-	}
-	return f, readJSON(path, &f)
+	return loadFile[HostsFile]("hosts.json")
 }
 
 // SaveHosts writes the hosts back, readable by this account only.
 func SaveHosts(f HostsFile) error {
-	path, err := ConfigPath()
-	if err != nil {
-		return err
-	}
-	return writeJSON(path, f)
+	return saveFile("hosts.json", f)
 }

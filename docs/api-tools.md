@@ -18,7 +18,7 @@
 > `internal/app/docs_test.go` 会对不上就失败。
 
 <!-- tools:start -->
-共 67 个工具；`offThread: true` 的 6 个：`ui.capture`、`files.open`、`files.search`、`files.grep`、`files.download`、`files.upload`——它们要等窗口线程，所以跑在窗口线程外（`a.Do` 把请求交过去再等）。
+共 69 个工具；`offThread: true` 的 6 个：`ui.capture`、`files.open`、`files.search`、`files.grep`、`files.download`、`files.upload`——它们要等窗口线程，所以跑在窗口线程外（`a.Do` 把请求交过去再等）。
 
 | 工具 | 线程 | 做什么 |
 | --- | --- | --- |
@@ -62,9 +62,11 @@
 | `files.edit` | ui | Open a file in the editor card. |
 | `files.write` | ui | Write text to a file of the file view's session. |
 | `files.upload` | off | Copies a file of this machine to the server of the session in front, without asking which. |
-| `forwards.list` | ui | Answers the tunnels that run now, and the ones the hosts ask for. |
+| `forwards.list` | ui | Answers the tunnels that run now, how each is doing, and the ones the hosts ask for. |
 | `forwards.add` | ui | Saves a tunnel on a host, and opens it now when that host is connected. |
 | `forwards.delete` | ui | Forgets a host's tunnel, and closes it when it runs. |
+| `forwards.stop` | ui | Closes a tunnel that runs now and keeps it on the host: starting again is forwards.start. |
+| `forwards.start` | ui | Opens a tunnel the host asks for but which does not run now, on the connection it has. |
 | `snippets.list` | ui | Answers the snippets kept, in the order the panel shows them. |
 | `snippets.add` | ui | Keeps a snippet, or replaces the text of one with the same name. |
 | `snippets.delete` | ui | Forgets a snippet, by name or by index. |

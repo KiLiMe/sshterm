@@ -9,8 +9,7 @@ import (
 // field in it would be a field in the way.
 func (st *State) renameDialog(c *myui.Context) {
 	t := c.Theme()
-	open := st.RenameOpen
-	myui.Modal(c, &open, func() {
+	st.modalCard(c, &st.RenameOpen, func() {
 		myui.Column(c).Gap(12).Padding(20).Width(360).Children(func() {
 			myui.Text(c, T("Rename tab")).FontSize(15).FontWeight(600).TextColor(t.Text)
 			myui.Text(c, T("Empty puts back the name the program and the host give it.")).
@@ -28,7 +27,4 @@ func (st *State) renameDialog(c *myui.Context) {
 			})
 		})
 	})
-	if !open {
-		st.RenameOpen = false
-	}
 }

@@ -119,10 +119,10 @@ func TestTheThemeMenuTicksTheOneInUse(t *testing.T) {
 // from sitting beside a light terminal: a named palette brings its own
 // background, text, cursor and 16 colors, and none leaves mygo's own.
 func TestTheTerminalWearsTheWindowPalette(t *testing.T) {
-	if TerminalTheme("") != nil {
+	if TerminalThemeFor("", true) != nil {
 		t.Fatal("the default palette has a terminal theme")
 	}
-	dark := TerminalTheme("dracula-dark")
+	dark := TerminalThemeFor("dracula-dark", true)
 	if dark == nil {
 		t.Fatal("dracula-dark has no terminal theme")
 	}
@@ -132,15 +132,15 @@ func TestTheTerminalWearsTheWindowPalette(t *testing.T) {
 	if got, want := dark.Palette[1], myui.Hex("#ff5555"); got != want {
 		t.Errorf("the dark red is %v, want %v", got, want)
 	}
-	light := TerminalTheme("dracula-light")
+	light := TerminalThemeFor("dracula-light", true)
 	if light == nil || light.Background != myui.Hex("#f8f8f2") {
 		t.Errorf("the light background is %v", light)
 	}
-	if TerminalTheme("nobody-knows") != nil {
+	if TerminalThemeFor("nobody-knows", true) != nil {
 		t.Error("an unknown palette has a terminal theme")
 	}
 	for _, name := range PaletteNames()[1:] {
-		if th := TerminalTheme(name); th == nil {
+		if th := TerminalThemeFor(name, true); th == nil {
 			t.Errorf("%s has no terminal theme", name)
 		}
 	}

@@ -126,25 +126,55 @@ func (a *App) takeWorkspace(ws store.Workspace) []string {
 	return ids
 }
 
-// openInto opens a tab of an id in a pane, the way a remembered tab is put
-// back where the workspace had it.
-func (a *App) openInto(pane, id string) {
+// idKind is what an id names.
+type idKind int
+
+const (
+	idNone  idKind = iota // nothing this build knows
+	idHost                // a saved host
+	idLocal               // the local shell the window opens with
+	idShell               // a shell on a program, maybe elevated
+)
+
+// idTarget is an id taken apart: what it names, and the program and elevation
+// a shell id spells out.
+type idTarget struct {
+	kind  idKind
+	host  host
+	shell string
+	admin bool
+}
+
+// targetOf takes an id apart the one way, for every caller that opens one: a
+// saved host wins over the "shell:" prefix, since a shell host's id starts
+// with it too but remembers a program of its own.
+func (a *App) targetOf(id string) idTarget {
 	switch {
 	case id == store.LocalID:
-		a.startLocal(pane)
+		return idTarget{kind: idLocal}
 	case a.HostIndex(id) >= 0:
-		// A saved host comes first: a shell host's id also starts with
-		// "shell:", but it remembers a program of its own.
-		a.ConnectInto(a.Hosts[a.HostIndex(id)], "", pane)
+		return idTarget{kind: idHost, host: a.Hosts[a.HostIndex(id)]}
 	case strings.HasPrefix(id, "shell:"):
 		rest, _ := strings.CutPrefix(id, "shell:")
-		if strings.HasPrefix(rest, "admin:") {
-			return
-		}
-		a.startShell(pane, rest)
-	default:
-		if i := a.HostIndex(id); i >= 0 {
-			a.ConnectInto(a.Hosts[i], "", pane)
+		admin := strings.HasPrefix(rest, "admin:")
+		return idTarget{kind: idShell, shell: strings.TrimPrefix(rest, "admin:"), admin: admin}
+	}
+	return idTarget{}
+}
+
+// openInto opens a tab of an id in a pane, the way a remembered tab is put
+// back where the workspace had it. An elevated shell is not built yet, so one
+// of those does nothing.
+func (a *App) openInto(pane, id string) {
+	e := a.targetOf(id)
+	switch e.kind {
+	case idLocal:
+		a.startLocal(pane)
+	case idHost:
+		a.ConnectInto(e.host, "", pane)
+	case idShell:
+		if !e.admin {
+			a.startShell(pane, e.shell)
 		}
 	}
 }
@@ -161,20 +191,14 @@ func (a *App) Reopen(ids []string) {
 // Open opens the tab of an id, as the panel and the remembered tabs name
 // them: "local", "shell:cmd", "shell:admin:powershell", or a host's id.
 func (a *App) Open(id string) {
-	switch {
-	case id == store.LocalID:
+	e := a.targetOf(id)
+	switch e.kind {
+	case idLocal:
 		a.OpenLocal()
-	case a.HostIndex(id) >= 0:
-		// Before the shell prefix: a saved shell host is one too.
-		a.Connect(a.Hosts[a.HostIndex(id)], "")
-	case strings.HasPrefix(id, "shell:"):
-		rest, _ := strings.CutPrefix(id, "shell:")
-		admin := strings.HasPrefix(rest, "admin:")
-		a.OpenShell(strings.TrimPrefix(rest, "admin:"), admin)
-	default:
-		if i := a.HostIndex(id); i >= 0 {
-			a.Connect(a.Hosts[i], "")
-		}
+	case idHost:
+		a.Connect(e.host, "")
+	case idShell:
+		a.OpenShell(e.shell, e.admin)
 	}
 }
 
@@ -182,20 +206,15 @@ func (a *App) Open(id string) {
 // double click and the remembered tabs use it. The elevated shells are
 // not built yet, so one of those does nothing.
 func (a *App) OpenNew(id string) {
-	switch {
-	case id == store.LocalID:
+	e := a.targetOf(id)
+	switch e.kind {
+	case idLocal:
 		a.OpenLocalNew()
-	case a.HostIndex(id) >= 0:
-		a.ConnectNew(a.Hosts[a.HostIndex(id)], "")
-	case strings.HasPrefix(id, "shell:"):
-		rest, _ := strings.CutPrefix(id, "shell:")
-		if strings.HasPrefix(rest, "admin:") {
-			return
-		}
-		a.OpenShellNew(rest)
-	default:
-		if i := a.HostIndex(id); i >= 0 {
-			a.ConnectNew(a.Hosts[i], "")
+	case idHost:
+		a.ConnectNew(e.host, "")
+	case idShell:
+		if !e.admin {
+			a.OpenShellNew(e.shell)
 		}
 	}
 }

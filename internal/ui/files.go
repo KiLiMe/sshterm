@@ -5,6 +5,7 @@ package ui
 
 import (
 	"strconv"
+	"strings"
 
 	myui "github.com/egoist/mygo/ui"
 )
@@ -129,7 +130,6 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 	t := c.Theme()
 	f := &st.Files
 	for i, e := range entries {
-		i, e := i, e
 		row := listRow(c, "file:"+strconv.Itoa(i), 26, i == f.Selected, func() {
 			myui.Icon(c, pick(e.Dir, iconFolder, iconFile).svg).Size(14, 14).TextColor(t.TextMuted)
 			myui.Text(c, e.Name).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
@@ -178,19 +178,10 @@ func join(dir, name string) string {
 	if last == '/' || last == '\\' {
 		return dir + name
 	}
-	if contains(dir, '\\') && !contains(dir, '/') {
+	if strings.ContainsRune(dir, '\\') && !strings.ContainsRune(dir, '/') {
 		return dir + "\\" + name
 	}
 	return dir + "/" + name
-}
-
-func contains(s string, b byte) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] == b {
-			return true
-		}
-	}
-	return false
 }
 
 // humanSize is a file size in the units a person reads: 999 B, 1.2 kB,

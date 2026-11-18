@@ -82,11 +82,22 @@ func (st *State) submitPassword() {
 	st.Act.ConnectNew(k.Host, k.Value)
 }
 
+// modalCard shows the body of a dialog in the box they all are: a column of
+// the dialog's own width over the window, which Escape or a press outside
+// closes. myui.Modal says so by clearing open, and the flag that opened the
+// dialog follows it; one the body itself closed stays closed.
+func (st *State) modalCard(c *myui.Context, open *bool, body func()) {
+	o := *open
+	myui.Modal(c, &o, body)
+	if !o {
+		*open = false
+	}
+}
+
 // manageDialog lists the saved hosts, to edit or forget them.
 func (st *State) manageDialog(c *myui.Context) {
 	t := c.Theme()
-	open := st.Managing
-	myui.Modal(c, &open, func() {
+	st.modalCard(c, &st.Managing, func() {
 		myui.Column(c).Gap(10).Padding(20).Width(480).Children(func() {
 			myui.Text(c, T("Saved hosts")).FontSize(16).Bold()
 			if len(st.Hosts) == 0 {
@@ -95,7 +106,6 @@ func (st *State) manageDialog(c *myui.Context) {
 				myui.Scroll(c).MaxHeight(320).Children(func() {
 					myui.Column(c).Gap(6).Children(func() {
 						for i, h := range st.Hosts {
-							i, h := i, h
 							myui.Row(c).Key(h.ID()).Gap(8).AlignItems(myui.Center).Children(func() {
 								myui.Column(c).Grow(1).Children(func() {
 									myui.Text(c, h.Label())
@@ -119,14 +129,8 @@ func (st *State) manageDialog(c *myui.Context) {
 			})
 		})
 	})
-	if !open {
-		st.Managing = false
-	}
 }
 
-// dialog is the new-session dialog: the kinds of session along the top,
-// the pages of the chosen one on the left, the page itself on the right.
-// Only SSH is built; the rest is the frame the others grow in.
 // DialogTitle is what the connection dialog is called: a new session, or
 // the host being edited.
 func (st *State) DialogTitle() string {
@@ -175,17 +179,7 @@ func (st *State) dialogBar(c *myui.Context, title string) {
 		AlignItems(myui.Center).DragWindow().Children(func() {
 		myui.Text(c, title).FontSize(12).Bold().TextColor(t.Text).SingleLine().DragWindow()
 		myui.Spacer(c).DragWindow()
-		x := myui.Box(c).Size(20, 20).Shrink(0).Radius(4).AlignItems(myui.Center).
-			Justify(myui.Center).Cursor(myui.CursorPointer).Label(T("Close"))
-		if x.Hovered() {
-			x.Background(t.SurfaceHover)
-		}
-		x.Children(func() {
-			myui.Icon(c, iconClose.svg).Size(12, 12).TextColor(t.TextMuted)
-		})
-		if x.Clicked() {
-			st.Act.Do(st.Act.CloseForm)
-		}
+		closeBox(c, 20, 12, t.SurfaceHover, func() { st.Act.Do(st.Act.CloseForm) })
 	})
 }
 
@@ -195,7 +189,6 @@ func (st *State) dialogTabs(c *myui.Context) {
 	myui.Row(c).Height(38).Shrink(0).FillWidth().Background(t.Surface).
 		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
 		for i := TabShell; i <= TabSerial; i++ {
-			i := i
 			name := tabLabel(i)
 			on := i == st.NewTab
 			tab := myui.Row(c).Grow(1).FillHeight().AlignItems(myui.Center).
@@ -243,7 +236,6 @@ func (st *State) dialogTree(c *myui.Context) {
 		myui.Scroll(c).Grow(1).Children(func() {
 			myui.Column(c).Padding(8, 10).Gap(1).Children(func() {
 				for _, p := range pages {
-					p := p
 					// The terminal page belongs to an SSH session only: a
 					// shell runs here, a device answers, a socket speaks no
 					// protocol, and telnet is told nothing but the size.
@@ -276,9 +268,6 @@ func (st *State) dialogTree(c *myui.Context) {
 	})
 }
 
-// sshPage is the form of an SSH or a telnet host: the same fields, with
-// the port telnet expects.
-
 // dialogFooter is the row of what the dialog can do.
 func (st *State) dialogFooter(c *myui.Context) {
 	t := c.Theme()
@@ -305,9 +294,6 @@ func (st *State) pageNote(c *myui.Context, title, note string) {
 		myui.Text(c, note).FontSize(12).TextColor(t.TextMuted)
 	})
 }
-
-// ChooseTab turns the dialog to a kind of session, and takes the port
-// along with it: a telnet host answers on 23 unless the user said another.
 
 // langOf is the language of a label of the language picker.
 func (st *State) LangOf(label string) string {

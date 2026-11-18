@@ -4,11 +4,9 @@
 package app
 
 import (
+	"io"
+
 	"go.bug.st/serial"
-
-	"github.com/egoist/mygo/plugins/terminal"
-
-	"sshterm/internal/session"
 )
 
 // dialSerial opens the device with the framing the host asked for, eight
@@ -53,16 +51,7 @@ func stopBitsOf(name string) serial.StopBits {
 // connectSerial opens a tab on a device. The port is read and written as it
 // is: the terminal does the rest.
 func (a *App) connectSerial(h host, pane string) {
-	go func() {
-		port, err := dialSerial(h)
-		a.Do(func() {
-			s := &session.Session{Host: h, Pane: pane}
-			if err != nil {
-				a.start(s, terminal.Options{Conn: errorConn(err)})
-				return
-			}
-			s.Conn = port
-			a.start(s, terminal.Options{Conn: port})
-		})
-	}()
+	a.connectAsync(h, pane, func() (io.ReadWriteCloser, error) {
+		return dialSerial(h)
+	})
 }

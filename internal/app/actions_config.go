@@ -2,17 +2,16 @@ package app
 
 import (
 	"log"
-	"path/filepath"
+	"slices"
+	"strings"
+
 	"sshterm/internal/i18n"
 	"sshterm/internal/store"
 	"sshterm/internal/ui"
-	"strings"
 
 	"github.com/egoist/mygo/plugins/terminal"
 )
 
-// TabColor paints the tab of a host, and remembers the colour with it: the
-// empty name takes the colour of the theme back.
 // Palette paints the window with a named theme, or with mygo's own when the
 // name is empty, and remembers it for the next start.
 func (a *App) Palette(name string) {
@@ -20,11 +19,7 @@ func (a *App) Palette(name string) {
 		return
 	}
 	a.Settings.Palette = name
-	if err := store.SaveSettings(a.Settings); err != nil {
-		log.Printf("save settings: %v", err)
-	}
-	a.applyLook()
-	a.Invalidate()
+	a.savedLook()
 }
 
 // OpenSessionSettings opens 会话设置 on a copy of the session kept, so
@@ -50,20 +45,8 @@ func (a *App) SaveSession(s store.Session) {
 	} else {
 		a.Settings.Session = &s
 	}
-	if err := store.SaveSettings(a.Settings); err != nil {
-		log.Printf("save settings: %v", err)
-	}
+	a.saveSettingsQuietly()
 	a.Invalidate()
-}
-
-// localShellName is the program the local shell runs, as the panel names
-// it.
-func (a *App) localShellName() string {
-	if s := a.Settings.Session; s != nil && s.Program != "" {
-		return filepath.Base(s.Program)
-	}
-	name, _ := defaultShell()
-	return name
 }
 
 // TerminalPalette is the terminal's colors apart from the window's: the
@@ -73,11 +56,7 @@ func (a *App) TerminalPalette(name string) {
 		return
 	}
 	a.Settings.TermPalette = name
-	if err := store.SaveSettings(a.Settings); err != nil {
-		log.Printf("save settings: %v", err)
-	}
-	a.applyLook()
-	a.Invalidate()
+	a.savedLook()
 }
 
 // RememberUI keeps the chrome the window shows now, so the next start opens
@@ -111,12 +90,8 @@ func (a *App) RememberUI() {
 		return
 	}
 	a.Settings.UI = &u
-	if err := store.SaveSettings(a.Settings); err != nil {
-		log.Printf("save settings: %v", err)
-	}
+	a.saveSettingsQuietly()
 }
-
-// resizeDockTop is where a dock drag starts from when nothing moved it yet.
 
 // ResizeDock moves the edge of a dock by dx: the width itself, which
 // RememberUI writes once the pointer is let go.
@@ -158,31 +133,10 @@ func sameChrome(x, y *store.UI) bool {
 	if x.DockLeftWidth != y.DockLeftWidth || x.DockRightWidth != y.DockRightWidth {
 		return false
 	}
-	if !sameNames(x.DockLeft, y.DockLeft) || !sameNames(x.DockRight, y.DockRight) {
+	if !slices.Equal(x.DockLeft, y.DockLeft) || !slices.Equal(x.DockRight, y.DockRight) {
 		return false
 	}
-	if len(x.Rail) != len(y.Rail) {
-		return false
-	}
-	for i := range x.Rail {
-		if x.Rail[i] != y.Rail[i] {
-			return false
-		}
-	}
-	return true
-}
-
-// sameNames compares two lists of names in order.
-func sameNames(x, y []string) bool {
-	if len(x) != len(y) {
-		return false
-	}
-	for i := range x {
-		if x[i] != y[i] {
-			return false
-		}
-	}
-	return true
+	return slices.Equal(x.Rail, y.Rail)
 }
 
 // dockNames is what a dock stacks, as the settings spell it.
@@ -207,8 +161,24 @@ func dockViews(names []string) []int {
 	return views
 }
 
-// saveSettingsNow writes the settings back, complaining to the log only:
+// saveSettingsQuietly writes the settings back, complaining to the log only:
 // nothing the user can do about a file they cannot write.
+func (a *App) saveSettingsQuietly() {
+	if err := saveSettings(a.Settings); err != nil {
+		log.Printf("save settings: %v", err)
+	}
+}
+
+// savedLook remembers the look the user just chose: the settings file, and the
+// terminals that are already open.
+func (a *App) savedLook() {
+	a.saveSettingsQuietly()
+	a.applyLook()
+	a.Invalidate()
+}
+
+// SaveSettings is the settings page's Save: what it edited is remembered, and
+// every open terminal takes the new look at once.
 func (a *App) SaveSettings() {
 	// The setting is a pointer whose nil means yes; the checkbox keeps the
 	// value, under a name the Reconnect method does not take.
@@ -239,12 +209,15 @@ func (a *App) SaveSettings() {
 			a.State.VaultPassword = ""
 		}
 	}
-	if err := saveSettings(a.Settings); err != nil {
-		log.Printf("save settings: %v", err)
-	}
+	a.saveSettingsQuietly()
 	// The terminals that are open take the new font and colors at once,
 	// so that the page shows what it does while it is open.
 	a.applyLook()
+}
+
+type lookSetter interface {
+	SetFont(terminal.Font)
+	SetTheme(theme, dark *terminal.Theme)
 }
 
 // applyLook gives every open terminal the font and colors the settings name
@@ -252,11 +225,6 @@ func (a *App) SaveSettings() {
 // thread while one is drawing. The session's Terminal interface is what the
 // model needs, not what a terminal can be told, so the two setters are
 // asked for by type.
-type lookSetter interface {
-	SetFont(terminal.Font)
-	SetTheme(theme, dark *terminal.Theme)
-}
-
 func (a *App) applyLook() {
 	font, theme := a.termLook()
 	for _, p := range a.Tabs.Panes {

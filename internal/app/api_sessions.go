@@ -119,7 +119,7 @@ var apiSessions = []tool{
 		schema: obj(map[string]any{"id": prop("string", "The session's id.")}, "id"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			id := argStr(args, "id")
-			if !a.ShowKey(id) && !a.Show(id) {
+			if !a.Tabs.ShowKey(id) && !a.Show(id) {
 				return nil, fmt.Errorf("sessions: no open session %q", id)
 			}
 			a.Invalidate()

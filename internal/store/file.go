@@ -20,6 +20,27 @@ func dataPath(name string) (string, error) {
 	return filepath.Join(dir, "sshterm", name), nil
 }
 
+// loadFile reads the file called name into T, with the zero T for a file
+// that is not there yet, which is how every caller takes a fresh start.
+func loadFile[T any](name string) (T, error) {
+	var v T
+	path, err := dataPath(name)
+	if err != nil {
+		return v, err
+	}
+	err = readJSON(path, &v)
+	return v, err
+}
+
+// saveFile writes v to the file called name, readable by this account only.
+func saveFile[T any](name string, v T) error {
+	path, err := dataPath(name)
+	if err != nil {
+		return err
+	}
+	return writeJSON(path, v)
+}
+
 // readJSON reads path into v. A file that is not there is not an error: it
 // leaves v as it came, which is how every caller takes a fresh start.
 func readJSON(path string, v any) error {

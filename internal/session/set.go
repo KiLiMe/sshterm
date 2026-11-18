@@ -156,64 +156,46 @@ func (s *Set) Find(key string) (pi, ti int) {
 // Locate is the first tab opened from this panel entry, with the pane it is
 // in, so the caller can bring both forward.
 func (s *Set) Locate(profile string) (*Session, *Pane) {
-	for _, id := range s.order() {
-		p := s.PaneByID(id)
-		if p == nil {
-			continue
-		}
-		for _, sess := range p.Tabs {
-			if sess.ID() == profile {
-				return sess, p
-			}
-		}
-	}
-	return nil, nil
-}
-
-// FindByKey is the tab with this key, tab of one entry or not, or nil.
-func (s *Set) FindByKey(key string) *Session {
-	for _, sess := range s.All() {
-		if sess.Key() == key {
-			return sess
-		}
-	}
-	return nil
+	return s.locate(func(sess *Session) bool { return sess.ID() == profile })
 }
 
 // Show brings the tab from this panel entry in front, whichever pane it is
 // in. It reports whether it was open.
-func (s *Set) Show(profile string) bool {
-	sess, p := s.Locate(profile)
-	if sess == nil {
-		return false
-	}
-	s.Focus = s.PaneIndex(p.ID)
-	return p.Show(indexOf(p, sess))
-}
+func (s *Set) Show(profile string) bool { return s.show(s.Locate(profile)) }
 
 // ShowKey is Show for the tab with this key.
-func (s *Set) ShowKey(key string) bool {
-	sess, p := s.locateKey(key)
-	if sess == nil {
-		return false
-	}
-	s.Focus = s.PaneIndex(p.ID)
-	return p.Show(indexOf(p, sess))
-}
+func (s *Set) ShowKey(key string) bool { return s.show(s.locateKey(key)) }
 
-func (s *Set) locateKey(key string) (*Session, *Pane) {
+// locate is the first tab the match picks, pane by pane in layout order,
+// with the pane it is in.
+func (s *Set) locate(match func(*Session) bool) (*Session, *Pane) {
 	for _, id := range s.order() {
 		p := s.PaneByID(id)
 		if p == nil {
 			continue
 		}
 		for _, sess := range p.Tabs {
-			if sess.Key() == key {
+			if match(sess) {
 				return sess, p
 			}
 		}
 	}
 	return nil, nil
+}
+
+// locateKey is locate for the tab with this key.
+func (s *Set) locateKey(key string) (*Session, *Pane) {
+	return s.locate(func(sess *Session) bool { return sess.Key() == key })
+}
+
+// show brings a located tab in front, in its pane, and reports whether it
+// was open.
+func (s *Set) show(sess *Session, p *Pane) bool {
+	if sess == nil {
+		return false
+	}
+	s.Focus = s.PaneIndex(p.ID)
+	return p.Show(indexOf(p, sess))
 }
 
 // indexOf is where sess sits among the pane's tabs, or -1.
@@ -366,10 +348,12 @@ func (s *Set) ClosePane(i int) {
 	}
 	s.Panes = append(s.Panes[:i], s.Panes[i+1:]...)
 	at := s.PaneIndex(to.ID)
-	switch {
-	case s.Focus > i:
+	// The pane that took the closed one's place takes the keyboard, except
+	// when the keyboard was in a pane right of it, which keeps it while its
+	// index moves down.
+	if s.Focus > i {
 		s.Focus--
-	case s.Focus == i || at >= 0:
+	} else {
 		s.Focus = at
 	}
 	if s.Focus < 0 || s.Focus >= len(s.Panes) {

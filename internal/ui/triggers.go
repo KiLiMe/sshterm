@@ -14,27 +14,19 @@ import (
 // the editing the panel does; the rest is the app's.
 func (st *State) triggersView(c *myui.Context) {
 	t := c.Theme()
-	if len(st.Triggers) == 0 {
-		st.panelNote(c, T("No triggers yet."))
-		return
-	}
-	myui.Scroll(c).Grow(1).Children(func() {
-		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
-			for i, tr := range st.Triggers {
-				i, tr := i, tr
-				row := listRow(c, "trigger:"+strconv.Itoa(i), 34, false, func() {
-					myui.Icon(c, iconTrigger.svg).Size(14, 14).TextColor(t.TextMuted)
-					myui.Column(c).Gap(1).Grow(1).MinWidth(0).Children(func() {
-						myui.Text(c, tr.Name).FontSize(12).TextColor(t.Text).SingleLine()
-						myui.Text(c, tr.Pattern+" → "+oneLine(tr.Send)).FontSize(10).
-							TextColor(t.TextMuted).SingleLine()
-					})
-				})
-				row.ContextMenu(func(m *myui.Menu) {
-					if m.Item(T("Delete")).Chosen() {
-						st.Act.Do(func() { st.Act.DeleteTrigger(i) })
-					}
-				})
+	st.listPanel(c, "No triggers yet.", len(st.Triggers), func(i int) {
+		tr := st.Triggers[i]
+		row := listRow(c, "trigger:"+strconv.Itoa(i), 34, false, func() {
+			myui.Icon(c, iconTrigger.svg).Size(14, 14).TextColor(t.TextMuted)
+			myui.Column(c).Gap(1).Grow(1).MinWidth(0).Children(func() {
+				myui.Text(c, tr.Name).FontSize(12).TextColor(t.Text).SingleLine()
+				myui.Text(c, tr.Pattern+" → "+oneLine(tr.Send)).FontSize(10).
+					TextColor(t.TextMuted).SingleLine()
+			})
+		})
+		row.ContextMenu(func(m *myui.Menu) {
+			if m.Item(T("Delete")).Chosen() {
+				st.Act.Do(func() { st.Act.DeleteTrigger(i) })
 			}
 		})
 	})

@@ -12,26 +12,12 @@ type SnippetsFile struct {
 	Snippets []Snippet `json:"snippets"`
 }
 
-// SnippetsPath is where the snippets are saved.
-func SnippetsPath() (string, error) {
-	return dataPath("snippets.json")
-}
-
 // LoadSnippets reads the saved snippets, empty when the file is not there.
 func LoadSnippets() (SnippetsFile, error) {
-	var f SnippetsFile
-	path, err := SnippetsPath()
-	if err != nil {
-		return f, err
-	}
-	return f, readJSON(path, &f)
+	return loadFile[SnippetsFile]("snippets.json")
 }
 
 // SaveSnippets writes the snippets back, readable by this account only.
 func SaveSnippets(f SnippetsFile) error {
-	path, err := SnippetsPath()
-	if err != nil {
-		return err
-	}
-	return writeJSON(path, f)
+	return saveFile("snippets.json", f)
 }

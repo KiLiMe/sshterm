@@ -42,7 +42,6 @@ var tools = joinTools(
 	apiWindowtools,
 )
 
-// findTool is the tool called name, or nil.
 // joinTools gathers one list per area into the one list the window answers,
 // so a tool is written next to the others of its kind.
 func joinTools(parts ...[]tool) []tool {
@@ -53,6 +52,7 @@ func joinTools(parts ...[]tool) []tool {
 	return all
 }
 
+// findTool is the tool called name, or nil.
 func findTool(name string) *tool {
 	for i := range tools {
 		if tools[i].name == name {
@@ -125,13 +125,13 @@ func (a *App) sessionByID(id string) (*session.Session, error) {
 		}
 		return nil, errors.New("sessions: no session in front")
 	}
-	pi, ti := a.findSession(id)
+	pi, ti := a.Tabs.Find(id)
 	if pi >= 0 {
 		return a.Tabs.Panes[pi].Tabs[ti], nil
 	}
 	// An entry's id names the first tab opened from it, so a call that
 	// knows only the entry still reaches a session.
-	if pi, ti := a.findProfile(id); pi >= 0 {
+	if pi, ti := a.Tabs.FindProfile(id); pi >= 0 {
 		return a.Tabs.Panes[pi].Tabs[ti], nil
 	}
 	return nil, fmt.Errorf("sessions: no open session %q", id)
@@ -239,7 +239,7 @@ func (a *App) uiState() map[string]any {
 	}
 }
 
-// hostView is a host as the interface answers with it.
+// hostView is a host as a tool answers with it.
 func (a *App) hostView(h host) map[string]any {
 	return map[string]any{
 		"id": h.ID(), "name": h.Name, "host": h.Host, "port": h.DialPort(),
@@ -252,7 +252,7 @@ func (a *App) hostView(h host) map[string]any {
 		"stop_bits": h.SerialStopName(),
 		"command":   h.Command, "args": h.Args, "dir": h.Dir, "tags": h.Tags,
 		"key": h.Key != "", "password": a.secretOf(h) != "",
-		"open": a.hasSession(h.ID()),
+		"open": a.Tabs.Has(h.ID()),
 	}
 }
 
@@ -267,7 +267,7 @@ func (a *App) paneArg(args map[string]any, key string) string {
 		return p.ID
 	}
 	if i, err := strconv.Atoi(v); err == nil {
-		if p := a.paneAt(i); p != nil {
+		if p := a.Tabs.At(i); p != nil {
 			return p.ID
 		}
 	}
@@ -378,4 +378,22 @@ func argNumber(v any) float64 {
 		return f
 	}
 	return 0
+}
+
+// byNameOrIndex is where a tool's "name" or "index" argument points, or -1
+// when it names nothing: the name wins, and an index is taken as it is, for
+// the caller to refuse with its own words.
+func byNameOrIndex[T any](list []T, args map[string]any, nameOf func(T) string) int {
+	if name := argStr(args, "name"); name != "" {
+		for i, it := range list {
+			if nameOf(it) == name {
+				return i
+			}
+		}
+		return -1
+	}
+	if n, ok := args["index"].(float64); ok {
+		return int(n)
+	}
+	return -1
 }

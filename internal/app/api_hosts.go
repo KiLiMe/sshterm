@@ -144,13 +144,12 @@ var apiHosts = []tool{
 		desc:   "Adds the hosts ~/.ssh/config names that hosts.json does not have yet.",
 		schema: obj(nil),
 		fn: func(a *App, _ map[string]any) (any, error) {
-			adds := sshImport(a.Hosts)
+			adds, err := a.addSSHHosts()
+			if err != nil {
+				return nil, err
+			}
 			if len(adds) == 0 {
 				return map[string]any{"added": 0}, nil
-			}
-			a.Hosts = append(a.Hosts, adds...)
-			if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
-				return nil, err
 			}
 			a.Invalidate()
 			names := make([]string, 0, len(adds))

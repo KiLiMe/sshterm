@@ -9,8 +9,7 @@ import (
 // hand, or not at all. It can be dismissed, and the vault stays locked.
 func (st *State) vaultDialog(c *myui.Context) {
 	t := c.Theme()
-	open := st.VaultPrompt
-	myui.Modal(c, &open, func() {
+	st.modalCard(c, &st.VaultPrompt, func() {
 		myui.Column(c).Gap(10).Padding(20).Width(420).Children(func() {
 			myui.Text(c, T("Unlock the vault")).FontSize(16).Bold()
 			myui.Text(c, T("Saved passwords are sealed with the master password, which is never written to the disk.")).
@@ -32,9 +31,6 @@ func (st *State) vaultDialog(c *myui.Context) {
 			})
 		})
 	})
-	if !open {
-		st.VaultPrompt = false
-	}
 }
 
 // submitVault takes the password typed into the card to the vault.
@@ -57,8 +53,7 @@ func (st *State) passwordNote() string {
 
 // aboutDialog names the app, its version, and what it is built on.
 func (st *State) aboutDialog(c *myui.Context) {
-	open := st.About
-	myui.Modal(c, &open, func() {
+	st.modalCard(c, &st.About, func() {
 		myui.Column(c).Gap(10).Padding(24).Width(380).Children(func() {
 			myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
 				myui.Icon(c, iconTerminal.svg).Size(28, 28).TextColor(c.Theme().Accent)
@@ -74,9 +69,6 @@ func (st *State) aboutDialog(c *myui.Context) {
 			})
 		})
 	})
-	if !open {
-		st.About = false
-	}
 }
 
 // langOf is the language of a label of the language picker.

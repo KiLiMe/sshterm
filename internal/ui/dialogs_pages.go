@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"sshterm/internal/store"
+	"strconv"
 	"strings"
 
 	myui "github.com/egoist/mygo/ui"
@@ -105,40 +106,60 @@ func (st *State) sftpField(c *myui.Context) {
 	}).Description(T("Browses this host's files in the Files view."))
 }
 
-// forwardsField is the tunnels of the host: a port on this machine and the
-// address it reaches through the server.
+// forwardsField is the tunnels of the host: an address listened on, the place
+// it reaches through the server, and which side of the connection listens.
 func (st *State) forwardsField(c *myui.Context) {
 	myui.Field(c, T("Forwards"), func() {
 		myui.Column(c).Gap(6).Children(func() {
 			for i := range st.Form.Forwards {
-				i := i
+				f := &st.Form.Forwards[i]
 				myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
 					myui.TextInput(c.Key(fmt.Sprintf("form-fwd-listen-%d", i)),
-						&st.Form.Forwards[i].Listen).Placeholder("127.0.0.1:8080").Width(190)
-					if st.Form.Forwards[i].SOCKS {
+						&f.Listen).Placeholder(listenPlaceholder(*f)).Width(150)
+					if f.SOCKS {
 						// A proxy reaches wherever each client asks, so it has no
-						// address of its own to write down.
-						myui.Text(c, T("SOCKS5")).FontSize(12).TextColor(c.Theme().TextMuted).Width(240)
+						// address of its own to write down, and it only ever
+						// listens here.
+						myui.Text(c, T("SOCKS5")).FontSize(12).TextColor(c.Theme().TextMuted).Width(190)
 					} else {
-						myui.Text(c, "→").FontSize(12).TextColor(c.Theme().TextMuted)
+						// The arrow is the direction, and it is the control: → reaches an
+						// address through the server, ← is listened on by the server and
+						// carried back here. A row has to fit beside the × at half the
+						// dialog's width, so a box per row would not.
+						arrow := "→"
+						if f.Remote {
+							arrow = "←"
+						}
+						myui.Button(c, arrow).Width(26).
+							Tooltip(T("Click to turn the tunnel around: the server listens and carries connections back here.")).
+							OnClick(func() { f.Remote = !f.Remote })
 						myui.TextInput(c.Key(fmt.Sprintf("form-fwd-to-%d", i)),
-							&st.Form.Forwards[i].To).Placeholder("localhost:80").Width(190)
+							&f.To).Placeholder("localhost:80").Width(150)
 					}
 					myui.Button(c, "×").OnClick(func() {
-						st.Form.Forwards = append(st.Form.Forwards[:i:i], st.Form.Forwards[i+1:]...)
+						st.Form.Forwards = deleteAt(st.Form.Forwards, i)
 					})
 				})
 			}
 			myui.Row(c).Gap(6).Children(func() {
-				myui.Button(c, T("+ Add tunnel")).Width(150).OnClick(func() {
+				myui.Button(c, T("+ Add tunnel")).Width(140).OnClick(func() {
 					st.Form.Forwards = append(st.Form.Forwards, store.Forward{})
 				})
-				myui.Button(c, T("+ Add SOCKS proxy")).Width(170).OnClick(func() {
+				myui.Button(c, T("+ Add SOCKS proxy")).Width(160).OnClick(func() {
 					st.Form.Forwards = append(st.Form.Forwards, store.Forward{SOCKS: true})
 				})
 			})
 		})
-	}).Description(T("A port on this machine that reaches an address through the server."))
+	}).Description(T("A port that reaches an address through the server, on either side of the connection."))
+}
+
+// listenPlaceholder says what an address looks like on the side that listens:
+// this machine's, or the server's for a remote tunnel.
+func listenPlaceholder(f store.Forward) string {
+	if f.Remote {
+		return "localhost:8080"
+	}
+	return "127.0.0.1:8080"
 }
 
 // credentialFields is who to be on the far side, and the password to ask
@@ -229,45 +250,56 @@ func (st *State) shellPage(c *myui.Context) {
 // tagsField is the row of words the panel's filter matches besides the
 // name, with the box that adds one.
 func (st *State) tagsField(c *myui.Context) {
-	t := c.Theme()
 	myui.Field(c, T("Tags"), func() {
-		myui.Column(c).Gap(6).Children(func() {
-			if len(st.Form.Tags) > 0 {
-				myui.Row(c).Gap(6).Children(func() {
-					for i := range st.Form.Tags {
-						i := i
-						chip := myui.Row(c).Key(fmt.Sprintf("form-tag-%d", i)).Gap(4).
-							Padding(2, 7).Radius(10).Background(t.SurfaceHover).
-							AlignItems(myui.Center).Cursor(myui.CursorPointer)
-						chip.Children(func() {
-							myui.Text(c, st.Form.Tags[i]).FontSize(11).TextColor(t.Text)
-							myui.Text(c, "×").FontSize(11).TextColor(t.TextMuted)
-						})
-						if chip.Clicked() {
-							st.Form.Tags = append(st.Form.Tags[:i:i], st.Form.Tags[i+1:]...)
-						}
-					}
-				})
-			}
-			myui.TextInput(c.Key("form-tag"), &st.Form.TagDraft).
-				Placeholder(T("Type a tag and press Enter")).OnSubmit(st.addTag)
-		})
+		st.tagField(c, "form", &st.Form.Tags, &st.Form.TagDraft)
 	}).Description(T("The filter above the hosts matches them too."))
 }
 
+// tagField is the tags of a form: a chip each, which a click takes away, and
+// a box that adds what is typed to them. prefix names the widgets.
+func (st *State) tagField(c *myui.Context, prefix string, tags *[]string, draft *string) {
+	t := c.Theme()
+	myui.Column(c).Gap(6).Children(func() {
+		if len(*tags) > 0 {
+			myui.Row(c).Gap(6).Children(func() {
+				for i := range *tags {
+					chip := myui.Row(c).Key(prefix+"-tag-"+strconv.Itoa(i)).Gap(4).
+						Padding(2, 7).Radius(10).Background(t.SurfaceHover).
+						AlignItems(myui.Center).Cursor(myui.CursorPointer)
+					chip.Children(func() {
+						myui.Text(c, (*tags)[i]).FontSize(11).TextColor(t.Text)
+						myui.Text(c, "×").FontSize(11).TextColor(t.TextMuted)
+					})
+					if chip.Clicked() {
+						*tags = deleteAt(*tags, i)
+					}
+				}
+			})
+		}
+		myui.TextInput(c.Key(prefix+"-tag"), draft).
+			Placeholder(T("Type a tag and press Enter")).OnSubmit(func() { addTag(tags, draft) })
+	})
+}
+
 // addTag keeps the tag being typed, unless it is empty or already there.
-func (st *State) addTag() {
-	tag := strings.TrimSpace(st.Form.TagDraft)
-	st.Form.TagDraft = ""
+func addTag(tags *[]string, draft *string) {
+	tag := strings.TrimSpace(*draft)
+	*draft = ""
 	if tag == "" {
 		return
 	}
-	for _, have := range st.Form.Tags {
+	for _, have := range *tags {
 		if strings.EqualFold(have, tag) {
 			return
 		}
 	}
-	st.Form.Tags = append(st.Form.Tags, tag)
+	*tags = append(*tags, tag)
+}
+
+// deleteAt is the list without its i-th, cut so that appending to the result
+// cannot write over what the original holds after it.
+func deleteAt[T any](list []T, i int) []T {
+	return append(list[:i:i], list[i+1:]...)
 }
 
 // serialPage is the form of a device on this machine: a name, the device
@@ -337,8 +369,6 @@ func (st *State) colorSwatch(c *myui.Context) {
 		box.Background(ink)
 	}
 }
-
-// dialogFooter is the row of what the dialog can do.
 
 // ChooseTab turns the dialog to a kind of session, and takes the port
 // along with it: a telnet host answers on 23 unless the user said another.

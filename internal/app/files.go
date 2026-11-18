@@ -19,10 +19,19 @@ import (
 // empty path is the session's own directory: the home of a local shell, or
 // the login directory the SSH server starts in.
 func (a *App) OpenPath(path string) {
+	if !a.openPath(path) {
+		// Nothing is being read, so no listing will hand itself back: the
+		// tool that asked is answered with the view saying why.
+		a.handOffFiles()
+	}
+}
+
+// openPath starts a listing, and says whether one is on its way.
+func (a *App) openPath(path string) bool {
 	s := a.Tabs.Active()
 	if s == nil {
 		a.State.Files = ui.Files{}
-		return
+		return false
 	}
 	key := s.Key()
 	f := &a.State.Files
@@ -39,7 +48,7 @@ func (a *App) OpenPath(path string) {
 	if s.Host.Protocol != "" && s.Host.Protocol != "ssh" {
 		f.Err, f.Entries, f.Selected, f.Loading = "This session has no files.", nil, -1, false
 		f.Path = ""
-		return
+		return false
 	}
 	// Opening a directory is how a search ends: the rows are the
 	// directory's again.
@@ -49,6 +58,17 @@ func (a *App) OpenPath(path string) {
 	f.Path = path
 	f.Loading = true
 	go a.loadDir(s, key, path)
+	return true
+}
+
+// handOffFiles answers the control interface, which has no frame to wait
+// for, with the view as it stands.
+func (a *App) handOffFiles() {
+	if a.filesChan == nil {
+		return
+	}
+	a.filesChan <- a.State.Files
+	a.filesChan = nil
 }
 
 // loadDir reads a directory off the window thread, since both a local disk
@@ -74,10 +94,7 @@ func (a *App) loadDir(s *session.Session, key, path string) {
 		}
 		// The control interface has no frame to wait for: hand it the
 		// listing it asked for, if it asked.
-		if a.filesChan != nil {
-			a.filesChan <- *f
-			a.filesChan = nil
-		}
+		a.handOffFiles()
 	})
 }
 
@@ -127,15 +144,9 @@ func localDir(path string) ([]ui.FileEntry, string, error) {
 		path = home
 	}
 	path = filepath.Clean(path)
-	items, err := os.ReadDir(path)
+	infos, err := localInfos(path)
 	if err != nil {
 		return nil, path, err
-	}
-	infos := make([]os.FileInfo, 0, len(items))
-	for _, it := range items {
-		if info, err := it.Info(); err == nil {
-			infos = append(infos, info)
-		}
 	}
 	return entriesOf(infos), path, nil
 }
@@ -152,28 +163,33 @@ func entriesOf(infos []os.FileInfo) []ui.FileEntry {
 			When: info.ModTime().Format("2006-01-02 15:04"),
 		})
 	}
-	sort.SliceStable(entries, func(i, j int) bool {
-		if entries[i].Dir != entries[j].Dir {
-			return entries[i].Dir
-		}
-		return strings.ToLower(entries[i].Name) < strings.ToLower(entries[j].Name)
-	})
+	sortTree(entries)
 	return entries
 }
 
 // sftpClient is the session's SFTP client, made on first use and kept, so
-// that browsing a directory does not open a channel for every step.
+// that browsing a directory does not pay for a connection at every step. The
+// client is the file view's own: a listing that stalls, or a server that has
+// stopped reading the files, is not a terminal that stops echoing.
 func (c *sshConn) sftpClient() (*sftp.Client, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.sf != nil {
 		return c.sf, nil
 	}
-	cl, err := sftp.NewClient(c.client)
+	client, jump, err := dialClient(c.cfg)
 	if err != nil {
 		return nil, err
 	}
-	c.sf = cl
+	cl, err := sftp.NewClient(client)
+	if err != nil {
+		client.Close()
+		if jump != nil {
+			jump.Close()
+		}
+		return nil, err
+	}
+	c.fileConn, c.fileJump, c.sf = client, jump, cl
 	return cl, nil
 }
 

@@ -29,9 +29,5 @@ func LoadHistory() (map[string][]string, error) {
 
 // SaveHistory writes the typed lines, for the next run to search.
 func SaveHistory(lines map[string][]string) error {
-	path, err := HistoryPath()
-	if err != nil {
-		return err
-	}
-	return writeJSON(path, historyFile{Lines: lines})
+	return saveFile("history.json", historyFile{Lines: lines})
 }

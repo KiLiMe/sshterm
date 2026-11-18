@@ -97,43 +97,39 @@ func (a *App) formBasics() host {
 // protocol it is reached with, and nothing of the fields it has no use for.
 // It answers whether the host will do as it is.
 func (a *App) formKind(h *host) bool {
-	// A shell host is a program on this machine: no address, no account,
-	// and the directory it starts in.
-	if a.NewTab == ui.TabShell {
+	// Only SSH has an account, a character set, tunnels, an SFTP channel and
+	// a handshake to choose the algorithms of: the form clears them for every
+	// other kind of session, so what is saved is what takes the user back.
+	if a.NewTab != ui.TabSSH {
+		h.User, h.Key, h.Terminal, h.System, h.Charset = "", "", "", "", ""
+		h.Forwards, h.SFTP, h.Secret = nil, false, ""
+		h.Kex, h.Mac, h.Cipher, h.HostKey = "", "", "", ""
+	}
+	switch a.NewTab {
+	case ui.TabShell:
+		// A shell host is a program on this machine: no address, no device,
+		// and the directory it starts in.
 		h.Protocol = "shell"
 		h.Command = strings.TrimSpace(a.Form.Command)
 		h.Args = strings.TrimSpace(a.Form.Args)
 		h.Dir = strings.TrimSpace(a.Form.Dir)
-		h.Host, h.Port, h.User, h.Key = "", 0, "", ""
-		h.Terminal, h.System, h.Charset = "", "", ""
-		h.Serial, h.Baud = "", 0
-		h.Forwards, h.SFTP, h.Secret = nil, false, ""
-	}
-	// The kind of session the dialog was on is the protocol the host is
-	// reached with; a telnet host keeps nothing of SSH's fields.
-	if a.NewTab == ui.TabTelnet {
+		h.Host, h.Port, h.Serial, h.Baud = "", 0, "", 0
+	case ui.TabTelnet:
+		// The dialog was on telnet: the session is reached without SSH's
+		// handshake at all.
 		h.Protocol = "telnet"
-		h.User, h.Key, h.Terminal, h.System, h.Charset = "", "", "", "", ""
-		h.Forwards, h.SFTP, h.Secret = nil, false, ""
-	}
-	if a.NewTab == ui.TabTCP {
+	case ui.TabTCP:
 		h.Protocol = "tcp"
-		h.User, h.Key = "", ""
 		h.Serial, h.Baud = "", 0
-		h.Terminal, h.System, h.Charset = "", "", ""
-		h.Forwards, h.SFTP, h.Secret = nil, false, ""
-	}
-	// A serial host is the device itself: no address, no account, no
-	// port, just the wire and its speed.
-	if a.NewTab == ui.TabSerial {
+	case ui.TabSerial:
+		// A serial host is the device itself: no address, no account, no
+		// port, just the wire and its speed.
 		h.Protocol = "serial"
+		h.Host, h.Port = "", 0
 		h.Serial = strings.TrimSpace(a.Form.Serial)
 		h.SerialBits = unless(strings.TrimSpace(a.Form.DataBits), "8")
 		h.SerialParity = unless(strings.TrimSpace(a.Form.Parity), "None")
 		h.SerialStop = unless(strings.TrimSpace(a.Form.StopBits), "1")
-		h.Host, h.Port, h.User, h.Key = "", 0, "", ""
-		h.Terminal, h.System, h.Charset = "", "", ""
-		h.Forwards, h.SFTP, h.Secret = nil, false, ""
 		if baud, err := strconv.Atoi(strings.TrimSpace(a.Form.Baud)); err == nil && baud > 0 {
 			h.Baud = baud
 		}
@@ -141,11 +137,6 @@ func (a *App) formKind(h *host) bool {
 			a.failForm("serial", T("A device name is required, as COM3."))
 			return false
 		}
-	}
-	// The algorithms are the SSH ones; telnet, a socket, a device and a
-	// program here have no handshake to choose them for.
-	if a.NewTab != ui.TabSSH {
-		h.Kex, h.Mac, h.Cipher, h.HostKey = "", "", "", ""
 	}
 	h.Kex, h.Mac, h.Cipher, h.HostKey = algorithmListLine(h.Kex), algorithmListLine(h.Mac),
 		algorithmListLine(h.Cipher), algorithmListLine(h.HostKey)

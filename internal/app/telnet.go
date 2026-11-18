@@ -4,14 +4,11 @@
 package app
 
 import (
+	"io"
 	"net"
 	"strconv"
 	"sync"
 	"time"
-
-	"github.com/egoist/mygo/plugins/terminal"
-
-	"sshterm/internal/session"
 )
 
 // The telnet commands, as RFC 854 names them.
@@ -127,16 +124,7 @@ func (c *telnetConn) send(cmd, opt byte) {
 // no SFTP, just the bytes.
 func (a *App) connectTelnet(h host, pane string) {
 	addr := net.JoinHostPort(h.Host, strconv.Itoa(h.DialPort()))
-	go func() {
-		conn, err := dialTelnet(addr)
-		a.Do(func() {
-			s := &session.Session{Host: h, Pane: pane}
-			if err != nil {
-				a.start(s, terminal.Options{Conn: errorConn(err)})
-				return
-			}
-			s.Conn = conn
-			a.start(s, terminal.Options{Conn: conn})
-		})
-	}()
+	a.connectAsync(h, pane, func() (io.ReadWriteCloser, error) {
+		return dialTelnet(addr)
+	})
 }

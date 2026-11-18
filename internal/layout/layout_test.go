@@ -150,18 +150,3 @@ func TestCloneDoesNotShareNodes(t *testing.T) {
 		t.Fatal("the clone shares nodes with the original")
 	}
 }
-
-func TestNextID(t *testing.T) {
-	n := one("p1")
-	if got := n.NextID("p"); got != "p2" {
-		t.Fatalf("NextID = %q, want p2", got)
-	}
-	n.SplitLeaf("p1", "p3", Row, false)
-	if got := n.NextID("p"); got != "p2" {
-		t.Fatalf("NextID = %q, want p2", got)
-	}
-	n.SplitLeaf("p3", "p2", Row, false)
-	if got := n.NextID("p"); got != "p4" {
-		t.Fatalf("NextID = %q, want p4", got)
-	}
-}

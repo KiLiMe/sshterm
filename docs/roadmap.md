@@ -109,6 +109,10 @@
       只 CONNECT），`socksAddr` 认 IPv4/域名/IPv6；对话框每行可加代理（`+ Add SOCKS proxy`），
       工具 `forwards.add {socks: true}`、`forwards.list` 带 `socks`/`label`
 - [x] 4.5 SSH 算法按主机选 — `Host.Kex`/`Mac`/`Cipher`/`HostKey`（逗号分隔、按顺序），`internal/app/ssh.go` 的 `algorithmList` 填进 `ssh.ClientConfig` 的 `KeyExchanges`/`Ciphers`/`MACs` 与 `HostKeyAlgorithms`，提交前用 `checkAlgorithms` 对 `ssh.SupportedAlgorithms()` 校验（库对不认识的名字是静默丢弃），错了把对话框切到 SSH 页
+- [x] 4.6 远程转发（`-R`）— `store.Forward.Remote` 让服务器 `client.Listen` 监听、每条连接由 `toLocal` 从本机拨 `spec.To`；对话框每行的箭头就是方向，点一下掉转，`Label()` 写成 `to ← listen`；工具 `forwards.add {remote: true}`，`forwards.list` 带 `remote`。服务器拒绝（没开 `AllowTcpForwarding`）报 `E_FORWARD_DENIED`。
+      验证：`internal/app/fixture_test.go` 的 `TestARemoteTunnelIsListenedOnByTheServer`（fixture 的 `tcpip-forward` 实现真监听并回 `forwarded-tcpip`）；`scripts/verify.ps1` 连上后的截图 `tmp_verify/sshterm.png`。
+- [x] 4.7 转发的运行时与错误码 — `forwarder` 带 `since`/`code`/`err`/`failed`，开不了不丢、错误分 `E_PORT_IN_USE`/`E_LISTEN_DENIED`/`E_FORWARD_DENIED`/`E_TARGET_UNREACHABLE`；`forwards.stop` 只关这一次、`forwards.start` 在现有会话上重开、`forwards.delete` 关掉配置（ADR-15）。
+      验证：`TestATakenPortSaysWhy`（占着的端口报 `E_PORT_IN_USE`）+ `forwards.list` 的 `state`/`code`。
 - [ ] 4.3 跳板机的密码 — 现在 `ProxyJump` 只能用无口令密钥
 - [x] 4.4 串口参数 — 数据位 5–8、校验 None/Even/Odd/Mark/Space、
       停止位 1/1.5/2 都进了对话框，存进 `Host.SerialBits`/`SerialParity`/
@@ -119,6 +123,19 @@
 
 验收：`ssh-add` 一个有口令的密钥后，`ProxyJump` 到第三跳能连上。
 
+验收（转发）：`sshterm -host <服务器> -port <端口>` 连上后，本机 `curl 127.0.0.1:8080` 拿到服务器那侧的页面；把箭头点成 `←` 后，在服务器上 `curl 127.0.0.1:8080` 拿到本机的页面；`forwards.list` 两个都能看到 `state: active`。
+
+## 阶段 5：可测性与工程习惯
+
+> 参照 `webssh-demo`（mygo Web 模式）挑出来的五件事，都做完了。
+
+- [x] 5.1 单实例锁 —— 第二个进程静默退出，`OnSecondInstance` 把已有窗口叫到前面（ADR-13）
+- [x] 5.2 `internal/sshfixture` + `scripts/verify.ps1` —— 一次性 SSH 服务器（pty 回显、SFTP、两个方向的转发），让终端/SFTP/转发都有真连接的测试；`go test ./...` 里有 5 个用例跑在它上面，`verify.ps1` 端到端截一张 `tmp_verify/sshterm.png`
+- [x] 5.3 文件视图自己拨一条连接（ADR-14），`files.open` 不再白等十秒
+- [x] 5.4 隧道的配置/运行时分离、错误码、远程转发（ADR-15）
+- [x] 5.5 文档与工程习惯 —— ADR-13/14/15、`docs/commands.md` 的自检一节、`docs/testing.md` 的端到端一层、本文件
+- [ ] 5.6 `internal/terminal` 那样的 `Backend` 缝隙（sshterm 的终端接口在 `internal/session`，没有 `-demo` 这类可换后端）——fixture 已经能当「假服务器」，接口缝隙暂不需要
+
 ---
 
 ## 阶段 5：打磨
@@ -128,13 +145,13 @@
       （`main` 与 `connection-dialog` 两条，含最大化状态）
 - [x] **字体、字号、行高、配色** — 设置→常规→终端（`settings.json` 的 `font`/`fontSize`/`lineHeight`/`termTheme`；`App.applyLook()` 对已开的终端立即生效）；窗口的字体仍是 mygo 的默认，只换了终端
 - [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外加 `Default`（跟系统）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`。
-  **终端默认跟着窗口主题，也可另选一套**：`ui.TerminalTheme(key)` 给出同家族的背景/前景/光标与十六色（`ansi` 表）；`视图 → 终端主题 ▸` 与设置里的「终端配色」写 `settings.json` 的 `termPalette`（首项「跟随窗口主题」= 空），`termLook()` 的优先级是 `termPalette` → `termTheme` 三档 → 窗口的 `palette`，`Act.Palette`/`Act.TerminalPalette` 都即时 `applyLook()`
+  **终端默认跟着窗口主题，也可另选一套**：`ui.TerminalThemeFor(key, dark)` 给出同家族的背景/前景/光标与十六色（`ansi` 表）；`视图 → 终端主题 ▸` 与设置里的「终端配色」写 `settings.json` 的 `termPalette`（首项「跟随窗口主题」= 空），`termLook()` 的优先级是 `termPalette` → `termTheme` 三档 → 窗口的 `palette`，`Act.Palette`/`Act.TerminalPalette` 都即时 `applyLook()`
       **没做**：自定义主题（用户自备 JSON）
 - [x] **界面配置保存** — 面板的位置与开关、面板的视图、轨道上关掉的按钮存进 `settings.json` 的 `ui`（`App.RememberUI()` 在每次工具调用后与关窗时写，UI 改动调 `st.rememberChrome()`），启动时 `newApp` 回灌；主题与字体本来就在 `settings.json`
 - [x] **响铃开关** — `settings.json` 的 `bell`（空/`sound`，`none` 静音），`buildTerm` 的 `terminal.Options.OnBell` → `a.Do` → `ringBell()`（`user32!MessageBeep`，无 cgo）；设置 → 常规 → 终端 → 响铃
 - [x] **会话日志** — `settings.json` 的 `log`/`logDir`（空则 `%AppData%\sshterm\logs`），`buildTerm` 把 `Conn` 包进 `internal/app/log.go` 的 `logConn`（在 relay 外面，广播写出去的不记），每会话一个 `名字-yyyymmdd-hhmmss.log`；本地 shell 没有可读管道，不记
 - [ ] 快捷键表与自定义（现在散在 `internal/ui/menu.go` 与 `internal/ui/view.go`）
-- [ ] 多窗口（现在是单实例单窗口，`State` 全局单例）
+- [ ] 多窗口（现在是单实例单窗口，`State` 全局单例；第二次启动由 `RequestSingleInstanceLock` 叫回已有窗口，ADR-13）
 - [ ] 首次启动的引导（现在直接空窗口）
 
 ---

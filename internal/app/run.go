@@ -10,6 +10,7 @@ import (
 
 	"sshterm/internal/i18n"
 	"sshterm/internal/session"
+	"sshterm/internal/store"
 	"sshterm/internal/ui"
 )
 
@@ -33,7 +34,15 @@ type Options struct {
 
 // Run opens the window and runs it until it closes.
 func Run(o Options) {
+	// Two windows would read the hosts, the settings and the vault at start
+	// and then write each of them over the other's copy, and two processes
+	// appending to known_hosts can tear a line. So a second launch hands its
+	// place to the window that runs and leaves; the first one raises itself.
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
 	a := newApp(o)
+	mygo.App.OnSecondInstance(func([]string, string) { a.raise() })
 	mygo.App.WhenReady(func() { a.up(o) })
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
@@ -43,7 +52,7 @@ func Run(o Options) {
 // newApp reads the files and assembles the window's state; the window itself
 // comes later, in up.
 func newApp(o Options) *App {
-	saved, err := loadHosts()
+	saved, err := store.LoadHosts()
 	if err != nil {
 		log.Printf("hosts: %v", err)
 	}
@@ -57,7 +66,7 @@ func newApp(o Options) *App {
 			log.Printf("hosts: %v", err)
 		}
 	}
-	set := loadSettings()
+	set := store.LoadSettings(i18n.SystemLang())
 	i18n.Set(set.Lang)
 	set.Startup = set.StartupMode()
 	st := &ui.State{
@@ -147,6 +156,16 @@ func (a *App) up(o Options) {
 	if a.PanelView == ui.ViewFiles && a.Files.Path == "" && a.Tabs.Active() != nil {
 		a.OpenPath("")
 	}
+}
+
+// raise brings the window to the front, which is what a second launch asks
+// for: the window the user already has, not another one.
+func (a *App) raise() {
+	if a.Win == nil {
+		return // the launch came before the window was made
+	}
+	a.Win.Restore()
+	a.Win.Focus()
 }
 
 // captureTo writes one screenshot and closes the window. The first frames

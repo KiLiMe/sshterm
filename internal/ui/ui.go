@@ -296,12 +296,9 @@ type State struct {
 	FindOpen  bool
 	FindQuery string
 	FindText  string
-	// PaletteFresh is set when the palette opens, so the build puts the
-	// caret in the field: the keys typed next are the search.
-	PaletteFresh bool
-	Query        string
-	Collapsed    map[string]bool
-	SortBy       string
+	Query     string
+	Collapsed map[string]bool
+	SortBy    string
 	// hostsKey is what hostsCache answers: the query, the order, how many
 	// hosts there are and the bump InvalidateHosts gives them.
 	hostsKey   string

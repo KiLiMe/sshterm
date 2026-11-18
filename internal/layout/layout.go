@@ -4,8 +4,6 @@
 // saved, read back and tried without either.
 package layout
 
-import "strconv"
-
 // Dir is how a split lays its two sides out.
 type Dir string
 
@@ -214,19 +212,4 @@ func (n *Node) Clone() *Node {
 	c := *n
 	c.First, c.Second = n.First.Clone(), n.Second.Clone()
 	return &c
-}
-
-// NextID is the first pane id nothing in the tree uses, for a pane added
-// later: ids are "p1", "p2", … so a saved tree and a running one agree.
-func (n *Node) NextID(prefix string) string {
-	taken := map[string]bool{}
-	for _, id := range n.Leaves() {
-		taken[id] = true
-	}
-	for i := 1; ; i++ {
-		id := prefix + strconv.Itoa(i)
-		if !taken[id] {
-			return id
-		}
-	}
 }

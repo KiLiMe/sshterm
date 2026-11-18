@@ -1,10 +1,6 @@
 package ui
 
 import (
-	"strings"
-
-	"sshterm/internal/store"
-
 	myui "github.com/egoist/mygo/ui"
 )
 
@@ -12,24 +8,8 @@ import (
 // one more card open beside the sessions, and their ✕ puts them away
 // without keeping the edit.
 func (st *State) sessionTab(c *myui.Context) {
-	t := c.Theme()
-	tab := myui.Row(c).Key("session-tab").Height(34).Shrink(0).Padding(0, 12).Gap(6).
-		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(T("Session settings")).
-		Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
-	tab.Children(func() {
-		myui.Icon(c, iconTermOn.svg).Size(12, 12).TextColor(t.TextMuted)
-		myui.Text(c, T("Session settings")).FontSize(12).SingleLine().TextColor(t.Text)
-		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
-			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
-		if x.Hovered() {
-			x.Background(t.SurfacePressed)
-		}
-		x.Children(func() {
-			myui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
-		})
-		if x.Clicked() {
-			st.Act.Do(func() { st.SessionOpen = false })
-		}
+	st.tabWithClose(c, "session-tab", "Session settings", iconTermOn, func() {
+		st.Act.Do(func() { st.SessionOpen = false })
 	})
 }
 
@@ -57,27 +37,7 @@ func (st *State) sessionPage(c *myui.Context) {
 					Placeholder(T("Empty for the home folder."))
 			})
 			myui.Field(c, T("Tags"), func() {
-				myui.Column(c).Gap(6).Children(func() {
-					if len(st.SessionForm.Tags) > 0 {
-						myui.Row(c).Gap(6).Children(func() {
-							for i := range st.SessionForm.Tags {
-								i := i
-								chip := myui.Row(c).Key("session-tag-"+st.SessionForm.Tags[i]).Gap(4).
-									Padding(2, 7).Radius(10).Background(t.SurfaceHover).
-									AlignItems(myui.Center).Cursor(myui.CursorPointer)
-								chip.Children(func() {
-									myui.Text(c, st.SessionForm.Tags[i]).FontSize(11).TextColor(t.Text)
-									myui.Text(c, "×").FontSize(11).TextColor(t.TextMuted)
-								})
-								if chip.Clicked() {
-									st.SessionForm.Tags = append(st.SessionForm.Tags[:i:i], st.SessionForm.Tags[i+1:]...)
-								}
-							}
-						})
-					}
-					myui.TextInput(c.Key("session-tag"), &st.SessionTagDraft).
-						Placeholder(T("Type a tag and press Enter")).OnSubmit(st.addSessionTag)
-				})
+				st.tagField(c, "session", &st.SessionForm.Tags, &st.SessionTagDraft)
 			})
 			myui.Row(c).Justify(myui.End).Gap(8).Children(func() {
 				myui.Button(c, T("Cancel")).OnClick(func() {
@@ -93,28 +53,4 @@ func (st *State) sessionPage(c *myui.Context) {
 			})
 		})
 	})
-}
-
-// addSessionTag keeps the tag being typed, unless it is empty or already
-// there.
-func (st *State) addSessionTag() {
-	tag := strings.TrimSpace(st.SessionTagDraft)
-	st.SessionTagDraft = ""
-	if tag == "" {
-		return
-	}
-	for _, had := range st.SessionForm.Tags {
-		if strings.EqualFold(had, tag) {
-			return
-		}
-	}
-	st.SessionForm.Tags = append(st.SessionForm.Tags, tag)
-}
-
-// SessionOf asks the settings for the session dialog's first state.
-func (st *State) SessionOf() store.Session {
-	if st.Settings.Session == nil {
-		return store.Session{}
-	}
-	return *st.Settings.Session
 }

@@ -31,28 +31,59 @@ const (
 // one, which is what the 1px line above it parts it from.
 func (st *State) panel(c *myui.Context, view int, side string, stacked bool) {
 	t := c.Theme()
-	title, n := st.panelTitle(view)
 	box := myui.Column(c).Key("panel-" + side + "-" + ViewName(view)).FillHeight().MinHeight(48).
 		Background(t.Surface)
 	if stacked {
 		box.BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
 	}
 	box.Children(func() {
-		st.panelHeader(c, view, title, n, side)
+		st.panelHeader(c, view)
 		st.panelBody(c, view)
 		st.panelFooter(c, view)
 	})
 }
 
+// panelInfo is what the heading and the footer of a view say: its name, what
+// the footer calls a single thing, how many there are, and what the footer
+// adds after the count.
+type panelInfo struct {
+	title string
+	one   string
+	count int
+	extra string
+}
+
+// panelOf is the panelInfo of one view. It is the one table of the views, so
+// a new view is named here once and both its heading and its footer follow.
+func (st *State) panelOf(view int) panelInfo {
+	switch view {
+	case ViewSessions:
+		return panelInfo{T("Sessions"), "1 session", len(st.All()), ""}
+	case ViewFiles:
+		return panelInfo{T("Files"), "1 entry", len(st.Files.Entries),
+			" · " + humanSize(listedSize(st.Files.Entries))}
+	case ViewSnippets:
+		return panelInfo{T("Snippets"), "1 snippet", len(st.Snippets), ""}
+	case ViewTriggers:
+		return panelInfo{T("Triggers"), "1 trigger", len(st.Triggers), ""}
+	case ViewHistory:
+		return panelInfo{T("History"), "1 line", len(st.History), ""}
+	case ViewTransfers:
+		return panelInfo{T("Transfers"), "1 transfer", len(st.Transfers), transferSpeed(st.Transfers)}
+	}
+	return panelInfo{T("Saved connections"), "1 host", len(st.Hosts), ""}
+}
+
 // panelHeader is the line over a view: its name in small capitals, how many
 // things it has, and its own actions on the right.
-func (st *State) panelHeader(c *myui.Context, view int, title string, n int, side string) {
+func (st *State) panelHeader(c *myui.Context, view int) {
 	t := c.Theme()
+	info := st.panelOf(view)
 	myui.Row(c).Padding(3, 12, 3, 12).MinHeight(36).Shrink(0).Gap(6).AlignItems(myui.Center).
 		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-		myui.Text(c, strings.ToUpper(title)).FontSize(11).Bold().TextColor(t.TextMuted).
+		myui.Text(c, strings.ToUpper(info.title)).FontSize(11).Bold().TextColor(t.TextMuted).
 			Grow(1).SingleLine()
-		myui.Text(c, strconv.Itoa(n)).FontSize(11).TextColor(t.TextMuted)
+		myui.Text(c, strconv.Itoa(info.count)).FontSize(11).TextColor(t.TextMuted)
 		if view == ViewFiles {
 			iconButton(c, iconSearch, T("Search in files"), false).OnClick(func() {
 				st.Act.Do(st.Act.OpenSearch)
@@ -60,8 +91,7 @@ func (st *State) panelHeader(c *myui.Context, view int, title string, n int, sid
 		}
 		iconButton(c, iconMore, T("More"), false).Menu(func(m *myui.Menu) {
 			m.Submenu(T("Move to"), func(s *myui.Menu) {
-				for _, d := range railSides {
-					d := d
+				for _, d := range dockSides {
 					if s.Item(T(d.label)).Radio(st.dockOf(view) == d.key).Chosen() {
 						st.Act.Do(func() {
 							st.setRailSide(view, d.key)
@@ -70,7 +100,7 @@ func (st *State) panelHeader(c *myui.Context, view int, title string, n int, sid
 					}
 				}
 			})
-			if m.Item(fmt.Sprintf(T(`Hide "%s"`), title)).Chosen() {
+			if m.Item(fmt.Sprintf(T(`Hide "%s"`), info.title)).Chosen() {
 				st.Act.Do(func() { st.railCloses(view) })
 			}
 		})
@@ -89,48 +119,15 @@ func (st *State) panelFooter(c *myui.Context, view int) {
 	})
 }
 
-// panelStat is what the footer of a view says.
+// panelStat is what the footer of a view says: how many things it lists,
+// then what the view adds to that, the bytes of the files or the speed of
+// the transfers.
 func (st *State) panelStat(view int) string {
-	said := func(n int, one string) string {
-		if n == 1 {
-			return T(one)
-		}
-		return fmt.Sprintf(T("%d items"), n)
+	info := st.panelOf(view)
+	if info.count == 1 {
+		return T(info.one) + info.extra
 	}
-	switch view {
-	case ViewSessions:
-		return said(len(st.All()), "1 session")
-	case ViewFiles:
-		return said(len(st.Files.Entries), "1 entry") + " · " + humanSize(listedSize(st.Files.Entries))
-	case ViewSnippets:
-		return said(len(st.Snippets), "1 snippet")
-	case ViewTriggers:
-		return said(len(st.Triggers), "1 trigger")
-	case ViewHistory:
-		return said(len(st.History), "1 line")
-	case ViewTransfers:
-		return said(len(st.Transfers), "1 transfer") + transferSpeed(st.Transfers)
-	}
-	return said(len(st.Hosts), "1 host")
-}
-
-// panelTitle is the heading of the view on show, and how many things it has.
-func (st *State) panelTitle(view int) (string, int) {
-	switch view {
-	case ViewSessions:
-		return T("Sessions"), len(st.All())
-	case ViewFiles:
-		return T("Files"), len(st.Files.Entries)
-	case ViewSnippets:
-		return T("Snippets"), len(st.Snippets)
-	case ViewTriggers:
-		return T("Triggers"), len(st.Triggers)
-	case ViewHistory:
-		return T("History"), len(st.History)
-	case ViewTransfers:
-		return T("Transfers"), len(st.Transfers)
-	}
-	return T("Saved connections"), len(st.Hosts)
+	return fmt.Sprintf(T("%d items"), info.count) + info.extra
 }
 
 // panelBody is the view under the heading: the ones with a bar of their own,
@@ -192,14 +189,11 @@ func (st *State) panelMenus(c *myui.Context, view int) {
 	more := iconButton(c, iconMore, T("More"), false)
 	more.Menu(func(m *myui.Menu) {
 		m.Submenu(T("Move to"), func(s *myui.Menu) {
-			for _, d := range panelDocks {
-				d := d
+			for _, d := range dockSides {
 				if s.Item(T(d.label)).Radio(st.dockOf(view) == d.key).Chosen() {
 					st.Act.Do(func() {
+						// setRailSide moves the dock with the button.
 						st.setRailSide(view, d.key)
-						if st.Shown(view) {
-							st.putPanel(d.key, view)
-						}
 						st.rememberChrome()
 					})
 				}
@@ -218,9 +212,6 @@ func (st *State) panelMenus(c *myui.Context, view int) {
 		}
 	})
 }
-
-// panelDocks are the sides the panel can sit on.
-var panelDocks = railSides
 
 // hostTree is the saved hosts, in their groups, the ungrouped ones last.
 // The local terminals are hosts too, written once by seedShellHosts, so a
@@ -370,7 +361,6 @@ func (st *State) hostMenu(m *myui.Menu, h host) {
 		id, was := h.ID(), h.Group
 		a.moveTo = func(s *myui.Menu) {
 			for _, g := range GroupChoices(st.Hosts) {
-				g := g
 				if s.Item(g).Radio(strings.EqualFold(g, was)).Chosen() {
 					st.Act.Do(func() { st.Act.MoveHost(id, g) })
 				}
@@ -428,7 +418,6 @@ func (st *State) sessionList(c *myui.Context) {
 		return
 	}
 	for _, s := range list {
-		s := s
 		pi, ti := st.Find(s.Key())
 		sel := pi == st.Tabs.Focus && st.PaneAt(pi).Current == ti
 		row := myui.Row(c).Key("tab:"+s.Key()).Height(30).Shrink(0).Padding(0, 8).Gap(6).

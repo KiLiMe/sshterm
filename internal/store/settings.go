@@ -125,19 +125,23 @@ func (s Settings) StartupMode() string {
 	return StartupLast
 }
 
-// SettingsPath is where the settings are saved.
-func SettingsPath() (string, error) {
-	return dataPath("settings.json")
-}
-
 // LoadSettings reads the settings back, the language of the system when the
 // file is not there yet or says nothing about it.
 func LoadSettings(fallback string) Settings {
-	return loadSettings(fallback).withDefaults()
+	s, err := loadFile[Settings]("settings.json")
+	if err != nil {
+		// A file that does not read back is a fresh start: the defaults
+		// below, and the language of the system.
+		s = Settings{}
+	}
+	if s.Lang == "" {
+		s.Lang = fallback
+	}
+	return s.withDefaults()
 }
 
-// withDefaults fills in what the settings name neither of: the system's
-// language, and the size and row height of the terminal's text.
+// withDefaults fills in what the settings name neither of: the size and the
+// row height of the terminal's text.
 func (s Settings) withDefaults() Settings {
 	if s.FontSize <= 0 {
 		s.FontSize = DefaultFontSize
@@ -148,26 +152,7 @@ func (s Settings) withDefaults() Settings {
 	return s
 }
 
-func loadSettings(fallback string) Settings {
-	s := Settings{Lang: fallback}
-	path, err := SettingsPath()
-	if err != nil {
-		return s
-	}
-	if err := readJSON(path, &s); err != nil {
-		return Settings{Lang: fallback}
-	}
-	if s.Lang == "" {
-		s.Lang = fallback
-	}
-	return s
-}
-
 // SaveSettings writes the settings back, readable by this account only.
 func SaveSettings(s Settings) error {
-	path, err := SettingsPath()
-	if err != nil {
-		return err
-	}
-	return writeJSON(path, s)
+	return saveFile("settings.json", s)
 }

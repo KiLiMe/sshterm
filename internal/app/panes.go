@@ -12,19 +12,31 @@ import (
 
 func (a *App) active() *session.Session { return a.Tabs.Active() }
 
-func (a *App) paneAt(i int) *session.Pane { return a.Tabs.At(i) }
-
 func (a *App) all() []*session.Session { return a.Tabs.All() }
-
-func (a *App) findSession(key string) (pi, ti int) { return a.Tabs.Find(key) }
-
-func (a *App) findProfile(id string) (pi, ti int) { return a.Tabs.FindProfile(id) }
-
-func (a *App) hasSession(id string) bool { return a.Tabs.Has(id) }
 
 func (a *App) Show(id string) bool { return a.Tabs.Show(id) }
 
-func (a *App) ShowKey(key string) bool { return a.Tabs.ShowKey(key) }
+// openKind is how a session that was open opens again.
+type openKind int
+
+const (
+	openHost  openKind = iota // the same login, dialed again
+	openLocal                 // the local shell the window opens
+	openShell                 // a saved shell host, program and all
+)
+
+// kindOf says how a session opens again. A saved shell host is dialed again
+// like the host it is, program and all; a local shell is started as one, since
+// dialing it would ask SSH for an address that does not exist.
+func kindOf(s *session.Session) openKind {
+	switch {
+	case s.Host.Host != "" || s.Host.Protocol == "shell":
+		return openHost
+	case s.ID() == store.LocalID:
+		return openLocal
+	}
+	return openShell
+}
 
 // Split breaks the pane in front in two and opens a copy of the session that
 // was in front in the new pane: a split is another terminal on the same
@@ -57,10 +69,10 @@ func (a *App) cloneInto(s *session.Session, pane string) {
 	if s == nil {
 		return
 	}
-	switch {
-	case s.Host.Host != "" || s.Host.Protocol == "shell":
+	switch kindOf(s) {
+	case openHost:
 		a.ConnectInto(s.Host, "", pane)
-	case s.ID() == store.LocalID:
+	case openLocal:
 		a.startLocal(pane)
 	default:
 		a.startShell(pane, s.Host.Shell)
@@ -233,24 +245,16 @@ func (a *App) Reconnect() {
 	if s == nil {
 		return
 	}
-	if s.Host.Host == "" {
-		// A local shell is started again as one: dialing its host would
-		// ask SSH for an address that does not exist. A saved shell host
-		// is dialed again like the host it is, program and all.
-		a.CloseCurrent()
-		switch {
-		case s.Host.Protocol == "shell":
-			a.ConnectNew(s.Host, "")
-		case s.ID() == store.LocalID:
-			a.OpenLocalNew()
-		default:
-			a.OpenShellNew(s.Host.Shell)
-		}
-		return
-	}
-	h := s.Host
+	h, kind := s.Host, kindOf(s)
 	a.CloseCurrent()
-	a.ConnectNew(h, "")
+	switch kind {
+	case openHost:
+		a.ConnectNew(h, "")
+	case openLocal:
+		a.OpenLocalNew()
+	default:
+		a.OpenShellNew(h.Shell)
+	}
 }
 
 // clearScreen wipes the focused terminal's screen.
@@ -295,20 +299,4 @@ func (a *App) HostsIn() []host {
 		return strings.ToLower(out[i].ID()) < strings.ToLower(out[j].ID())
 	})
 	return out
-}
-
-// groups is the names of the groups these hosts are in, ungrouped last.
-func groups(list []host) []string {
-	seen := map[string]bool{}
-	var names []string
-	for _, h := range list {
-		if h.Group != "" && !seen[h.Group] {
-			seen[h.Group] = true
-			names = append(names, h.Group)
-		}
-	}
-	sort.Slice(names, func(i, j int) bool {
-		return strings.ToLower(names[i]) < strings.ToLower(names[j])
-	})
-	return names
 }

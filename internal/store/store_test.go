@@ -30,9 +30,9 @@ func TestPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ConfigPath: %v", err)
 	}
-	settings, err := SettingsPath()
+	settings, err := dataPath("settings.json")
 	if err != nil {
-		t.Fatalf("SettingsPath: %v", err)
+		t.Fatalf("dataPath: %v", err)
 	}
 	if !strings.HasPrefix(hosts, dir) || !strings.HasPrefix(settings, dir) {
 		t.Fatalf("paths outside the configuration directory: %q, %q", hosts, settings)
@@ -212,12 +212,6 @@ func TestSecret(t *testing.T) {
 	}
 	if plain != "hunter2" {
 		t.Fatalf("Unprotect = %q, want hunter2", plain)
-	}
-	if h := (Host{Secret: secret}); h.SavedPassword() != "hunter2" {
-		t.Fatalf("SavedPassword = %q, want hunter2", h.SavedPassword())
-	}
-	if h := (Host{Secret: "not base64!"}); h.SavedPassword() != "" {
-		t.Fatalf("SavedPassword read a broken secret: %q", h.SavedPassword())
 	}
 }
 

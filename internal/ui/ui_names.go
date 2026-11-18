@@ -55,6 +55,3 @@ func RailSlotFromName(name string) int {
 	}
 	return -1
 }
-
-// GroupChoices is every group these hosts are in, by full path and in tree
-// order, which is what a "move to" submenu lists.

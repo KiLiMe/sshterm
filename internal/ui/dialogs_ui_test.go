@@ -35,6 +35,40 @@ func TestSSHPageShowsAProxyAsAProxy(t *testing.T) {
 	}
 }
 
+// TestATunnelCanTurnAround: the arrow between the two boxes is the direction
+// and the control — → reaches an address through the server, ← is listened on
+// by the server and carried back here. A row has to fit beside the ×, so the
+// direction is the arrow rather than a box of its own.
+func TestATunnelCanTurnAround(t *testing.T) {
+	was := i18n.Lang()
+	i18n.Set("en")
+	defer i18n.Set(was)
+	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH}
+	st.Form.Forwards = []store.Forward{{Listen: "127.0.0.1:8080", To: "localhost:80"}}
+
+	tt := ui.NewTester(func(c *ui.Context) { st.sshPage(c) }, 700, 900)
+	r, ok := tt.Find("→")
+	if !ok {
+		t.Fatal("a tunnel row has no direction to turn")
+	}
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	if !st.Form.Forwards[0].Remote {
+		t.Fatal("clicking the arrow did not make the tunnel remote")
+	}
+	tt.Frame()
+	if !tt.HasText("←") {
+		t.Fatal("a remote tunnel does not point back")
+	}
+
+	// A SOCKS proxy only ever listens on this machine, so it is given no
+	// direction at all.
+	st.Form.Forwards = []store.Forward{{Listen: "127.0.0.1:1080", SOCKS: true}}
+	tt.Frame()
+	if tt.HasText("→") || tt.HasText("←") {
+		t.Fatal("a SOCKS proxy is offered a direction it cannot go")
+	}
+}
+
 // TestTheDialogTreeListsOnlyPagesThatWork: the tree offers the session and,
 // for an SSH host, the terminal it is told about. Pages that would only say
 // "Not built yet" are not listed at all.

@@ -1,53 +1,134 @@
-// forward.go is the tunnels a host asks for: a port on this machine that
-// carries a connection made through the server, which is what reaching a
-// service on the far side of a jump needs.
+// forward.go is the tunnels a host asks for: a port that carries a
+// connection through the server, which is what reaching a service on the far
+// side of a jump needs. The port is on this machine, unless the tunnel is a
+// remote one and the server listens instead.
 package app
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net"
 	"strconv"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"golang.org/x/crypto/ssh"
 
 	"sshterm/internal/session"
 	"sshterm/internal/store"
 )
 
-// forwarder is one tunnel that runs while its session lives.
+// The codes a tunnel says why it carries nothing with, so that what reads one
+// maps a code to words instead of reading an error string.
+const (
+	codePortInUse         = "E_PORT_IN_USE"
+	codeListenDenied      = "E_LISTEN_DENIED"
+	codeForwardDenied     = "E_FORWARD_DENIED"
+	codeTargetUnreachable = "E_TARGET_UNREACHABLE"
+)
+
+// forwarder is one tunnel that runs while its session lives. It is either
+// listening, or it says why it is not: a port another program has taken is a
+// thing to show, not a line in the log.
 type forwarder struct {
-	spec store.Forward
-	ln   net.Listener
+	spec  store.Forward
+	ln    net.Listener
+	code  string // why it carries nothing, empty while it listens
+	err   error
+	since time.Time
+	// failed counts the connections that could not be carried to where they
+	// pointed, while the tunnel itself is up.
+	failed atomic.Int64
 }
 
-// startForwards opens the tunnels the host asked for, after the session is
-// up: a port that cannot be taken is logged and the rest still run, since
+// openForwards starts the tunnels the host asked for, after the session is
+// up: a port that cannot be taken is kept in the list with its reason, since
 // one busy port is not a reason to lose the others.
-func (a *App) startForwards(s *session.Session) []*forwarder {
-	c, ok := s.Conn.(*sshConn)
-	if !ok || c == nil || c.client == nil {
-		return nil
-	}
-	var out []*forwarder
+func (a *App) openForwards(s *session.Session) {
+	a.stopForwards(s)
 	for _, spec := range s.Host.Forwards {
 		if spec.Listen == "" || (!spec.SOCKS && spec.To == "") {
 			continue
 		}
-		ln, err := net.Listen("tcp", spec.Listen)
-		if err != nil {
-			log.Printf("forward %s: %v", spec.Listen, err)
-			continue
-		}
-		f := &forwarder{spec: spec, ln: ln}
-		go f.serve(c.client)
-		out = append(out, f)
+		a.startForward(s, spec)
 	}
-	return out
 }
 
-// serve takes the connections the listen port gets and carries each through
-// the server: to the one address of a tunnel, or where a SOCKS client asks.
+// startForward opens one tunnel of a session, and keeps it with what it says
+// about itself: it listens, or it is a port someone else has.
+func (a *App) startForward(s *session.Session, spec store.Forward) *forwarder {
+	c, ok := s.Conn.(*sshConn)
+	if !ok || c == nil || c.client == nil {
+		return nil
+	}
+	f := &forwarder{spec: spec, since: time.Now()}
+	ln, err := openForward(c.client, spec)
+	if err != nil {
+		f.code, f.err = listenCode(err), err
+		log.Printf("forward %s: %s: %v", spec.Listen, f.code, err)
+	} else {
+		f.ln = ln
+		go f.serve(c.client)
+	}
+	if a.forwards == nil {
+		a.forwards = make(map[*session.Session][]*forwarder)
+	}
+	a.forwards[s] = append(a.forwards[s], f)
+	return f
+}
+
+// stopForward closes the tunnel a session runs on this address, which is how
+// one is put away without the host forgetting it.
+func (a *App) stopForward(s *session.Session, listen string) bool {
+	fs := a.forwards[s]
+	kept := make([]*forwarder, 0, len(fs))
+	closed := false
+	for _, f := range fs {
+		if f.spec.Listen == listen {
+			f.close()
+			closed = true
+			continue
+		}
+		kept = append(kept, f)
+	}
+	if len(kept) == 0 {
+		delete(a.forwards, s)
+	} else {
+		a.forwards[s] = kept
+	}
+	return closed
+}
+
+// openForward takes the port the tunnel wants: this machine's for a tunnel
+// to the far side, the server's for a remote one.
+func openForward(client *ssh.Client, spec store.Forward) (net.Listener, error) {
+	if spec.Remote {
+		return client.Listen("tcp", spec.Listen)
+	}
+	return net.Listen("tcp", spec.Listen)
+}
+
+// listenCode says why a port could not be taken: another program holds it,
+// the server turned the forward down, or this user may not take it.
+func listenCode(err error) string {
+	switch {
+	case errors.Is(err, syscall.EADDRINUSE), errors.Is(err, syscall.Errno(10048)): // 10048 is Windows' addrinuse
+		return codePortInUse
+	case strings.Contains(err.Error(), "tcpip-forward request denied"):
+		return codeForwardDenied
+	}
+	return codeListenDenied
+}
+
+// serve takes the connections the listener gets and carries each through the
+// server: to the one address of a tunnel, or where a SOCKS client asks. A
+// remote tunnel goes the other way: a connection the server took is carried
+// to where this machine reaches it.
 func (f *forwarder) serve(client interface {
 	Dial(network, addr string) (net.Conn, error)
 }) {
@@ -56,8 +137,25 @@ func (f *forwarder) serve(client interface {
 		if err != nil {
 			return
 		}
+		if f.spec.Remote {
+			go f.toLocal(local)
+			continue
+		}
 		go f.carry(client, local)
 	}
+}
+
+// toLocal sends a connection the server took on to the address the tunnel
+// names, from this machine: that is what a remote tunnel is for.
+func (f *forwarder) toLocal(local net.Conn) {
+	remote, err := net.Dial("tcp", f.spec.To)
+	if err != nil {
+		f.failed.Add(1)
+		log.Printf("forward %s: %s: %s: %v", f.spec.Listen, codeTargetUnreachable, f.spec.To, err)
+		local.Close()
+		return
+	}
+	carry(local, remote)
 }
 
 // carry is one connection of the tunnel.
@@ -74,7 +172,8 @@ func (f *forwarder) carry(client dialer, local net.Conn) {
 func (f *forwarder) direct(client dialer, local net.Conn) {
 	remote, err := client.Dial("tcp", f.spec.To)
 	if err != nil {
-		log.Printf("forward %s: %v", f.spec.Listen, err)
+		f.failed.Add(1)
+		log.Printf("forward %s: %s: %v", f.spec.Listen, codeTargetUnreachable, err)
 		local.Close()
 		return
 	}
@@ -92,7 +191,8 @@ func (f *forwarder) socks(client dialer, local net.Conn) {
 	}
 	remote, err := client.Dial("tcp", target)
 	if err != nil {
-		log.Printf("forward %s: %s: %v", f.spec.Listen, target, err)
+		f.failed.Add(1)
+		log.Printf("forward %s: %s: %s: %v", f.spec.Listen, codeTargetUnreachable, target, err)
 		local.Close()
 		return
 	}

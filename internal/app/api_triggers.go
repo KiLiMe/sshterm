@@ -44,18 +44,11 @@ var apiTriggers = []tool{
 			"index": prop("integer", "Its place in the list, when the name does not name it."),
 		}),
 		fn: func(a *App, args map[string]any) (any, error) {
-			i := -1
 			triggers := a.triggerState()
-			if name := argStr(args, "name"); name != "" {
-				for j, t := range triggers {
-					if t["name"] == name {
-						i = j
-						break
-					}
-				}
-			} else if n, ok := args["index"].(float64); ok {
-				i = int(n)
-			}
+			i := byNameOrIndex(triggers, args, func(t map[string]any) string {
+				name, _ := t["name"].(string)
+				return name
+			})
 			if i < 0 || i >= len(triggers) {
 				return nil, fmt.Errorf("triggers: no trigger %q", argStr(args, "name"))
 			}

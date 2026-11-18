@@ -76,10 +76,6 @@ func GroupPath(g string) []string {
 	return out
 }
 
-// DockName is the place a saved name means: the whole height on the left,
-// beside the rail, for an empty or unknown one, since the rail is on the
-// left and the panel it opens belongs beside it.
-
 // GroupChoices is every group these hosts are in, by full path and in tree
 // order, which is what a "move to" submenu lists.
 func GroupChoices(list []host) []string {
@@ -194,5 +190,3 @@ func (n *groupNode) sortKids() {
 		k.sortKids()
 	}
 }
-
-// DialogName is the dialog the window shows, if any.

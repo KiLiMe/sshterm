@@ -41,7 +41,6 @@ func (st *State) commands() []command {
 		{T("Application"), T("Settings…"), func(st *State) { st.Act.Do(st.Act.OpenSettings) }},
 	}
 	for _, v := range views {
-		v := v
 		out = append(out, command{T("View"), v.label, func(st *State) {
 			st.Act.Do(func() {
 				st.RailOff[v.view] = false
@@ -100,8 +99,7 @@ func (st *State) runPalette() {
 // palette draws the palette over the window: a search field and the commands
 // it lets through, the picked one lit.
 func (st *State) palette(c *myui.Context) {
-	open := st.PaletteOpen
-	myui.Modal(c, &open, func() {
+	st.modalCard(c, &st.PaletteOpen, func() {
 		t := c.Theme()
 		hits := st.paletteHits()
 		if st.PaletteAt >= len(hits) {
@@ -152,7 +150,6 @@ func (st *State) palette(c *myui.Context) {
 						was = cmd.group
 						myui.Text(c, cmd.group).FontSize(11).TextColor(t.TextMuted).PaddingY(4).PaddingX(8)
 					}
-					at, cmd := at, cmd
 					row := listRow(c, fmt.Sprintf("palette-%d", at), 30, at == st.PaletteAt, func() {
 						myui.Text(c, cmd.label).FontSize(13)
 					})
@@ -166,9 +163,4 @@ func (st *State) palette(c *myui.Context) {
 			})
 		})
 	})
-	// Modal writes to its own copy: a click outside or Escape closes the
-	// palette only if the window state hears of it.
-	if !open {
-		st.PaletteOpen = false
-	}
 }

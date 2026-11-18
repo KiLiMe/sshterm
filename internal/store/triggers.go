@@ -19,26 +19,12 @@ type TriggersFile struct {
 	Triggers []Trigger `json:"triggers"`
 }
 
-// TriggersPath is where the triggers are saved.
-func TriggersPath() (string, error) {
-	return dataPath("triggers.json")
-}
-
 // LoadTriggers reads the saved triggers, empty when the file is not there.
 func LoadTriggers() (TriggersFile, error) {
-	var f TriggersFile
-	path, err := TriggersPath()
-	if err != nil {
-		return f, err
-	}
-	return f, readJSON(path, &f)
+	return loadFile[TriggersFile]("triggers.json")
 }
 
 // SaveTriggers writes the triggers back, readable by this account only.
 func SaveTriggers(f TriggersFile) error {
-	path, err := TriggersPath()
-	if err != nil {
-		return err
-	}
-	return writeJSON(path, f)
+	return saveFile("triggers.json", f)
 }

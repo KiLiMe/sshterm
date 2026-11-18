@@ -4,8 +4,14 @@ package ui
 
 import "strings"
 
-// dockSides are the two sides of the window a column can take.
-var dockSides = []string{"left", "right"}
+// dockSide is one side of the window a column can take: key is the name the
+// settings write and the tools report, label what the pickers show. A view's
+// button on the rail and its dock go together, so this one record is both.
+type dockSide struct{ key, label string }
+
+// dockSides are the two sides of the window, in the order the pickers list
+// them.
+var dockSides = []dockSide{{key: "left", label: "Left"}, {key: "right", label: "Right"}}
 
 // SideName is whether a name is a side of the window.
 func SideName(name string) bool { return name == "left" || name == "right" }
@@ -107,8 +113,8 @@ func indexIn(views []int, view int) int {
 // dockOfView is the side a view is stacked on, "" when it shows nowhere.
 func (st *State) dockOfView(view int) string {
 	for _, side := range dockSides {
-		if indexIn(st.dockList(side), view) >= 0 {
-			return side
+		if indexIn(st.dockList(side.key), view) >= 0 {
+			return side.key
 		}
 	}
 	return ""
@@ -136,9 +142,9 @@ func (st *State) putPanel(side string, view int) {
 func (st *State) takePanel(view int) bool {
 	found := false
 	for _, side := range dockSides {
-		views := st.dockList(side)
+		views := st.dockList(side.key)
 		if i := indexIn(views, view); i >= 0 {
-			st.setDock(side, append(views[:i:i], views[i+1:]...))
+			st.setDock(side.key, deleteAt(views, i))
 			found = true
 		}
 	}
@@ -150,16 +156,6 @@ func (st *State) takePanel(view int) bool {
 func (st *State) dropPanel(view int) {
 	st.takePanel(view)
 	st.syncPanel(-1, "")
-}
-
-// togglePanel is what a rail button does: stack the view on its side, or
-// take it away when it is already up.
-func (st *State) togglePanel(view int) {
-	if st.Shown(view) {
-		st.dropPanel(view)
-		return
-	}
-	st.putPanel(st.dockOf(view), view)
 }
 
 // Shown is whether a view is stacked on a side.
@@ -180,10 +176,10 @@ func (st *State) Docks() map[string][]string {
 	out := map[string][]string{}
 	for _, side := range dockSides {
 		names := []string{}
-		for _, v := range st.dockList(side) {
+		for _, v := range st.dockList(side.key) {
 			names = append(names, ViewName(v))
 		}
-		out[side] = names
+		out[side.key] = names
 	}
 	return out
 }
@@ -196,10 +192,10 @@ func (st *State) syncPanel(view int, side string) {
 		// The view the window talks about is the last one stacked, or the
 		// last one left in a stack after a close.
 		side, view = "", -1
-		for _, s := range dockSides {
-			views := st.dockList(s)
+		for _, d := range dockSides {
+			views := st.dockList(d.key)
 			if len(views) > 0 {
-				side, view = s, views[len(views)-1]
+				side, view = d.key, views[len(views)-1]
 			}
 		}
 	}

@@ -54,7 +54,6 @@ func (st *State) settingsNav(c *myui.Context) {
 		Background(t.Surface).BorderWidth(0, 0, 0, 1).Children(func() {
 		myui.Text(c, T("Settings")).FontSize(15).Bold().Padding(8, 8)
 		for i, name := range settingsSections {
-			i, name := i, name
 			row := listRow(c, "settings:"+strconv.Itoa(i), 36, i == st.SettingsSection, func() {
 				myui.Icon(c, settingsIcons[i].svg).Size(16, 16).TextColor(t.TextMuted)
 				myui.Text(c, T(name)).FontSize(13)
@@ -133,25 +132,7 @@ func (st *State) CloseSettings(keep bool) {
 // settings are a tab of the window, closed by its own ✕, and clicking a
 // session's tab puts that one in front again (view.go's tab does that).
 func (st *State) settingsTab(c *myui.Context) {
-	t := c.Theme()
-	tab := myui.Row(c).Key("settings-tab").Height(34).Shrink(0).Padding(0, 12).Gap(6).
-		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(T("Settings")).
-		Background(t.Background).BorderWidth(2, 0, 0, 0).BorderColor(t.Accent)
-	tab.Children(func() {
-		myui.Icon(c, iconGearOn.svg).Size(12, 12).TextColor(t.TextMuted)
-		myui.Text(c, T("Settings")).FontSize(12).SingleLine().TextColor(t.Text)
-		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
-			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
-		if x.Hovered() {
-			x.Background(t.SurfacePressed)
-		}
-		x.Children(func() {
-			myui.Icon(c, iconClose.svg).Size(10, 10).TextColor(t.TextMuted)
-		})
-		if x.Clicked() {
-			st.CloseSettings(true)
-		}
-	})
+	st.tabWithClose(c, "settings-tab", "Settings", iconGearOn, func() { st.CloseSettings(true) })
 }
 
 // settingsCard is one boxed group of settings, the title above its fields.
@@ -200,6 +181,31 @@ func (st *State) settingsGeneral(c *myui.Context) {
 	st.settingsCard(c, "Logging", func() { st.settingsLogging(c) })
 }
 
+// pickKey is a select whose labels stand for keys: it shows the label of
+// key, and answers the key of the label picked. Keeping the two lists side
+// by side here is what saves every use from mapping them back by hand.
+func pickKey(c *myui.Context, key string, keys, labels []string, width float32) (string, bool) {
+	pick := labels[0]
+	for i, k := range keys {
+		if k == key {
+			pick = labels[i]
+		}
+	}
+	sel := myui.Select(c, &pick, labels)
+	if width > 0 {
+		sel.Width(width)
+	}
+	if !sel.Changed() {
+		return key, false
+	}
+	for i, l := range labels {
+		if l == pick {
+			return keys[i], true
+		}
+	}
+	return key, false
+}
+
 // settingsTerminal is the font, its size and line height, and the colours of
 // the terminal: the open ones change at once.
 func (st *State) settingsTerminal(c *myui.Context) {
@@ -228,21 +234,10 @@ func (st *State) settingsTerminal(c *myui.Context) {
 	})
 	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
 		myui.Text(c, T("Right click")).Width(90)
-		labels := []string{T("Menu"), T("Paste"), T("Copy"), T("Copy or paste")}
-		keys := []string{"menu", "paste", "copy", "copyOrPaste"}
-		at := 0
-		for i, k := range keys {
-			if k == st.Settings.RightClick {
-				at = i
-			}
-		}
-		pick := labels[at]
-		if myui.Select(c, &pick, labels).Width(180).Changed() {
-			for i, l := range labels {
-				if l == pick {
-					st.Settings.RightClick = keys[i]
-				}
-			}
+		if key, ok := pickKey(c, st.Settings.RightClick,
+			[]string{"menu", "paste", "copy", "copyOrPaste"},
+			[]string{T("Menu"), T("Paste"), T("Copy"), T("Copy or paste")}, 180); ok {
+			st.Settings.RightClick = key
 		}
 	})
 	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
@@ -255,18 +250,10 @@ func (st *State) settingsTerminal(c *myui.Context) {
 	})
 	myui.Row(c).Gap(10).AlignItems(myui.Center).Children(func() {
 		myui.Text(c, T("Bell")).Width(90)
-		labels := []string{T("Sound"), T("Off")}
-		keys := []string{"sound", "none"}
-		pick := labels[0]
-		if st.Settings.Bell == "none" {
-			pick = labels[1]
-		}
-		if myui.Select(c, &pick, labels).Width(160).Changed() {
-			for i, l := range labels {
-				if l == pick {
-					st.Settings.Bell = keys[i]
-				}
-			}
+		if key, ok := pickKey(c, st.Settings.Bell,
+			[]string{"sound", "none"},
+			[]string{T("Sound"), T("Off")}, 160); ok {
+			st.Settings.Bell = key
 		}
 	})
 	st.settingsNote(c, "The font, its size and the colors of the terminal: the open ones change at once, and the next ones start this way.")
@@ -285,23 +272,15 @@ func (st *State) settingsLogging(c *myui.Context) {
 
 // settingsPanelSection is where the panel sits and what it lists.
 func (st *State) settingsPanelSection(c *myui.Context) {
-	labels := make([]string, len(panelDocks))
-	now := 0
-	for i, d := range panelDocks {
-		labels[i] = T(d.label)
-		if d.key == st.PanelDock {
-			now = i
-		}
+	keys := make([]string, len(dockSides))
+	labels := make([]string, len(dockSides))
+	for i, d := range dockSides {
+		keys[i], labels[i] = d.key, T(d.label)
 	}
 	st.settingsCard(c, "Place", func() {
-		pick := labels[now]
-		if myui.Select(c, &pick, labels).Changed() {
-			for i, l := range labels {
-				if l == pick {
-					st.setRailSide(st.PanelView, panelDocks[i].key)
-					st.Act.Do(st.rememberChrome)
-				}
-			}
+		if key, ok := pickKey(c, st.PanelDock, keys, labels, 0); ok {
+			st.setRailSide(st.PanelView, key)
+			st.Act.Do(st.rememberChrome)
 		}
 		st.settingsNote(c, "Which edge the panel takes. The left and the right can both show one.")
 	})
