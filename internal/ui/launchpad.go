@@ -14,38 +14,44 @@ import (
 // chips, and keyboard shortcuts.
 func (st *State) emptyPane(c *myui.Context) {
 	t := c.Theme()
-	myui.Column(c).Fill().AlignItems(myui.Center).Justify(myui.Center).Padding(24).Children(func() {
-		myui.Column(c).MaxWidth(560).FillWidth().Gap(22).AlignItems(myui.Center).Children(func() {
-			// Primary Quick Start Action Cards
-			myui.Column(c).FillWidth().Gap(8).Children(func() {
-				myui.Text(c, T("Quick start")).FontSize(11).Bold().TextColor(t.TextMuted)
-				myui.Row(c).FillWidth().Gap(10).Children(func() {
-					st.launchCard(c, iconAdd, T("New connection…"), T("SSH, SFTP, Serial or Shell"), true, st.Act.OpenForm)
-					st.launchCard(c, iconShell, T("Local shell"), T("Open system shell"), false, st.Act.OpenLocal)
-				})
-			})
-
-			// Quick-connect chips for existing hosts (up to 6)
-			if len(st.Hosts) > 0 {
+	myui.Column(c).Fill().Children(func() {
+		myui.Scroll(c).Absolute().Top(0).Bottom(0).Left(0).Right(0).AlignItems(myui.Center).Padding(24).Children(func() {
+			myui.Column(c).MaxWidth(560).FillWidth().Shrink(0).Gap(22).AlignItems(myui.Center).Children(func() {
+				// Primary Quick Start Action Cards
 				myui.Column(c).FillWidth().Gap(8).Children(func() {
-					myui.Text(c, T("Saved hosts")).FontSize(11).Bold().TextColor(t.TextMuted)
-					limit := len(st.Hosts)
-					if limit > 6 {
-						limit = 6
-					}
-					myui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-						for _, h := range st.Hosts[:limit] {
-							h := h
-							st.hostChip(c, h)
-						}
+					myui.Text(c, T("Quick start")).FontSize(11).Bold().TextColor(t.TextMuted)
+					myui.Row(c).FillWidth().Wrap().Gap(10).Children(func() {
+						st.launchCard(c, iconAdd, T("New connection…"), T("SSH, Telnet, TCP or Serial"), true, st.Act.OpenForm)
+						st.launchCard(c, iconShell, T("Local shell"), T("Open system shell"), false, st.Act.OpenLocal)
 					})
 				})
-			}
 
-			// Keyboard shortcut hint pills
-			myui.Row(c).Gap(12).Wrap().Justify(myui.Center).Padding(4, 0, 0, 0).Children(func() {
+				var hosts []host
+				for _, h := range st.Hosts {
+					if h.Hidden || h.Protocol == "shell" {
+						continue
+					}
+					hosts = append(hosts, h)
+					if len(hosts) == 6 {
+						break
+					}
+				}
+				if len(hosts) == 0 {
+					myui.Button(c, T("Import SSH config")).Tooltip(T("Import from ~/.ssh/config")).OnClick(func() {
+						st.Act.Do(st.Act.ImportSSH)
+					})
+				} else {
+					myui.Column(c).FillWidth().Gap(8).Children(func() {
+						myui.Text(c, T("Saved hosts")).FontSize(11).Bold().TextColor(t.TextMuted)
+						myui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+							for _, h := range hosts {
+								st.hostChip(c, h)
+							}
+						})
+					})
+				}
+
 				st.keyHint(c, scPalette.label, T("Command palette"))
-				st.keyHint(c, scFind.label, T("Find in terminal"))
 			})
 		})
 	})
@@ -53,7 +59,8 @@ func (st *State) emptyPane(c *myui.Context) {
 
 func (st *State) launchCard(c *myui.Context, ic *icon, title, desc string, accent bool, onClick func()) {
 	t := c.Theme()
-	card := myui.Column(c).Grow(1).MinWidth(0).Padding(14).Gap(10).Radius(10).
+	// Use a preferred width so the row wraps before the labels are clipped.
+	card := myui.Column(c).Basis(190).Grow(1).MinWidth(0).Padding(14).Gap(10).Radius(10).
 		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
 		Cursor(myui.CursorPointer)
 	switch {

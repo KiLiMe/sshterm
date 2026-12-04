@@ -81,6 +81,8 @@ Go 一次编一个包，没有运行时动态加载，所以**包是编译/链�
 
 - 工作区（`%AppData%\sshterm\workspace.json`，`internal/store/workspace.go`）只存形状与每个窗格的入口 id，**不存会话本身**；恢复时 `Session.Pane` 指明 tab 回哪个窗格（`App.openInto` → `startLocal`/`startShell`/`ConnectInto`）。
 
+- 空窗格由 `internal/ui/launchpad.go` 渲染。新建连接与本地终端卡片在窄处换行，内容超高时可滚动。快捷连接最多显示六条可见的非 Shell 连接，没有可列项时复用 `Actions.ImportSSH`。
+
 ### 标签页
 
 - 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（`internal/ui/tabs.go` 的 `tabStrip`）。
