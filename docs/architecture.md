@@ -85,6 +85,8 @@ Go 一次编一个包，没有运行时动态加载，所以**包是编译/链�
 
 ### 标签页
 
+- 默认本地终端的 `local` 是工作区和控制接口使用的会话标识。`startLocal` 单独记录启动程序的名称，标签和窗口标题优先显示手动改名，其次是程序提供的有效标题，最后用启动程序名回退（ADR-42）。
+
 - 一个面板入口可以有多个 tab：`Session.ID()` 是入口（写 settings、面板高亮），`Session.Key()` 是 tab 自己（`id`、`id#2`…）。`Set.Find/ShowKey/CloseKey` 认 key，`FindProfile/Show/CloseID` 认入口；**单击只选中**（`State.Selected`，不动 tab；指针离开该行后灰底即清），**双击才开**（`OpenNew`/`ConnectNew`）。tab 条超出宽度时用 `ScrollHorizontal` 滚：`TrackScroll` 记位置，滚轮横向滚，当前 tab 变化时 `ScrollIntoView` 露出来（`internal/ui/tabs.go` 的 `tabStrip`）。
 
 - **标签可以拖着换位**：`tab()` 上挂 `tab.Drag(tabDrag{pi, ti})`，落在别的标签上时 `myui.Drop[tabDrag]` 触发 `Act.MoveTab(pi, from, to)`，拖动中在目标标签左侧画一条 2px 的 accent（`DrawOver` + `Painter.Fill`）；`internal/app/panes.go` 的 `MoveTab` 换完位再把 `Current` 指回原来那页——拖标签不等于切到它。

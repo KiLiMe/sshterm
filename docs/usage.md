@@ -6,7 +6,7 @@
 2. Enter the host and user. Supply a key file or a password if needed. You can use an OpenSSH alias in the host field.
 3. Choose **Save** to store the connection and open it. If a host-key prompt appears, verify the fingerprint before choosing **Trust and connect**. [Host keys](#host-keys)
 
-To reopen a saved connection, click it on the start page or double-click it in **Saved connections**. You can open the system shell from **Local shell**. When there are no saved connections on the start page, use **Import SSH config** to import them from `~/.ssh/config`. [Import from OpenSSH](#import-from-openssh) · [Files and transfers](#files-and-transfers) · [Tunnels](#tunnels)
+To reopen a saved connection, click it on the start page or double-click it in **Saved connections**. Choose **Local shell** to open your default shell or the program selected in Session settings. Its tab and window title use the program name until the program supplies a title or you rename the tab. When there are no saved connections on the start page, use **Import SSH config** to import them from `~/.ssh/config`. [Import from OpenSSH](#import-from-openssh) · [Files and transfers](#files-and-transfers) · [Tunnels](#tunnels)
 
 ## The main window
 

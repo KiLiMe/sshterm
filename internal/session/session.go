@@ -35,6 +35,8 @@ type Session struct {
 	// Pane is where the window opens the tab: the id of a pane of the
 	// workspace, empty for the focused one. A restored workspace names it.
 	Pane string
+	// LocalProgram is the default local session's program name for display.
+	LocalProgram string
 
 	// key is what tells this tab from another of the same entry; Set
 	// assigns it when the tab is added.
@@ -205,30 +207,47 @@ func (s *Session) Retrying() int {
 	return s.retrying
 }
 
-// TabLabel is what the tab shows: the host's name, marked when the session
-// ended. The remote title goes to the window's title bar, since window
-// titles are whole command lines and two of them look alike.
+// LocalTitle is the local session's full title for the window caption.
+func (s *Session) LocalTitle() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.localTitle(false)
+}
+
+// localTitle is called with mu held.
+func (s *Session) localTitle(compact bool) string {
+	if s.name != "" {
+		return s.name
+	}
+	if title := usefulTitle(s.title); title != "" && !strings.HasPrefix(title, "/") {
+		if compact {
+			return shortTitle(title)
+		}
+		return title
+	}
+	if s.Host.Shell != "" {
+		return shellName(s.Host)
+	}
+	if s.LocalProgram != "" {
+		return s.LocalProgram
+	}
+	return i18n.T("Local shell")
+}
+
+// TabLabel is the tab's title with its session status marks.
 func (s *Session) TabLabel() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	name := s.Host.Label()
-	if s.IsLocal() {
-		// The local shell has a name of its own, translated like the rest
-		// of the interface; a saved host keeps the name it was given.
-		if s.Host.Shell != "" {
-			name = shellName(s.Host)
-		} else {
-			name = i18n.T("Local shell")
-		}
-	}
-	// A program that says its own name (OSC 0/2: vim, tmux, ssh, a shell
-	// naming the directory) is what the tab should say too, the way the
-	// window's title already follows it.
-	if s.name != "" {
+	switch {
+	case s.IsLocal():
+		name = s.localTitle(true)
+	case s.name != "":
 		name = s.name
-	}
-	if t := usefulTitle(s.title); t != "" && s.name == "" {
-		name = shortTitle(t)
+	default:
+		if title := usefulTitle(s.title); title != "" {
+			name = shortTitle(title)
+		}
 	}
 	if s.dead && !s.shown {
 		// The banner over the terminal already says the session is over, and

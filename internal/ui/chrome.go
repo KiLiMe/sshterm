@@ -82,6 +82,9 @@ func (st *State) TitleText() string {
 
 // nameOf is what the band calls a session, without the retry mark.
 func (st *State) nameOf(s *session.Session) string {
+	if s.IsLocal() {
+		return s.LocalTitle()
+	}
 	// What the user called the tab comes first, then the program that named
 	// itself (OSC 0/2): the tab already says it, and a window whose two
 	// titles disagree is a window that looks stuck.
@@ -90,12 +93,6 @@ func (st *State) nameOf(s *session.Session) string {
 	}
 	if name := s.RemoteTitle(); name != "" {
 		return name
-	}
-	if s.Host.Host == "" && s.Host.Protocol != "serial" && s.Host.Protocol != "shell" {
-		if s.Host.Shell != "" {
-			return s.Host.Shell
-		}
-		return T("Local shell")
 	}
 	return s.Host.Label() + " — " + s.Addr()
 }

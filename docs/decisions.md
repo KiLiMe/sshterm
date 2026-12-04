@@ -535,6 +535,7 @@
 - 新装时 `hosts.json` 的 Shell 组只有 `zsh`、`sh`、`bash` 三行（本机），面板 Shell 组三项，不再有第四行。
 - 实测（`tmp_shot/adr42.sh`，配置目录隔离，二进制拷出 `build/` 免得被 `data/` 影响）：新装 `hosts.list` 的 Shell 组是 `[zsh sh bash]`；`sessions.open {"id":"local"}` 仍开出一个 tab（`profile: "local"`、`title: 本地终端`、`state: 已连接`）。手写一份含 `Local shell` 行的 `hosts.json` 再启动，面板是 `Local shell`、`sh`、`zsh` 三行，文件没被改写（`tmp_shot/adr42-legacy.png`）。
 - 老用户的那一行不会自己消失，也不带 `discovered`，所以「删掉这些行」删不到它 —— 要它走只能手动删。这是不重写文件的代价，与 ADR-37 一致。
+- 默认本地终端的标签和窗口标题沿用 wt-go 的命名优先级。手动改名优先，其次是有效的程序标题，最后回退到实际启动的程序名。`local` 仍用于工作区恢复和控制接口。
 - 会话设置里改程序（`Settings.Session.Program`）时，改的正是 `OpenLocal` 跑的东西，与 wt-go 的 `defaultProfile` 同义；差别只在 wt-go 把它写成一个设置项，sshterm 放在连接表单的「会话设置」里。
 - 测试：`internal/app/startup_test.go` 的 `TestTheLocalTerminalsAreSeededOnce` 改成断言「播下的行数 == 探测到的壳数，每行都有程序、都带 `discovered`」；`internal/app/shells_other_test.go` 里带 `Local shell` 的 fixture 保留，当作「旧版本写的行」。总数仍是 284。
 

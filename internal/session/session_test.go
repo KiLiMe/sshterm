@@ -290,6 +290,30 @@ func TestLocalShell(t *testing.T) {
 	}
 }
 
+func TestLocalTitleUsesProgramUntilTheSessionHasATitle(t *testing.T) {
+	s := &Session{LocalProgram: "zsh"}
+	check := func(want string) {
+		t.Helper()
+		if tab, window := s.TabLabel(), s.LocalTitle(); tab != want || window != want {
+			t.Fatalf("tab=%q window=%q, want %q", tab, window, want)
+		}
+	}
+	check("zsh")
+	s.SetTitle("/usr/bin/zsh")
+	check("zsh")
+	s.SetTitle(`C:\Windows\System32\cmd.exe`)
+	check("zsh")
+	s.SetTitle("vim main.go")
+	check("vim main.go")
+	s.SetName("开发")
+	check("开发")
+	s.SetName("")
+	check("vim main.go")
+	if s.ID() != store.LocalID {
+		t.Fatalf("renaming changed local session ID to %q", s.ID())
+	}
+}
+
 // A shell host has no address either, but it is a host of its own: its
 // program names it, so two of them are two panel entries and two tabs.
 func TestShellHostIsItsOwnEntry(t *testing.T) {
