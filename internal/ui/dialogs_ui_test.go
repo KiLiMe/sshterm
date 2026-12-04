@@ -51,12 +51,12 @@ func TestSSHPageShowsAProxyAsAProxy(t *testing.T) {
 }
 
 // TestTheHostBoxSaysWhatItTakes: the box accepts the address ssh accepts, so
-// it says so under itself; a person who pastes mk@example.com:2222 without
+// it says so under itself; a person who pastes user@example.com:2222 without
 // being told would think the box wanted a bare name.
 func TestTheHostBoxSaysWhatItTakes(t *testing.T) {
 	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH}
 	tt := ui.NewTester(func(c *ui.Context) { st.sshPage(c) }, 700, 900)
-	want := "Paste it as ssh takes it: mk@example.com:2222 fills in the user and the port."
+	want := "Paste it as ssh takes it: user@example.com:2222 fills in the user and the port."
 	if !tt.HasText(want) {
 		t.Fatalf("the host box does not say what it takes: %q", tt.Texts())
 	}
@@ -200,7 +200,7 @@ func (f *fakeChangedKey) Replace() error      { f.replaced = true; return nil }
 func TestASrphfsogForATunnelStartsThatTunnel(t *testing.T) {
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New()}
-	h := store.Host{Name: "box", Host: "10.0.0.1", User: "mk"}
+	h := store.Host{Name: "box", Host: "10.0.0.1", User: "user"}
 	st.Ask = &Ask{Addr: "10.0.0.1:22", Host: h, TunnelListen: "127.0.0.1:8080"}
 	tt := ui.NewTester(func(c *ui.Context) { st.askDialog(c) }, 700, 600)
 	tt.Frame()
@@ -226,7 +226,7 @@ func TestASrphfsogForATunnelStartsThatTunnel(t *testing.T) {
 func TestAChangedKeyCardShowsBothFingerprints(t *testing.T) {
 	key := &fakeChangedKey{}
 	st := &State{Act: &idle{}, Tabs: session.New()}
-	st.Ask = &Ask{Addr: "archlinux-hp:22", Changed: key}
+	st.Ask = &Ask{Addr: "workstation:22", Changed: key}
 	tt := ui.NewTester(func(c *ui.Context) { st.askDialog(c) }, 700, 600)
 	for _, want := range []string{"Host key changed", "SHA256:was", "SHA256:now"} {
 		if !tt.HasText(want) {
@@ -252,7 +252,7 @@ func TestAChangedKeyCardShowsBothFingerprints(t *testing.T) {
 // and its place are, not in another tab that a second login would open.
 func TestAPasswordForAReconnectGoesBackToItsTab(t *testing.T) {
 	act := &idle{}
-	s := &session.Session{Host: store.Host{Host: "10.0.0.1", User: "mk"}}
+	s := &session.Session{Host: store.Host{Host: "10.0.0.1", User: "user"}}
 	st := &State{Act: act, Tabs: session.New()}
 	st.Ask = &Ask{Addr: "10.0.0.1:22", Session: s}
 	tt := ui.NewTester(func(c *ui.Context) { st.askDialog(c) }, 700, 600)
@@ -282,7 +282,7 @@ func TestTheCardSaysTheDialIsRunning(t *testing.T) {
 	defer i18n.Set(was)
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New()}
-	st.Ask = &Ask{Addr: "10.0.0.1:22", Host: store.Host{Host: "10.0.0.1", User: "mk"}, Value: "hunter2", Busy: true}
+	st.Ask = &Ask{Addr: "10.0.0.1:22", Host: store.Host{Host: "10.0.0.1", User: "user"}, Value: "hunter2", Busy: true}
 	tt := ui.NewTester(func(c *ui.Context) { st.askDialog(c) }, 700, 600)
 	tt.Frame()
 	if !tt.HasText("正在连接…") {
@@ -305,7 +305,7 @@ func TestTheCardSaysTheDialIsRunning(t *testing.T) {
 func TestAFirstDialStillOpensATabWhenThePasswordIsAnswered(t *testing.T) {
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New()}
-	st.Ask = &Ask{Addr: "10.0.0.1:22", Host: store.Host{Host: "10.0.0.1", User: "mk"}}
+	st.Ask = &Ask{Addr: "10.0.0.1:22", Host: store.Host{Host: "10.0.0.1", User: "user"}}
 	tt := ui.NewTester(func(c *ui.Context) { st.askDialog(c) }, 700, 600)
 	tt.Frame()
 	st.Ask.Value = "hunter2"

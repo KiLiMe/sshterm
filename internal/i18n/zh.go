@@ -83,7 +83,7 @@ var zh = map[string]string{
 	"The address names %s, the user is %s: keep one.":                               "地址里写着 %s，用户名里写着 %s：只能留一个。",
 	"The address names port %s, the port is %s: keep one.":                          "地址里写着端口 %s，端口里写着 %s：只能留一个。",
 	"Only an SSH session has a user: leave the @ out of the address.":               "只有 SSH 会话有用户名：地址里别写 @。",
-	"Paste it as ssh takes it: mk@example.com:2222 fills in the user and the port.": "可以照 ssh 的写法粘贴：mk@example.com:2222 会把用户名和端口填进去。",
+	"Paste it as ssh takes it: user@example.com:2222 fills in the user and the port.": "可以照 ssh 的写法粘贴：user@example.com:2222 会把用户名和端口填进去。",
 
 	"Settings":                 "设置",
 	"General":                  "常规",

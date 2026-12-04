@@ -57,14 +57,14 @@ func TestClosingAWindowThatIsNotOpenIsQuiet(t *testing.T) {
 func TestSaveSessionAsStartsTheFormOnTheSession(t *testing.T) {
 	a := &App{State: &ui.State{Tabs: session.New()}}
 	a.Tabs.Add(&session.Session{Host: store.Host{
-		Name: "box", Host: "box.example", User: "mk", Port: 2222, Protocol: "telnet",
+		Name: "box", Host: "box.example", User: "user", Port: 2222, Protocol: "telnet",
 	}})
 	a.SaveSessionAs()
 
 	if a.Edit != -1 {
 		t.Fatalf("the form edits the host at %d, not a new one", a.Edit)
 	}
-	if a.Form.Name != "box" || a.Form.Host != "box.example" || a.Form.User != "mk" || a.Form.Port != "2222" {
+	if a.Form.Name != "box" || a.Form.Host != "box.example" || a.Form.User != "user" || a.Form.Port != "2222" {
 		t.Fatalf("the form holds %+v", a.Form)
 	}
 	if a.NewTab != ui.TabTelnet {

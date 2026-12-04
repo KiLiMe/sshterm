@@ -49,23 +49,23 @@ func (f fakeSettings) Default(string) string { return "" }
 // the same door, or it would dial a name that does not resolve.
 func TestDialingAHostNamedInSSHConfigResolvesIt(t *testing.T) {
 	was := sshFile
-	sshFile = fakeSettings{"archlinux-hp": {
+	sshFile = fakeSettings{"workstation": {
 		"HostName":     {"10.1.2.3"},
-		"User":         {"mk"},
+		"User":         {"user"},
 		"Port":         {"2222"},
 		"IdentityFile": {"~/.ssh/id_test"},
 	}}
 	t.Cleanup(func() { sshFile = was })
 
-	got := dialConfig(config{Host: "archlinux-hp"})
-	if got.Host != "10.1.2.3" || got.Port != 2222 || got.User != "mk" {
+	got := dialConfig(config{Host: "workstation"})
+	if got.Host != "10.1.2.3" || got.Port != 2222 || got.User != "user" {
 		t.Fatalf("dialConfig gave %s:%d as %q, want the alias resolved", got.Host, got.Port, got.User)
 	}
 	if got.Key == "" {
 		t.Fatal("the alias's IdentityFile was not taken")
 	}
 	// What the form already said wins over the file, as ssh does it.
-	got = dialConfig(config{Host: "archlinux-hp", Port: 2200, User: "other"})
+	got = dialConfig(config{Host: "workstation", Port: 2200, User: "other"})
 	if got.Port != 2200 || got.User != "other" {
 		t.Fatalf("the form's port and user were overwritten: %d %q", got.Port, got.User)
 	}

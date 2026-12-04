@@ -482,7 +482,7 @@
 
 **状态**：采纳（2026-11-23）
 
-**背景**：ADR-39 的探测只加不改，理由是 `store.Host` 分不清「播种写的行」和「用户改过的行」。后果是：卸载一个壳之后那一行永远留在面板里，点开必失败；`/usr/bin/zsh` 挪到 `/usr/local/bin/zsh` 之后行里还是旧路径。wt-go 的 `adoptAgain`（`/home/mk/Sou/wt-go/internal/app/advanced.go:156-186`）把这两件事都做了，靠的是 `Profile.Discovered`/`Hidden` 两个字段。但 wt-go 有「设置 → 配置文件」那一页列出隐藏的项，sshterm 没有：只藏不给入口，行就变成写进 JSON 却谁也看不见的东西。
+**背景**：ADR-39 的探测只加不改，理由是 `store.Host` 分不清「播种写的行」和「用户改过的行」。后果是：卸载一个壳之后那一行永远留在面板里，点开必失败；`/usr/bin/zsh` 挪到 `/usr/local/bin/zsh` 之后行里还是旧路径。wt-go 的 `adoptAgain`（`/home/user/Sou/wt-go/internal/app/advanced.go:156-186`）把这两件事都做了，靠的是 `Profile.Discovered`/`Hidden` 两个字段。但 wt-go 有「设置 → 配置文件」那一页列出隐藏的项，sshterm 没有：只藏不给入口，行就变成写进 JSON 却谁也看不见的东西。
 
 **决定**：
 - `store.Host` 加两个字段（`internal/store/config.go:30-37`）：`Discovered bool json:"discovered,omitempty"`（这行是窗口从机器上找出来的，不是人建的）与 `Hidden bool json:"hidden,omitempty"`（面板不再列出这一行）。加方法 `func (h Host) Gone() bool { return h.Discovered && h.Hidden }`（`internal/store/config.go:226-230`），「壳没了的行」全仓只此一个定义。
@@ -523,7 +523,7 @@
 
 **状态**：采纳（2026-11-24）
 
-**背景**：ADR-37 播种时写了 `Local shell`（`Command` 空）加上探测到的壳。这一行的用处只有一个：跑会话设置里的程序，没有就用 `$SHELL`。wt-go 没有这一行 —— `profile.Resolve`（`/home/mk/Sou/wt-go/internal/profile/profile.go:82-125`）的列表只有探测到的壳，加上设置里没被匹配的 profile；「新标签页跑什么」是 `profile.Default(profiles, settings.DefaultProfile, device)`（同文件 `141-155`），`device` 是 `Device(found)`（`157-172`）＝找到的第一个壳，一个壳都没有时返回零值 `Profile`，`CommandLine()` 给 nil，交给终端插件自己起登录壳。sshterm 这一行与探测结果重复：本机 `$SHELL=/usr/bin/zsh`，`Local shell` 与 `zsh` 跑同一个程序；而且它在面板里按名字排序落在 `bash` 与 `sh` 之间，读不出「默认终端」的意思。
+**背景**：ADR-37 播种时写了 `Local shell`（`Command` 空）加上探测到的壳。这一行的用处只有一个：跑会话设置里的程序，没有就用 `$SHELL`。wt-go 没有这一行 —— `profile.Resolve`（`/home/user/Sou/wt-go/internal/profile/profile.go:82-125`）的列表只有探测到的壳，加上设置里没被匹配的 profile；「新标签页跑什么」是 `profile.Default(profiles, settings.DefaultProfile, device)`（同文件 `141-155`），`device` 是 `Device(found)`（`157-172`）＝找到的第一个壳，一个壳都没有时返回零值 `Profile`，`CommandLine()` 给 nil，交给终端插件自己起登录壳。sshterm 这一行与探测结果重复：本机 `$SHELL=/usr/bin/zsh`，`Local shell` 与 `zsh` 跑同一个程序；而且它在面板里按名字排序落在 `bash` 与 `sh` 之间，读不出「默认终端」的意思。
 
 **决定**：
 - `seedShellHosts`（`internal/app/startup.go:17-42`）只写 `discoverShells()` 的结果，每行都带程序名与 `Discovered: true`；不再写 `Command` 为空的 `Local shell`。
@@ -599,7 +599,7 @@
 
 **状态**：采纳（2026-11-24）
 
-**背景**：对照 WindTerm 截图，第三条差距是文件管理器：它有「名称 / 修改时间」两列、面包屑与底部「1/13 项」，我们的行只有名字与大小，且**本地终端会话的文件面板是空的**——`internal/app/files.go:48` 原先对所有非 `ssh` 协议一律答「这个会话没有文件」，包括 `shell`。而本地 shell 就是这台机器，WindTerm 的本地会话文件面板列的正是本机磁盘（截图里 `/home/mk）。Do`）。
+**背景**：对照 WindTerm 截图，第三条差距是文件管理器：它有「名称 / 修改时间」两列、面包屑与底部「1/13 项」，我们的行只有名字与大小，且**本地终端会话的文件面板是空的**——`internal/app/files.go:48` 原先对所有非 `ssh` 协议一律答「这个会话没有文件」，包括 `shell`。而本地 shell 就是这台机器，WindTerm 的本地会话文件面板列的正是本机磁盘（截图里 `/home/user）。Do`）。
 
 **决定**：
 - 协议判定从「只放行 `ssh`」改成「只拦住 `telnet`/`tcp`/`serial`」（`internal/app/files.go:45-53` 的 `switch`）：本地 shell 走 `localDir()`，列本机目录，`Remote` 仍为 false，所以上传/下载与拖放不亮（那是没意义的动作，不是漏做）。
@@ -852,7 +852,7 @@
 
 **状态**：采纳（2026-11-29）
 
-**背景**：连 `frp.example:27839` 时 `knownhosts.New` 返回 `knownhosts: /home/mk/.ssh/known_hosts:9: ssh: short read`，整份文件被判不可读，于是**所有**主机（连 `archlinux-hp` 也一起）都被问「是不是这台机器」，点「确认并连接」又拿同一个错再报一遍。手动 `ssh` 连得上：OpenSSH 10 给每种算法各写一行（`ssh-ed25519`、`ssh-rsa`、`ssh-mldsa44-ed25519`），x/crypto 没有后量子算法，只读不懂那一行；`knownhosts.New` 与 `hashedHosts` 都是「读不懂就整份报错、零个 host」，没有容错。另一处是重连：`redial` 再失败时只把标签页的 banner 写成「重新连接失败: …」，用户没有地方回答那句密码。
+**背景**：连 `frp.example:27839` 时 `knownhosts.New` 返回 `knownhosts: /home/user/.ssh/known_hosts:9: ssh: short read`，整份文件被判不可读，于是**所有**主机（连 `workstation` 也一起）都被问「是不是这台机器」，点「确认并连接」又拿同一个错再报一遍。手动 `ssh` 连得上：OpenSSH 10 给每种算法各写一行（`ssh-ed25519`、`ssh-rsa`、`ssh-mldsa44-ed25519`），x/crypto 没有后量子算法，只读不懂那一行；`knownhosts.New` 与 `hashedHosts` 都是「读不懂就整份报错、零个 host」，没有容错。另一处是重连：`redial` 再失败时只把标签页的 banner 写成「重新连接失败: …」，用户没有地方回答那句密码。
 
 **决定**：
 - `internal/app/sshauth.go` 用 `readKnownHosts(path)` 取代 `knownhosts.New(path)`：按 `knownhosts.New` 的同一套文法逐行判定（可选 `@marker`、names、算法、base64 的 key），能 `ssh.ParsePublicKey` 的行保留，读不懂的只丢那一行，空行与 `#` 注释保留；再经 `knownhosts.Line` 写进 `tmp_<pid>.knownhosts`（0600、`rename` 原子落盘、退出删）交给 `knownhosts.New`。原文件只读，权限、符号链接、`~` 展开不变。
@@ -864,7 +864,7 @@
 **后果**：
 - 行数：`internal/app/sshauth.go` 292→369（`readKnownHosts`/`readOnce`/`readableLines`/`writeKnownHosts`）、`internal/app/conn.go` 408→465（`connect` 里三段判断抽成 `dialAsk`）、`internal/app/reconnect.go` 196→213（`redial` 的失败分支走 `dialAsk`）、`internal/ui/dialogs.go` 300→328（`connectAsk`，`replaceKey`/`trustKey`/`submitPassword` 改走它）、`internal/ui/ui.go` 629→650（`Ask.Session`、`Actions.ReconnectWith`）、`internal/app/sshauth_test.go` 106→203（`unparsableKeyBlob` 帮手 + 两条新测试）、`internal/app/reconnect_test.go` 74→100（`TestADialAsksInTheTabItCameFrom`）、`internal/ui/dialogs_ui_test.go` 218→264（`TestAPasswordAskedByADroppedSessionDialsItsOwnTab`）、`internal/ui/menu_test.go`/`internal/app/idle_test.go` 的假 `Actions` 各加 `ReconnectWith`。
 - 行为变化：known_hosts 里混进一行读不懂的算法，只让那一台主机变成「换个主机指纹」的提问，其余主机照旧连；该行主机确实无法凭证校验，这正是 SSH 的规矩。重连失败停在密码/指纹问题时，回答后重拨的是同一个标签页，不再多出一个。
-- 反向验证：把 `readableLines` 的过滤关掉（`kept, readable, dropped := body, 1, 0`），`TestALineThisLibraryCannotReadDoesNotHideTheOthers` 报 `a readable line was lost to an unreadable one: known_hosts: knownhosts: /tmp/.../.ssh/known_hosts:1: ssh: unknown key algorithm: ssh-mldsa44-ed25519`；把 `readable == 0` 那个早退删掉，`TestAFileWithNothingToReadStillSaysWhy` 报 `a file that could not be read became a question about unknown host key for archlinux-hp:22: SHA256:3qeezSkR8BvssDuxYQMoDfSpPc/zbQU3USOF0hEM9SQ`。
+- 反向验证：把 `readableLines` 的过滤关掉（`kept, readable, dropped := body, 1, 0`），`TestALineThisLibraryCannotReadDoesNotHideTheOthers` 报 `a readable line was lost to an unreadable one: known_hosts: knownhosts: /tmp/.../.ssh/known_hosts:1: ssh: unknown key algorithm: ssh-mldsa44-ed25519`；把 `readable == 0` 那个早退删掉，`TestAFileWithNothingToReadStillSaysWhy` 报 `a file that could not be read became a question about unknown host key for workstation:22: SHA256:3qeezSkR8BvssDuxYQMoDfSpPc/zbQU3USOF0hEM9SQ`。
 - 已知局限（仍开放，记在 `docs/todo.md` 的「三、技术债」）：不读 `UserKnownHostsFile`（P0-2）、ssh-agent 未接（P1-3）、跳板没有独立拨号超时与密码复用（P2-6/P2-7）。
 - 没做：不解析 `known_hosts` 的行内 `@cert-authority`/通配符到我们自己实现——那等于重写 `knownhosts`，过滤只做「能不能读」，匹配仍交给 x/crypto。
 
@@ -962,7 +962,7 @@
 ## ADR-64 `--install` 把构建装到 `~/.local/opt/sshterm`，装过去的那份不带 `data/`
 
 - **状态**：采纳 2026-11-30
-- **背景**：要在 Linux 桌面上本机装一份跑，照 `/home/mk/Sou/wt-go/Scripts/build.sh` 的 `--install` 做：按产物旁的 `.mygo-files` 复制到一个目录，写一份菜单项。wt-go 那份顺手把 `data/` 也带过去——它的 `data/` 是设置所在，升级要留着。sshterm 的 `data/` 不是设置目录的别名，而是「便携版」的判据（ADR-33）：exe 旁有 `data/` 是便携版，没有才是安装版、设置写 `~/.config/sshterm`，关于卡片的「运行方式」也按这个说。
+- **背景**：要在 Linux 桌面上本机装一份跑，照 `/home/user/Sou/wt-go/Scripts/build.sh` 的 `--install` 做：按产物旁的 `.mygo-files` 复制到一个目录，写一份菜单项。wt-go 那份顺手把 `data/` 也带过去——它的 `data/` 是设置所在，升级要留着。sshterm 的 `data/` 不是设置目录的别名，而是「便携版」的判据（ADR-33）：exe 旁有 `data/` 是便携版，没有才是安装版、设置写 `~/.config/sshterm`，关于卡片的「运行方式」也按这个说。
 - **决定**：
   - `scripts/build.sh --install`：只认 Linux 桌面（macOS 出 `.app`、Windows 出安装器，都不是「一个目录 + 一个可执行文件」），与 `--package` 互斥（`scripts/build.sh:90-93`，exit 2）。
   - 源是产物旁 mygo 写的 `.mygo-files`，不是脚本里再抄一份文件表：mygo 自己的安装器按同一份升级，两边不会各说一套。`data` 与 `sshterm.desktop` 两个条目跳过。

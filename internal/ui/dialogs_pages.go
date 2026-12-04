@@ -43,7 +43,7 @@ func (st *State) nameHostPort(c *myui.Context) {
 	st.nameField(c)
 	myui.Field(c, T("Host"), func() {
 		myui.TextInput(c.Key("form-host"), &st.Form.Host).Placeholder("[user@]host[:port]")
-	}).Description(T("Paste it as ssh takes it: mk@example.com:2222 fills in the user and the port.")).
+	}).Description(T("Paste it as ssh takes it: user@example.com:2222 fills in the user and the port.")).
 		Error(st.fieldErr("host"))
 	myui.Field(c, T("Port"), func() {
 		port := "22"

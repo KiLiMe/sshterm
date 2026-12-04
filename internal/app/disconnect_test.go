@@ -30,7 +30,7 @@ func disconnectApp(h store.Host, c *conn) (*App, *session.Session) {
 // again — a connection a person closed is not a link that dropped.
 func TestDisconnectKeepsTheTab(t *testing.T) {
 	c := &conn{}
-	a, s := disconnectApp(store.Host{Name: "box", Host: "box", User: "mk"}, c)
+	a, s := disconnectApp(store.Host{Name: "box", Host: "box", User: "user"}, c)
 
 	a.Disconnect()
 

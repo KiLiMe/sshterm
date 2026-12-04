@@ -112,7 +112,7 @@ func TestAClosedTabIsNotDialed(t *testing.T) {
 // the answer dials that tab; a dial opening a tab of its own asks in a new
 // one. A failure that is not a question asks nothing.
 func TestADialAsksInTheTabItCameFrom(t *testing.T) {
-	h := store.Host{Host: "10.0.0.1", User: "mk", Port: 22}
+	h := store.Host{Host: "10.0.0.1", User: "user", Port: 22}
 	s := &session.Session{Host: h}
 	noCreds := errors.New("no credentials: give a key or a password")
 
@@ -132,8 +132,8 @@ func TestADialAsksInTheTabItCameFrom(t *testing.T) {
 // that opened, or a failure the tab reports. A card of another host, or one
 // that is not dialing, is not the dial's to close.
 func TestTheCardGoesDownWhenItsDialIsDone(t *testing.T) {
-	h := store.Host{Host: "10.0.0.1", User: "mk", Port: 22}
-	other := store.Host{Host: "10.0.0.2", User: "mk", Port: 22}
+	h := store.Host{Host: "10.0.0.1", User: "user", Port: 22}
+	other := store.Host{Host: "10.0.0.2", User: "user", Port: 22}
 
 	a := &App{State: &ui.State{Ask: &ui.Ask{Host: h, Addr: "10.0.0.1:22", Busy: true}}}
 	a.answered(h)

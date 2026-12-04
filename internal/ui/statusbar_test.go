@@ -24,7 +24,7 @@ func (f *sizedTerm) Close() error      { return nil }
 
 func drawnSession(name string) *session.Session {
 	return &session.Session{
-		Host: store.Host{Name: name, Protocol: "shell", Shell: "zsh", Dir: "/home/mk"},
+		Host: store.Host{Name: name, Protocol: "shell", Shell: "zsh", Dir: "/home/user"},
 		Term: &sizedTerm{cols: 100, rows: 30},
 	}
 }
@@ -42,7 +42,7 @@ func TestTheStatusBarSaysWhatTheSessionIsDoing(t *testing.T) {
 	for _, want := range []string{
 		i18n.T("Connected"),
 		i18n.T("Shell"),
-		"/home/mk",
+		"/home/user",
 		"100 × 30",
 		i18n.T("1 session"),
 	} {

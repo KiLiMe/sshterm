@@ -224,7 +224,7 @@ func (a *App) up(o Options) {
 }
 
 // hostFromFlags is the session the flags name. -host takes the forms the
-// host box of the dialog takes, so -host mk@example.com:27839 reaches the
+// host box of the dialog takes, so -host user@example.com:27839 reaches the
 // machine that line would anywhere else. A flag has no field to complain
 // on, so an address it cannot read is logged and taken as the host it says
 // it is.

@@ -26,7 +26,7 @@ func TestClosingTheWindowLetsEveryLinkAndTunnelGo(t *testing.T) {
 	defer srv.Close()
 	listen := srv.Addr().String()
 
-	h := host{Host: "example.com", User: "mk", Port: 22}
+	h := host{Host: "example.com", User: "user", Port: 22}
 	a := &App{State: &ui.State{Tabs: session.New()}}
 	a.Hosts = []host{h}
 	a.runOf(h.ID()).forwards = append(a.runOf(h.ID()).forwards,

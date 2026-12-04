@@ -126,7 +126,7 @@ func mergeAddress(addr address, user string, port int) (address, error) {
 }
 
 // healed gives back the host of a file written before the address box read
-// ssh addresses: the whole of it landed in Host (`mk@frp-pen.com`), with no
+// ssh addresses: the whole of it landed in Host (`user@frp.example`), with no
 // user and no port, and the dial then looked the user up as part of the name.
 // What the file already says wins — nobody is here to be asked, and half an
 // answer is better than a refused row — and a host that does not read as an

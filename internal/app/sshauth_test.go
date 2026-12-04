@@ -57,12 +57,12 @@ func where() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 22
 // record so the card can show what is being replaced.
 func TestAChangedKeySaysWhatTheRecordWas(t *testing.T) {
 	was, now := newHostKey(t), newHostKey(t)
-	homeWithKnownHosts(t, knownhosts.Line([]string{"archlinux-hp"}, was))
+	homeWithKnownHosts(t, knownhosts.Line([]string{"workstation"}, was))
 	cb, err := hostKeyCallback(config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = cb("archlinux-hp:22", where(), now)
+	err = cb("workstation:22", where(), now)
 	var changed *changedHostKey
 	if !errors.As(err, &changed) {
 		t.Fatalf("a key that differs came back as %v, wanted a question", err)
@@ -82,10 +82,10 @@ func TestReplacingTheKeyLeavesOnlyTheNewOne(t *testing.T) {
 	was, now := newHostKey(t), newHostKey(t)
 	path := homeWithKnownHosts(t,
 		"# written by hand",
-		knownhosts.Line([]string{"archlinux-hp"}, was),
+		knownhosts.Line([]string{"workstation"}, was),
 		knownhosts.Line([]string{"other.example"}, was),
 	)
-	changed := &changedHostKey{Host: "archlinux-hp", Key: now, Was: []ssh.PublicKey{was}}
+	changed := &changedHostKey{Host: "workstation", Key: now, Was: []ssh.PublicKey{was}}
 	if err := changed.Replace(); err != nil {
 		t.Fatal(err)
 	}
@@ -100,14 +100,14 @@ func TestReplacingTheKeyLeavesOnlyTheNewOne(t *testing.T) {
 	if lines[0] != "# written by hand" || lines[1] != knownhosts.Line([]string{"other.example"}, was) {
 		t.Fatalf("replacing the key dropped lines it should keep: %q", lines)
 	}
-	if lines[2] != knownhosts.Line([]string{"archlinux-hp"}, now) {
+	if lines[2] != knownhosts.Line([]string{"workstation"}, now) {
 		t.Fatalf("the new key was not recorded: %q", lines[2])
 	}
 	old, err := os.ReadFile(path + ".old")
 	if err != nil {
 		t.Fatalf("no backup of the file as it was: %v", err)
 	}
-	if !strings.Contains(string(old), knownhosts.Line([]string{"archlinux-hp"}, was)) {
+	if !strings.Contains(string(old), knownhosts.Line([]string{"workstation"}, was)) {
 		t.Fatal("the backup does not hold the line that was replaced")
 	}
 }
@@ -119,11 +119,11 @@ func TestAHashedRecordIsForgottenToo(t *testing.T) {
 	was, now := newHostKey(t), newHostKey(t)
 	salt := []byte("0123456789abcdefghij")
 	sum := hmac.New(sha1.New, salt)
-	sum.Write([]byte("archlinux-hp"))
+	sum.Write([]byte("workstation"))
 	hashed := "|1|" + base64.StdEncoding.EncodeToString(salt) + "|" + base64.StdEncoding.EncodeToString(sum.Sum(nil))
 	line := hashed + " " + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(was)))
 	path := homeWithKnownHosts(t, line)
-	changed := &changedHostKey{Host: "archlinux-hp", Key: now, Was: []ssh.PublicKey{was}}
+	changed := &changedHostKey{Host: "workstation", Key: now, Was: []ssh.PublicKey{was}}
 	if err := changed.Replace(); err != nil {
 		t.Fatal(err)
 	}
@@ -142,12 +142,12 @@ func TestAHashedRecordIsForgottenToo(t *testing.T) {
 // TestAKeyThatMatchesIsLetThrough: the ordinary case still says yes.
 func TestAKeyThatMatchesIsLetThrough(t *testing.T) {
 	key := newHostKey(t)
-	homeWithKnownHosts(t, knownhosts.Line([]string{"archlinux-hp"}, key))
+	homeWithKnownHosts(t, knownhosts.Line([]string{"workstation"}, key))
 	cb, err := hostKeyCallback(config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cb("archlinux-hp:22", where(), key); err != nil {
+	if err := cb("workstation:22", where(), key); err != nil {
 		t.Fatalf("a key known_hosts has was refused: %v", err)
 	}
 }
@@ -172,13 +172,13 @@ func TestALineThisLibraryCannotReadDoesNotHideTheOthers(t *testing.T) {
 	key := newHostKey(t)
 	homeWithKnownHosts(t,
 		"[frp.example]:27839 ssh-mldsa44-ed25519 "+unparsableKeyBlob(),
-		knownhosts.Line([]string{"archlinux-hp"}, key),
+		knownhosts.Line([]string{"workstation"}, key),
 	)
 	cb, err := hostKeyCallback(config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cb("archlinux-hp:22", where(), key); err != nil {
+	if err := cb("workstation:22", where(), key); err != nil {
 		t.Fatalf("a readable line was lost to an unreadable one: %v", err)
 	}
 }
@@ -192,7 +192,7 @@ func TestAFileWithNothingToReadStillSaysWhy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = cb("archlinux-hp:22", where(), newHostKey(t))
+	err = cb("workstation:22", where(), newHostKey(t))
 	var unknown *unknownHostKey
 	if errors.As(err, &unknown) {
 		t.Fatalf("a file that could not be read became a question about %s", err)
