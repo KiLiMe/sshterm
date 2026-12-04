@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+# Binaries are not text and must never be converted.
+*.exe binary
+*.png binary
+*.ico binary
+*.syso binary
+
+# The ConPTY licence ships byte for byte as Microsoft wrote it (ADR-32).
+resources/windows-amd64/conpty/** -text

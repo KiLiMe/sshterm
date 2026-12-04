@@ -1,0 +1,16 @@
+# The built binary, and what `mygo build` leaves behind.
+*.exe
+build/
+*.exe~
+*.exe.old
+# ...but the OpenConsole.exe the Windows release ships is a resource (ADR-32).
+!resources/windows-amd64/conpty/OpenConsole.exe
+
+# Scratch runs: logs and screenshots of a manual test.
+tmp_*/
+
+# Symlink to the reference implementations (outside the repo).
+/refs
+
+# The packaged distribution mygo build -o dist writes.
+dist/

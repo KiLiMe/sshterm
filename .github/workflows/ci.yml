@@ -1,0 +1,232 @@
+# One workflow for everything: the shape of the code, the tests, and the two
+# portable archives a release ships. It is a single file on purpose — a second
+# workflow would have to repeat the setup, and the two would drift.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  workflow_dispatch:
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# bash on every runner, so the packaging steps read the same on both: the
+# scripts/*.sh and the versions they check would otherwise need a pwsh twin.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # gofmt, vet and the race detector need one runner, and Linux is the cheap
+  # one. The build has to compile for Linux anyway (store has a stub for the
+  # system's dark mode there), so a broken stub fails here first.
+  check:
+    name: gofmt, vet, test -race
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: gofmt
+        run: |
+          out="$(gofmt -l .)"
+          if [ -n "$out" ]; then
+            echo "::error::gofmt wants to change:"
+            echo "$out"
+            exit 1
+          fi
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -race -count=1 ./...
+
+  # The app is a Windows program: its theme reads the registry, its vault uses
+  # DPAPI, its keyboard layout comes from the system. The tests run there too,
+  # because that is the only place those files are compiled.
+  test:
+    name: vet, test (windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -count=1 ./...
+
+  # What a user downloads is what gets checked here: the archive has to hold the
+  # executable, the native terminal library it loads and the licence beside it,
+  # or it is not portable. The version inside has to be the one the archive is
+  # named after.
+  build:
+    name: build ${{ matrix.name }}
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux/amd64, slug: linux-amd64, os: ubuntu-latest, platforms: linux/amd64 }
+          - { name: windows/amd64, slug: windows-amd64, os: windows-latest, platforms: windows/amd64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      # The version is written in two files and a tag repeats it a third time.
+      # They have to agree, so a release cannot be labelled one version and
+      # contain another; a branch build just uses what the files say.
+      - name: version
+        id: version
+        run: |
+          set -euo pipefail
+          configured="$(grep -m1 '"version"' mygo.json | cut -d'"' -f4)"
+          in_code="$(grep -m1 '^const Version' internal/app/version.go | cut -d'"' -f2)"
+          if [ -z "$in_code" ]; then
+            echo "::error::internal/app/version.go has no const Version = \"...\""
+            exit 1
+          fi
+          if [ "$in_code" != "$configured" ]; then
+            echo "::error::internal/app/version.go says $in_code, mygo.json says $configured; bump both"
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE:-branch}" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+            if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
+              echo "::error::tag $tag is not vX.Y.Z[-prerelease][+build]"
+              exit 1
+            fi
+            if [ "${tag#v}" != "$configured" ]; then
+              echo "::error::tag $tag but the files say $configured: bump, commit, then tag"
+              exit 1
+            fi
+            echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$configured" >> "$GITHUB_OUTPUT"
+          fi
+      # Packaging is the only thing that has to work here; the installer and the
+      # macOS disk image are left out (the installer would download NSIS on
+      # every push, and macOS is not a platform this app supports yet).
+      - name: package
+        run: go tool mygo build -platform "${{ matrix.platforms }}" -skip-installer -skip-dmg -o dist
+      # The version in the exe's properties comes from mygo.json alone. Read it
+      # back: a stray .syso in the package makes mygo skip its own resources, and
+      # the archive would then be labelled a version the binary does not claim.
+      - name: version in the exe
+        if: startsWith(matrix.os, 'windows')
+        shell: pwsh
+        run: |
+          $want = '${{ steps.version.outputs.version }}'
+          $got = (Get-Item 'dist/windows-amd64/sshterm.exe').VersionInfo.FileVersion
+          if ($got -ne $want) {
+            Write-Host "::error::the exe says '$got', mygo.json says '$want'"
+            exit 1
+          }
+          Write-Host "  [OK] exe v$got"
+      # mygo also writes a .deb, a tarball, a PKGBUILD and install.sh on Linux.
+      # They are not shipped, so the archive names its files instead of taking
+      # the whole directory.
+      - name: portable (linux)
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          root="$PWD"
+          zip="out/sshterm_${{ steps.version.outputs.version }}_linux-amd64_portable.zip"
+          (cd dist/linux-amd64 && zip -qr "$root/$zip" sshterm libghostty-vt.so LICENSE .mygo-files)
+          unzip -l "$zip"
+          for need in sshterm libghostty-vt.so LICENSE .mygo-files; do
+            unzip -Z1 "$zip" | grep -qx "$need" || { echo "::error::$zip has no $need"; exit 1; }
+          done
+      - name: portable (windows)
+        if: startsWith(matrix.os, 'windows')
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $root = (Get-Location).Path
+          $app = Join-Path $root 'dist/windows-amd64'
+          $zip = Join-Path $root "out/sshterm_${version}_windows-amd64_portable.zip"
+          New-Item -ItemType Directory -Force (Join-Path $root 'out') | Out-Null
+          # Everything mygo put beside the exe ships: the native terminal
+          # library, the icon and the licence. -Force so the dotfile
+          # (.mygo-files) comes along — a bare `dist/windows-amd64/*` glob would
+          # drop it, and the updater would lose its manifest.
+          Compress-Archive -Force -DestinationPath $zip -Path (Get-ChildItem $app -Force).FullName
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $names = [IO.Compression.ZipFile]::OpenRead($zip).Entries | ForEach-Object FullName
+          foreach ($need in 'sshterm.exe', 'ghostty-vt.dll', 'LICENSE', '.mygo-files') {
+            if ($names -notcontains $need) { Write-Error "$zip has no $need"; exit 1 }
+          }
+          # The console of Windows Terminal travels beside the exe (ADR-32); a
+          # release without it still runs, on Windows' own ConPTY, which is
+          # exactly the difference nobody would notice until a bug report.
+          $plain = $names -replace '\\', '/'
+          foreach ($need in 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt') {
+            if ($plain -notcontains $need) { Write-Error "$zip has no $need"; exit 1 }
+          }
+          $names
+          Get-Item $zip | Select-Object Name, Length
+      - name: list
+        run: |
+          set -euo pipefail
+          ls -l out
+          [[ -n "$(ls -A out)" ]] || { echo "::error::no portable archive was made"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.slug }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: publish the release
+    needs: [build, test]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -l
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      # The archives are the whole release: no installer, no .deb. The tag was
+      # checked against both files that carry the version in the build job.
+      - name: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "sshterm ${GITHUB_REF_NAME#v}" \
+            --generate-notes

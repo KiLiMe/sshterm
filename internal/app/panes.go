@@ -1,0 +1,300 @@
+// panes.go is what the window's tabs are to the app: the model itself is
+// in internal/session, and these are the names a click goes through.
+package app
+
+import (
+	"sort"
+	"strings"
+
+	"sshterm/internal/session"
+	"sshterm/internal/store"
+)
+
+func (a *App) active() *session.Session { return a.Tabs.Active() }
+
+func (a *App) all() []*session.Session { return a.Tabs.All() }
+
+func (a *App) Show(id string) bool {
+	if !a.Tabs.Show(id) {
+		return false
+	}
+	a.leavePage()
+	return true
+}
+
+// leavePage shuts the windows that a new tab must not open behind: the settings
+// window closes keeping what its page changed, the session settings window
+// closes without saving (its ✕ cancels, ADR-68), and the connection form drops
+// the copy it was editing.
+func (a *App) leavePage() {
+	if a.SettingsOpen {
+		a.CloseSettings(true)
+	}
+	a.closeFormWindow(formSession)
+}
+
+// openKind is how a session that was open opens again.
+type openKind int
+
+const (
+	openHost  openKind = iota // the same login, dialed again
+	openLocal                 // the local shell the window opens
+	openShell                 // a saved shell host, program and all
+)
+
+// kindOf says how a session opens again. A saved shell host is dialed again
+// like the host it is, program and all; a local shell is started as one, since
+// dialing it would ask SSH for an address that does not exist.
+func kindOf(s *session.Session) openKind {
+	switch {
+	case s.Host.Host != "" || s.Host.Protocol == "shell":
+		return openHost
+	case s.ID() == store.LocalID:
+		return openLocal
+	}
+	return openShell
+}
+
+// Split breaks the pane in front in two and opens a copy of the session that
+// was in front in the new pane: a split is another terminal on the same
+// host, not a pane to fill in later, so a split is never empty.
+func (a *App) Split(sideBySide bool) {
+	s := a.Tabs.Active()
+	if !a.Tabs.Split(sideBySide) {
+		return
+	}
+	a.cloneInto(s, a.Tabs.Focused().ID)
+}
+
+// SplitOf splits the pane with this id, the way Split splits the one in
+// front, and reports whether it could.
+func (a *App) SplitOf(id string, sideBySide bool) bool {
+	s := a.Tabs.Opened("")
+	if p := a.Tabs.PaneByID(id); p != nil {
+		s = p.At()
+	}
+	if !a.Tabs.SplitOf(id, sideBySide) {
+		return false
+	}
+	a.cloneInto(s, a.Tabs.Focused().ID)
+	return true
+}
+
+// cloneInto opens another tab of a session's own host in a pane: the same
+// login dialed again, another local shell, or a saved shell host.
+func (a *App) cloneInto(s *session.Session, pane string) {
+	if s == nil {
+		return
+	}
+	switch kindOf(s) {
+	case openHost:
+		a.ConnectInto(s.Host, "", pane)
+	case openLocal:
+		a.startLocal(pane)
+	default:
+		a.startShell(pane, s.Host.Shell)
+	}
+}
+
+func (a *App) Unsplit() { a.Tabs.Unsplit() }
+
+func (a *App) CloseTab(pi, ti int) {
+	a.Tabs.CloseTab(pi, ti)
+	a.afterClose()
+}
+
+func (a *App) CloseCurrent() { a.Tabs.CloseCurrent(); a.afterClose() }
+
+func (a *App) CloseID(id string) { a.Tabs.CloseID(id); a.afterClose() }
+
+// afterClose is what every way of closing a tab does once the tab is gone: a
+// pane left with no tab gives its room back. The tunnels are not the tab's: a
+// tunnel runs on its own link, which a closed tab leaves alone.
+func (a *App) afterClose() {
+	if a.Tabs.PrunePanes() > 0 {
+		a.Invalidate()
+	}
+}
+
+// closeKeyOrID closes the tab with this key, or the first tab of the panel
+// entry when the id names an entry, and reports whether one was closed.
+func (a *App) closeKeyOrID(id string) bool {
+	if a.Tabs.CloseKey(id) {
+		a.afterClose()
+		return true
+	}
+	if a.Tabs.CloseFirst(id) {
+		a.afterClose()
+		return true
+	}
+	return false
+}
+
+func (a *App) CloseAll() { a.Tabs.CloseAll(); a.afterClose() }
+
+// TogglePin pins a tab to the front of its pane, or lets it go. The tab in
+// front stays in front: pinning is not switching.
+func (a *App) TogglePin(pi, ti int) {
+	p := a.PaneAt(pi)
+	if p == nil || ti < 0 || ti >= len(p.Tabs) {
+		return
+	}
+	s := p.Tabs[ti]
+	front := p.At()
+	s.SetPinned(!s.Pinned())
+	// The pinned ones go first, in their own order; the rest keep theirs.
+	rest := make([]*session.Session, 0, len(p.Tabs))
+	for _, t := range p.Tabs {
+		if t != s {
+			rest = append(rest, t)
+		}
+	}
+	at := 0
+	if s.Pinned() {
+		for at < len(rest) && rest[at].Pinned() {
+			at++
+		}
+	} else {
+		for at < len(rest) && !rest[at].Pinned() {
+			at++
+		}
+	}
+	p.Tabs = append(rest[:at], append([]*session.Session{s}, rest[at:]...)...)
+	for i, t := range p.Tabs {
+		if t == front {
+			p.Current = i
+			break
+		}
+	}
+	a.Invalidate()
+}
+
+// OpenRename asks what the tab with this key should be called, with the
+// name it has now in the box: renaming is editing, not typing from nothing.
+func (a *App) OpenRename(key string) {
+	pi, ti := a.Tabs.Find(key)
+	if pi < 0 {
+		return
+	}
+	s := a.PaneAt(pi).Tabs[ti]
+	a.RenameOpen, a.RenameKey, a.RenameText = true, key, s.TabLabel()
+	a.Invalidate()
+}
+
+// SaveRename keeps what the box holds as the tab's name. An empty box goes
+// back to what the program and the host say, which is what clearing the
+// name means.
+func (a *App) SaveRename() {
+	if pi, ti := a.Tabs.Find(a.RenameKey); pi >= 0 {
+		a.PaneAt(pi).Tabs[ti].SetName(a.RenameText)
+		a.SyncTitle()
+	}
+	a.RenameOpen, a.RenameKey, a.RenameText = false, "", ""
+	a.Invalidate()
+}
+
+// CloseRename puts the box away without keeping anything.
+func (a *App) CloseRename() {
+	a.RenameOpen, a.RenameKey, a.RenameText = false, "", ""
+	a.Invalidate()
+}
+
+// MoveTab puts the tab at from where to is, in the same pane. The tab in
+// front stays in front: moving a tab is not switching to it.
+func (a *App) MoveTab(pi, from, to int) {
+	p := a.PaneAt(pi)
+	if p == nil || from == to || from < 0 || to < 0 || from >= len(p.Tabs) || to >= len(p.Tabs) {
+		return
+	}
+	front := p.At()
+	s := p.Tabs[from]
+	p.Tabs = append(p.Tabs[:from], p.Tabs[from+1:]...)
+	p.Tabs = append(p.Tabs[:to], append([]*session.Session{s}, p.Tabs[to:]...)...)
+	for i, t := range p.Tabs {
+		if t == front {
+			p.Current = i
+			break
+		}
+	}
+	a.Invalidate()
+}
+
+// CloseOthers closes every tab of a pane but one: the menu offers it on the
+// tab the pointer is on, which is the one that stays.
+func (a *App) CloseOthers(pi, keep int) {
+	p := a.PaneAt(pi)
+	if p == nil || keep < 0 || keep >= len(p.Tabs) {
+		return
+	}
+	for i := len(p.Tabs) - 1; i >= 0; i-- {
+		if i != keep && !p.Tabs[i].Pinned() {
+			a.Tabs.CloseTab(pi, i)
+		}
+	}
+	if p = a.PaneAt(pi); p != nil {
+		p.Current = 0
+	}
+	a.afterClose()
+}
+
+// CloseRight closes the tabs after one in its pane, the one it was offered
+// on staying in front.
+func (a *App) CloseRight(pi, from int) {
+	p := a.PaneAt(pi)
+	if p == nil || from < 0 || from >= len(p.Tabs) {
+		return
+	}
+	for i := len(p.Tabs) - 1; i > from; i-- {
+		if !p.Tabs[i].Pinned() {
+			a.Tabs.CloseTab(pi, i)
+		}
+	}
+	if p = a.PaneAt(pi); p != nil && p.Current >= len(p.Tabs) {
+		p.Current = len(p.Tabs) - 1
+	}
+	a.afterClose()
+}
+
+// clearScreen wipes the focused terminal's screen.
+func (a *App) ClearScreen() {
+	if s := a.active(); s != nil && s.Term != nil {
+		s.Term.ClearScreen()
+	}
+}
+
+// trackSize asks for a frame when the terminal's size changed, so the
+// shell is told the new one: the plugin reports it once it has laid the
+// view out.
+func (a *App) TrackSize(s *session.Session) {
+	if s.Term == nil {
+		return
+	}
+	cols, rows := s.Term.Size()
+	if cols == 0 || rows == 0 {
+		return
+	}
+	if s.SetSize(cols, rows) {
+		a.Invalidate()
+	}
+}
+
+// hostsIn returns the saved hosts filtered by the panel's query, in the
+// panel's order.
+func (a *App) HostsIn() []host {
+	q := strings.ToLower(strings.TrimSpace(a.Query))
+	out := make([]host, 0, len(a.Hosts))
+	for _, h := range a.Hosts {
+		if q == "" || strings.Contains(strings.ToLower(h.Label()), q) ||
+			strings.Contains(strings.ToLower(h.ID()), q) ||
+			strings.Contains(strings.ToLower(h.Group), q) {
+			out = append(out, h)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if a.SortBy == "name" {
+			return strings.ToLower(out[i].Label()) < strings.ToLower(out[j].Label())
+		}
+		return strings.ToLower(out[i].ID()) < strings.ToLower(out[j].ID())
+	})
+	return out
+}
