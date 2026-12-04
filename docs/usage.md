@@ -1,12 +1,14 @@
 # Usage
 
-What a person does with the window: sessions and their kinds, `~/.ssh/config`,
-host keys, passwords and the vault, files over SFTP, tunnels, snippets,
-triggers, history, and the control interface a script drives. The README keeps
-only the name, the one-line summary, the three commands, the requirements and
-the license.
+## First connection
 
-## Use
+1. From the start page, choose **New connection…** and select **SSH**.
+2. Enter the host and user. Supply a key file or a password if needed. You can use an OpenSSH alias in the host field.
+3. Choose **Save** to store the connection and open it. If a host-key prompt appears, verify the fingerprint before choosing **Trust and connect**. [Host keys](#host-keys)
+
+To reopen a saved connection, click it on the start page or double-click it in **Saved connections**. You can open the system shell from **Local shell**. When there are no saved connections on the start page, use **Import SSH config** to import them from `~/.ssh/config`. [Import from OpenSSH](#import-from-openssh) · [Files and transfers](#files-and-transfers) · [Tunnels](#tunnels)
+
+## The main window
 
 `F11` (or 专注模式 on the band) draws the page alone: no menus, no docks,
 no status bar, with a 24-high strip that names the key and holds the button
@@ -26,7 +28,7 @@ window and the project's page. `menu.open` names all seven.
 ```pwsh
 go run ./cmd/sshterm -host example.com -user me -key ~/.ssh/id_ed25519
 go run ./cmd/sshterm -host example.com -user me -password 'secret'
-go run ./cmd/sshterm          # no -host: the local shell, for testing
+go run ./cmd/sshterm          # follows the startup setting; a fresh profile opens with no session
 ```
 
 The desktop draws the title bar, the session in front in its text; below it
@@ -56,15 +58,18 @@ listed twice. The row of the session in front is highlighted; the row last
 clicked keeps a pressed shade while the pointer rests on it; an entry with tabs open behind it shows its count (`×2`).
 When the tabs outgrow the strip it scrolls sideways, with the wheel or a
 touchpad, and a tab opened in front scrolls into view.
-Right-clicking the panel's empty
-space offers `New session (N)` and `Import (I)`, the imports dimmed for now.
-The docks hold the views: saved connections, open sessions, the files of the
-session in front, its snippets, its triggers, the lines typed into it, the
-copies in flight and its tunnels. `View ▸ Panel` ticks a view on (it goes to
-the left dock unless it was moved), and the `…` of a panel header adds a
-view, moves it to the other dock or hides it; a dock with two views splits
-its height between them, and the 5px line between two of them drags. The
-window splits, side by side or one above the other, from the tab's
+Right-click an empty area in **Saved connections** for **New session (N)**
+and **Import from ~/.ssh/config**.
+
+The left, right and bottom docks can hold saved connections, open sessions,
+files, snippets, triggers, history and transfers. Use **View → Panel** to
+show or hide a view. Use the gear in a panel header to switch views, split
+the panel or move it to another dock. To hide an entire dock, use **Panes**
+on the menu bar. When the window is narrow, the side docks shrink to leave
+room for the workspace and return to their saved widths when space allows.
+Open tunnels using the **Tunnels** button or `Ctrl+T`.
+
+To split the terminal workspace side by side or top and bottom, use the tab's
 right-click menu; unsplitting keeps every tab, moving the ones of the pane
 that goes into the one that stays. A window laid out over several panes
 comes back that way, with each tab in the pane it was in, and the dividers
@@ -79,9 +84,7 @@ host, port, label (a colour for the tab), group, terminal, system, charset,
 description, an SFTP toggle, the tunnels, user, key and password; `Telnet`
 and `Tcp` ask only for the address, and say what they do in the clear;
 `Serial` asks for the device (`COM3`) and the speed. The pages that are not
-built yet say `Not built yet.` The dialog opens in a window of its own, modal to
-the main one, so it can be moved anywhere, past the edge of the screen too,
-and it reopens where it was left; the page scrolls when the window is short.
+built yet say `Not built yet.` The form opens in its own window and remembers its position. The page scrolls when the window is short.
 
 The `Host` box takes an address the way `ssh` does: `example.com`,
 `me@example.com`, `example.com:2222`, `me@example.com:2222`, and `[::1]:22`
@@ -145,11 +148,11 @@ the second click deletes anything, so escape a wrong press with 取消 or by
 picking another section. Hosts, snippets and the workspace are other files
 and are left alone.
 
-Flags still open a session at startup, whatever the setting says:
+Pass `-host` to open an SSH connection at startup. Omit it to use the startup setting.
 
 | flag | meaning |
 | --- | --- |
-| `-host` | SSH host; empty runs the local shell |
+| `-host` | SSH host or OpenSSH alias |
 | `-port` | SSH port, default 22 |
 | `-user` | SSH user; default is the current user |
 | `-key` | private key file; default `~/.ssh/id_ed25519`, then `id_rsa`, `id_ecdsa` |
@@ -159,7 +162,7 @@ Flags still open a session at startup, whatever the setting says:
 | `-mcp-stdio` | serve it on stdin and stdout, as an MCP client expects |
 | `-capture` | write a PNG of the window and quit |
 
-## ~/.ssh/config
+## Import from OpenSSH
 
 The host field takes what `ssh` takes: a name, or an alias from
 `~/.ssh/config`. From that file it reads `HostName`, `User`, `Port`,
@@ -227,10 +230,11 @@ with a refusal and doubles the `0xFF` that means itself, which is enough to
 talk to the servers and the appliances that still speak it. A serial port is
 8 data bits, no parity, one stop bit, at the speed the form says.
 
-## Files, local and remote
+## Files and transfers
 
 The panel's file view lists the directory of the session in front: the local
 disk for a shell, the server's own directory over SFTP for an SSH session.
+With no active session, the panel asks you to open one first.
 The bar on top goes up a directory and refreshes, and on a server it also
 uploads into the directory it shows. Double-click a directory to list it or a recognized text file to open the editor;
 right-clicking a server's file offers `Download…`. Each row carries the time

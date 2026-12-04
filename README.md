@@ -4,23 +4,31 @@ A native-window SSH client in Go: [mygo](https://github.com/egoist/mygo) for the
 window, libghostty-vt for the terminal. SSH, telnet, serial and plain TCP in
 tabs, up to four panes, with an SFTP file view beside them. No webview, no cgo.
 
-## Quick start
+## Download and connect
 
-```pwsh
-git clone https://github.com/KiLiMe/sshterm && cd sshterm
+Start with [Run from source](#run-from-source). When a release is available, download and extract the Windows or Linux (`amd64`) ZIP, then open `sshterm.exe` on Windows or run `./sshterm` on Linux. [GitHub Releases](https://github.com/KiLiMe/sshterm/releases)
+
+Choose **New connection…**, select **SSH**, enter the host and your login details, then choose **Save** to connect.
+
+To import OpenSSH connections, choose **Import SSH config** on the start page or right-click an empty area in **Saved connections** and choose **Import from ~/.ssh/config**. Double-click an imported connection in that panel to open it. [Usage guide](docs/usage.md)
+
+![sshterm start page showing the New connection, Local shell and Import SSH config actions](docs/start-page.png)
+
+## Run from source
+
+Go 1.27.3 is listed in `go.mod`. The first `go run` downloads the native terminal library into the user cache.
+
+```sh
+git clone https://github.com/KiLiMe/sshterm
+cd sshterm
 go run ./cmd/sshterm
-go run ./cmd/sshterm -host example.com -user me -key ~/.ssh/id_ed25519
 ```
 
-## Requirements
+For a direct SSH connection, specify the host and user. You can also provide `-key` with the path to your private key. [Build and test commands](docs/commands.md)
 
-| item | value |
-| --- | --- |
-| Go | 1.27.3 (`go.mod`) |
-| OS | Windows: `-H windowsgui` for the release build, DPAPI in `internal/store/secret_windows.go`, the registry in `internal/store/dark_windows.go`; dark mode has no `!windows` fallback |
-| mygo | v0.8.3 (`go.mod`) |
-| cgo | not used |
-| native terminal library | downloaded into the user cache by the first `go run` |
+```sh
+go run ./cmd/sshterm -host example.com -user me
+```
 
 ## License
 
