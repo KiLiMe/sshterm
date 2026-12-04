@@ -164,6 +164,31 @@ func TestFilesWithoutAnActiveSessionHideThePreviousListing(t *testing.T) {
 	}
 }
 
+func TestSFTPFailureOffersRetryAndDetails(t *testing.T) {
+	english(t)
+	act := &idle{}
+	st := baseList(act)
+	st.Tabs.Add(&session.Session{Host: store.Host{Host: "example.test"}})
+	const detail = "error receiving version packet from server: unexpected EOF"
+	st.Files = Files{Path: "/home/me", Remote: true, SFTPFailed: true, Err: detail}
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left", false) }, 240, 450)
+	if !tt.HasText("SFTP unavailable") || tt.HasText(detail) || tt.HasText("0 items") || tt.HasText("Upload here…") {
+		t.Fatalf("unexpected SFTP failure panel: %v", tt.Texts())
+	}
+	if err := tt.Click("Error details"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText(detail) {
+		t.Fatalf("the original SFTP error is missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Retry SFTP"); err != nil {
+		t.Fatal(err)
+	}
+	if act.path != "/home/me" {
+		t.Fatalf("retry opened %q", act.path)
+	}
+}
+
 // TestTheFileListSaysHowManyAndWhich: the foot of the file view counts the
 // entries, their size and where the chosen one sits among them, and a row
 // carries the time it was written beside its size.

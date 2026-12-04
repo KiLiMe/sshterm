@@ -4,6 +4,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -38,8 +39,7 @@ func (a *App) openPath(path string) bool {
 	// A listing belongs to one session: another session starts at home, not
 	// in the directory of the one before it.
 	if f.Key != key {
-		f.Err, f.Entries, f.Selected = "", nil, -1
-		f.Path = ""
+		*f = ui.Files{Selected: -1}
 	}
 	f.Key = key
 	f.Remote = remoteOf(s)
@@ -85,6 +85,11 @@ func (a *App) loadDir(s *session.Session, key, path string) {
 			return
 		}
 		f.Loading = false
+		var startupErr *sftpStartupError
+		f.SFTPFailed = errors.As(err, &startupErr)
+		if !f.SFTPFailed {
+			f.ShowErrorDetails = false
+		}
 		switch {
 		case err != nil:
 			f.Err = err.Error()
@@ -171,6 +176,12 @@ func entriesOf(infos []os.FileInfo) []ui.FileEntry {
 	return entries
 }
 
+// sftpStartupError identifies an SFTP subsystem or handshake failure while
+// keeping the original diagnostic available to callers.
+type sftpStartupError struct{ error }
+
+func (e *sftpStartupError) Unwrap() error { return e.error }
+
 // sftpClient is the session's SFTP client, made on first use and kept, so
 // that browsing a directory does not pay for a connection at every step. The
 // client is the file view's own: a listing that stalls, or a server that has
@@ -191,7 +202,7 @@ func (c *sshConn) sftpClient() (*sftp.Client, error) {
 		if jump != nil {
 			jump.Close()
 		}
-		return nil, err
+		return nil, &sftpStartupError{err}
 	}
 	c.fileConn, c.fileJump, c.sf = client, jump, cl
 	return cl, nil

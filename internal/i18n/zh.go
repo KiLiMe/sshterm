@@ -281,6 +281,14 @@ var zh = map[string]string{
 	"Search the history…":            "搜索历史…",
 	"History belongs to a session.":  "历史属于某个会话。",
 	"Nothing typed yet.":             "还没有输入过。",
+
+	"SFTP unavailable":              "SFTP 暂不可用",
+	"The SSH terminal is separate from file access. Check that SFTP is enabled on the server, then retry.": "SSH 终端与文件访问使用独立连接。请确认服务器已启用 SFTP，然后重试。",
+	"Connecting to SFTP…": "正在连接 SFTP…",
+	"Retry SFTP":          "重试 SFTP",
+	"Error details":       "错误详情",
+	"Hide error details":  "收起详情",
+
 	"A telnet session has no files.": "Telnet 会话没有文件。",
 	"This session has no files.":     "这个会话没有文件。",
 	"No triggers yet.":               "还没有触发器。",

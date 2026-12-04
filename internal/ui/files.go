@@ -31,6 +31,9 @@ type Files struct {
 	Err      string
 	Loading  bool
 	Selected int
+	// SFTPFailed identifies a subsystem or handshake failure in Err.
+	SFTPFailed       bool
+	ShowErrorDetails bool
 	// Remote says the listing is a server's, which is what makes a
 	// download or an upload possible.
 	Remote bool
@@ -70,7 +73,7 @@ func (st *State) filesView(c *myui.Context) {
 	box := myui.Column(c).Key("files").Grow(1).Shrink(1).Children(func() {
 		st.filesBody(c)
 	})
-	if st.Files.Remote {
+	if st.Files.Remote && !st.Files.SFTPFailed {
 		if paths := box.DroppedFiles(); len(paths) > 0 {
 			st.Act.Do(func() { st.Act.UploadFiles(paths) })
 		}
@@ -82,6 +85,11 @@ func (st *State) filesView(c *myui.Context) {
 func (st *State) filesBody(c *myui.Context) {
 	t := c.Theme()
 	f := &st.Files
+	if f.SFTPFailed {
+		st.sftpFailure(c)
+		st.transferBar(c)
+		return
+	}
 	myui.Row(c).Padding(0, 10, 6, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {
 		if b := iconButton(c, iconUp, T("Up"), false); b.Clicked() {
 			p := parent(f.Path)
@@ -125,6 +133,37 @@ func (st *State) filesBody(c *myui.Context) {
 	myui.Scroll(c).Grow(1).Children(func() {
 		myui.Column(c).Gap(1).Padding(0, 8, 8, 10).Children(func() {
 			st.fileRows(c, rows)
+		})
+	})
+}
+
+func (st *State) sftpFailure(c *myui.Context) {
+	t := c.Theme()
+	f := &st.Files
+	myui.Scroll(c).Grow(1).Shrink(1).Children(func() {
+		myui.Column(c).FillWidth().Padding(12).Gap(8).Children(func() {
+			if f.Loading {
+				myui.Text(c, T("Connecting to SFTP…")).TextColor(t.TextMuted).Wrap()
+				return
+			}
+			myui.Text(c, T("SFTP unavailable")).Bold().Wrap()
+			myui.Text(c, T("The SSH terminal is separate from file access. Check that SFTP is enabled on the server, then retry.")).
+				FontSize(12).TextColor(t.TextMuted).Wrap()
+			myui.Row(c).Wrap().Gap(6).Children(func() {
+				myui.Button(c, T("Retry SFTP")).OnClick(func() {
+					st.Act.Do(func() { st.Act.OpenPath(f.Path) })
+				})
+				details := "Error details"
+				if f.ShowErrorDetails {
+					details = "Hide error details"
+				}
+				myui.Button(c, T(details)).OnClick(func() {
+					st.Act.Do(func() { f.ShowErrorDetails = !f.ShowErrorDetails })
+				})
+			})
+			if f.ShowErrorDetails {
+				myui.Text(c, f.Err).FontSize(12).TextColor(t.TextMuted).Wrap()
+			}
 		})
 	})
 }

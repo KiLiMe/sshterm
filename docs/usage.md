@@ -235,6 +235,12 @@ talk to the servers and the appliances that still speak it. A serial port is
 The panel's file view lists the directory of the session in front: the local
 disk for a shell, the server's own directory over SFTP for an SSH session.
 With no active session, the panel asks you to open one first.
+
+If the server rejects or closes the SFTP subsystem during startup, the panel
+shows **SFTP unavailable**. The SSH terminal uses a separate connection.
+Check that the server has SFTP enabled, then choose **Retry SFTP**. Use
+**Error details** to view the original diagnostic.
+
 The bar on top goes up a directory and refreshes, and on a server it also
 uploads into the directory it shows. Double-click a directory to list it or a recognized text file to open the editor;
 right-clicking a server's file offers `Download…`. Each row carries the time
