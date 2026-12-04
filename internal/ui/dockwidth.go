@@ -15,7 +15,8 @@ package ui
 // bottom dock is a height instead, and starts at about four rows of a
 // terminal.
 const (
-	dockHandle = 5
+	dockHandle        = 5
+	workspaceMinWidth = 240
 
 	dockLeftWidth  = 240
 	dockRightWidth = 320
@@ -60,6 +61,32 @@ func (st *State) dockWidth(side string) float32 {
 		w = st.DockRWidth
 	}
 	return ClampDockWidth(side, w)
+}
+
+// sideDockWidths reserves room for the workspace without changing saved widths.
+func (st *State) sideDockWidths() (left, right float32) {
+	var leftMin, rightMin float32
+	room := st.WindowW - workspaceMinWidth
+	if st.dockShown("left") {
+		left, leftMin = st.dockWidth("left"), dockLeftMin
+		room -= dockHandle
+	}
+	if st.dockShown("right") {
+		right, rightMin = st.dockWidth("right"), dockRightMin
+		room -= dockHandle
+	}
+	requested := left + right
+	if st.WindowW <= 0 || requested <= room || requested == 0 {
+		return left, right
+	}
+	minimum := leftMin + rightMin
+	if room <= minimum {
+		// Keep both panels reachable even when their usual drag limits do not fit.
+		scale := max(room, 0) / minimum
+		return leftMin * scale, rightMin * scale
+	}
+	scale := (room - minimum) / (requested - minimum)
+	return leftMin + (left-leftMin)*scale, rightMin + (right-rightMin)*scale
 }
 
 func (st *State) dockHeight() float32 { return ClampDockHeight(st.DockBHeight) }

@@ -246,6 +246,26 @@ func TestASideStartsAtItsOwnWidth(t *testing.T) {
 	}
 }
 
+func TestNarrowWindowReservesWorkspaceWidthAndRestoresDocks(t *testing.T) {
+	st := &State{
+		WindowW:  520,
+		DockLeft: panes(ViewHosts), DockRight: panes(ViewFiles),
+		DockLWidth: 240, DockRWidth: 320,
+	}
+	left, right := st.sideDockWidths()
+	if left <= 0 || right <= 0 || left >= dockLeftMin || right >= dockRightMin {
+		t.Fatalf("unexpected narrow dock widths: left=%v right=%v", left, right)
+	}
+	if room := st.dockRoom("bottom"); room < workspaceMinWidth-0.1 {
+		t.Fatalf("narrow window leaves only %v DIP for the workspace", room)
+	}
+	st.WindowW = 1000
+	left, right = st.sideDockWidths()
+	if left != 240 || right != 320 {
+		t.Fatalf("widening did not restore dock widths: left=%v right=%v", left, right)
+	}
+}
+
 // TestClosingAViewTakesItOffItsEdge: hiding a view leaves the other edges
 // alone.
 func TestClosingAViewTakesItOffItsEdge(t *testing.T) {

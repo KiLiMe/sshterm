@@ -113,6 +113,8 @@ Go 一次编一个包，没有运行时动态加载，所以**包是编译/链�
 
 mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 `SetProcessDPIAware` 后全屏抓图，或用 `myui.NewTester(...).RightClick(...)` + `Menu()` 验标签）。它的颜色不归我们：原生菜单吃的是 mygo 进程级的外观，`internal/app/caption.go` 的 `syncMenus` 每帧把它对到窗口主题（ADR-24），所以深色页旁边不会有白菜单；切成浅色家族时菜单会跟着变浅（同一处）。
 
+- 侧坞的实际宽度由 `sideDockWidths` 根据窗口宽度计算，为工作区预留 240 DIP，底坞按同一宽度计算可用空间。缩放窗口只改变绘制宽度，拖动和重置仍更新已保存的尺寸（ADR-72）。
+
 ### 面板里的列表
 
 - **会话树是嵌套的**：`Host.Group` 用 `>` 分层（`prod>web`）。`ui.GroupPath` 切开、`ui.groupTree` 建树、`internal/ui/panel.go` 的 `groupRows` 递归画；组行的 key 是完整路径（`group:prod>web`），`State.Collapsed` 也按这个 key 记，组右侧的数字是子树里的 host 总数（`groupNode.Count`）。深度只影响缩进（组行 `PaddingStart(8+14*depth)`、host 行再 +4）。

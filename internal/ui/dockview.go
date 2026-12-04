@@ -67,7 +67,12 @@ func (st *State) dockStack(c *myui.Context, side string) {
 		if side == "right" {
 			border = [4]float32{0, 0, 0, 1}
 		}
-		b = myui.Column(c).Width(st.dockWidth(side)).FillHeight().Shrink(0).
+		left, right := st.sideDockWidths()
+		width := left
+		if side == "right" {
+			width = right
+		}
+		b = myui.Column(c).Width(width).FillHeight().Shrink(0).
 			Background(t.Surface).BorderWidth(border[0], border[1], border[2], border[3]).BorderColor(t.Border)
 	}
 	b.Key("dock-" + side)
@@ -160,10 +165,11 @@ func (st *State) dockRoom(side string) float32 {
 	if side != "bottom" {
 		return max(st.WindowH-MenuRowHeight-StatusRowHeight, 0)
 	}
-	room := st.WindowW
-	for _, s := range []string{"left", "right"} {
-		if len(st.dockPanes(s)) > 0 {
-			room -= st.dockWidth(s) + dockHandle
+	left, right := st.sideDockWidths()
+	room := st.WindowW - left - right
+	for _, side := range []string{"left", "right"} {
+		if st.dockShown(side) {
+			room -= dockHandle
 		}
 	}
 	return max(room, 0)
