@@ -63,6 +63,10 @@ func parent(path string) string {
 // directories first. Files dragged onto it go to the server the listing is
 // of, since that is the only way they could travel.
 func (st *State) filesView(c *myui.Context) {
+	if st.Active() == nil {
+		st.panelNote(c, T("Open a session first."))
+		return
+	}
 	box := myui.Column(c).Key("files").Grow(1).Shrink(1).Children(func() {
 		st.filesBody(c)
 	})

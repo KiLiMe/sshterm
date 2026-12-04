@@ -220,6 +220,8 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 - **传输是队列**（`internal/app/transfer.go`）：`State.Transfers` 最老在前、最多 `maxTransfers = 20` 条；`addTransfer` 满了只删 `Ended` 的，在飞的永不丢（取消得找得到）。每条在拷第一个字节前就入队并登记 `App.trStops[id]`（`trMu` 保护），面板的 ✕ 与 `files.cancel` 都调 `App.CancelTransfer(id)` → `context.CancelFunc` → `stopOn` 的下一次读返回 `context.Canceled` → `endTransfer` 标 `Cancelled`、把 `Ended` 置真。`ui.state` 的 `transfer` 仍是最后一条（旧脚本兼容），`transfers` 是全队列。
 
+- 无聚焦会话时，文件视图显示「先打开一个会话」，隐藏当前目录搜索与计数。已打开目录为空时仍显示空目录提示。
+
 ### 对话框
 
 - **「保存会话」借新建连接窗的预填**（`internal/app/forms.go` 的 `SaveSessionAs`，ADR-71）：拿当前会话预填新建连接窗，存的是一条新的连接。`importHost` 从 `s.Host` 拷一份（`Name` 加「 - 副本」），`direct` 字段带过去，本地 shell 的 `Command` 整行（`shellCommandOf`）预填进程序框；**凭据不拷**（密码/密钥留在保管库原条目上）。用户再按顺序选协议页、确定才算存。

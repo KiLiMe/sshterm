@@ -202,9 +202,11 @@ func (st *State) viewActions(c *myui.Context, view int) {
 			st.Act.Do(st.Act.OpenForm)
 		})
 	case ViewFiles:
-		iconButton(c, iconSearch, T("Search in files"), false).OnClick(func() {
-			st.Act.Do(st.Act.OpenSearch)
-		})
+		if st.Active() != nil {
+			iconButton(c, iconSearch, T("Search in files"), false).OnClick(func() {
+				st.Act.Do(st.Act.OpenSearch)
+			})
+		}
 	}
 }
 
@@ -282,6 +284,9 @@ func (st *State) openedExtra(view int) {
 // the files, how much they weigh. NyaTerm has no status bar for this and
 // puts the counts in each panel instead.
 func (st *State) panelFooter(c *myui.Context, view int) {
+	if view == ViewFiles && st.Active() == nil {
+		return
+	}
 	t := c.Theme()
 	note := st.panelStat(view)
 	myui.Row(c).Height(26).Shrink(0).Padding(0, 12).Gap(6).AlignItems(myui.Center).

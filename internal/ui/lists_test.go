@@ -82,6 +82,7 @@ func TestAFileRowOpenDownloadsOrUploads(t *testing.T) {
 	defer i18n.Set(was)
 	st := baseList(&idle{})
 	st.PanelView = ViewFiles
+	st.Tabs.Add(&session.Session{Host: store.Host{Host: "example.test"}})
 	st.Files = Files{Path: "C:\\", Remote: true, Entries: []FileEntry{
 		{Name: "notes.txt", Size: 10},
 		{Name: "src", Dir: true},
@@ -94,6 +95,7 @@ func TestOpenRemoteTextUsesEditor(t *testing.T) {
 	act := &idle{}
 	st := baseList(act)
 	st.PanelView = ViewFiles
+	st.Tabs.Add(&session.Session{Host: store.Host{Host: "example.test"}})
 	st.Files = Files{Path: "/home", Remote: true, Entries: []FileEntry{{Name: "notes.txt"}}}
 	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left", false) }, 400, 600)
 	if err := tt.RightClick("notes.txt"); err != nil {
@@ -134,6 +136,7 @@ func TestNoListRowFallsBackToThePanelsMenu(t *testing.T) {
 		}, "git status"},
 		{"files", func(st *State) {
 			st.PanelView = ViewFiles
+			st.Tabs.Add(&session.Session{Host: store.Host{Host: "example.test"}})
 			st.Files = Files{Path: "C:\\", Remote: true, Entries: []FileEntry{{Name: "notes.txt", Size: 10}}}
 		}, "notes.txt"},
 	}
@@ -151,6 +154,16 @@ func TestNoListRowFallsBackToThePanelsMenu(t *testing.T) {
 	}
 }
 
+func TestFilesWithoutAnActiveSessionHideThePreviousListing(t *testing.T) {
+	english(t)
+	st := baseList(&idle{})
+	st.Files = Files{Path: "/home/me", Entries: []FileEntry{{Name: "previous.txt"}}}
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left", false) }, 400, 600)
+	if !tt.HasText("Open a session first.") || tt.HasText("previous.txt") || tt.HasText("1 entry") {
+		t.Fatalf("unexpected file panel without an active session: %v", tt.Texts())
+	}
+}
+
 // TestTheFileListSaysHowManyAndWhich: the foot of the file view counts the
 // entries, their size and where the chosen one sits among them, and a row
 // carries the time it was written beside its size.
@@ -158,6 +171,7 @@ func TestTheFileListSaysHowManyAndWhich(t *testing.T) {
 	english(t)
 	st := baseList(&idle{})
 	st.PanelView = ViewFiles
+	st.Tabs.Add(&session.Session{Host: store.Host{Host: "example.test"}})
 	st.Files = Files{Path: "/home/me", Selected: 2, Entries: []FileEntry{
 		{Name: "Documents", Dir: true, When: "2026-11-23 15:16"},
 		{Name: "notes.txt", Size: 10, When: "2026-11-20 09:41"},
