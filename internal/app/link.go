@@ -63,17 +63,12 @@ func (a *App) linkTo(id string) *link {
 // has none.
 func (a *App) linkOf(id string) *link { return a.links[id] }
 
-// borrowLink is the link of a host, dialing it when it is not up, and answers
-// it to up once the attempt is over: with the link when it came up, with the
-// error when it did not. A link that is already up is answered at once.
-// UI thread only.
-func (a *App) borrowLink(id string, up func(l *link, err error)) *link {
-	return a.borrowLinkWith(id, "", up)
-}
-
-// borrowLinkWith is borrowLink with the password to dial with, when the
-// borrower was just given one: it is used for this dial only, so that a link
-// dialed later goes back to what the vault keeps.
+// borrowLinkWith is the link of a host, dialing it when it is not up, and
+// answers it to up once the attempt is over: with the link when it came up,
+// with the error when it did not. A link that is already up is answered at
+// once. The password is the one the borrower was just given: it is used for
+// this dial only, so that a link dialed later goes back to what the vault
+// keeps. UI thread only.
 func (a *App) borrowLinkWith(id, secret string, up func(l *link, err error)) *link {
 	l := a.linkTo(id)
 	if secret != "" {

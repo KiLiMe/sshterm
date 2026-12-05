@@ -19,7 +19,7 @@
 | `internal/app/run.go` | 269 | 组装 State/App（含 `SettingsDir`/`ProgramDir` 两个目录快照，旧 hosts.json 里整条地址在此 `healed`），开主窗口，`-capture` 截图；`Run` 在开窗前先 `syncMenus` 一次（ADR-24），`i18n.Set` 之后调一次 `speakMygo`（ADR-25），第一下右键就是深色、中文的；便携版先 `setMygoPaths` 把 mygo 的 `PathUserData`/`PathLogs` 指到 `data/`（ADR-41，在单实例锁之前）；第一句 `useBundledConPTY()` 把 `MYGO_CONPTY` 指向 exe 旁的 `conpty\`（ADR-32）；`WhenReady` 里先 `fixTextColor()` 再 `up`（Linux 上挂 fontconfig 去掉亚像素，ADR-38） |
 | `internal/app/locale.go` | 42 | `speakMygo()`：把 `i18n.Lang()`（`en`/`zh`）换成 mygo 的标签（`en`/`zh-Hans`），经 `setLocale`（= `mygo.App.SetLanguages("en", "zh-Hans")` + `SetLocale`，可换，测试用）下发；空白 import `github.com/egoist/mygo/locales/zh-Hans` 链接 mygo 自己的简中译文（终端菜单那四个词，ADR-25） |
 | `internal/app/caption.go` `caption_windows.go` `caption_other.go` | 70/57/7 | 桌面画的那两样东西的颜色：`syncChrome`（每帧一次）把 `State.WindowTheme()` 的 `Surface`/`Text`/`Border` 交给 `tintCaption`——主窗口与 `a.forms` 里已开的五扇窗各一次（ADR-73），`chromeOf` 是那个四元组的唯一出处（Windows 上打 `DwmSetWindowAttribute`（20/34/35/36）加未公开的 `SetWindowCompositionAttribute(WCA_USEDARKMODECOLORS=19)`，其余系统是空函数），并用 `syncMenus(th)` 把 `Dark` 经 `setAppearance`（= `mygo.Theme.SetSource`，可换，测试用）交给 mygo，原生弹窗菜单跟着变深/变浅（ADR-24） |
-| `internal/app/app.go` | 176 | App：UI 线程调度（`Do`；无窗口时可选 `uiQueue` 代替窗口线程，ADR-36）、标题同步（`SyncTitle` 读 `State.TitleText()` 写窗口标题）、`forms`（开着的窗）、各功能的锁、`resetting`（删过设置的窗口不回写） |
+| `internal/app/app.go` | 165 | App：UI 线程调度（`Do`；无窗口时可选 `uiQueue` 代替窗口线程，ADR-36）、标题同步（`SyncTitle` 读 `State.TitleText()` 写窗口标题）、`forms`（开着的窗）、各功能的锁、`resetting`（删过设置的窗口不回写） |
 | `internal/app/actions.go` | 352 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；表单在 `actions_form.go`、主题与设置在 `actions_config.go` |
 | `internal/app/about.go` | 117 | 「关于」卡里填什么：`about()`（版本、提交、mygo、Go、平台、便携与否（`store.Portable()`）、设置文件、会话日志）、`revision()`（`debug.ReadBuildInfo` 的 `vcs.revision` 前 7 位，`vcs.modified` 加 `-dirty`；构建走 `go tool mygo build`，没有 ldflags 注入）、`OpenAbout`/`OpenProjectPage`（打不开时把原因写进 `ui.About.Note`；`openPage` 钉 `mygo.Shell.OpenExternal`）；终端那一行在 `console_windows.go`（51 行，读 `terminal.ConPTY()` 的 `Path`，`useBundledConPTY()` 把 `MYGO_CONPTY` 指向 exe 旁的 `conpty\`）/`console_other.go`（18 行，空实现）（ADR-30、ADR-32） |
 | `internal/app/actions_form.go` | 236 | 表单那一半：`CloseForm`/`clearFormErr`/`failForm`（失败时切到字段所在的页）、`Submit`/`hostFromForm`/`formBasics`/`formKind`/`formAddress`（读地址与用户/端口框，交给 `address.go`）、`keepSecret`/`saveHost` |
@@ -50,7 +50,7 @@
 | `internal/app/vault.go` | 174 | 主密码：`secretOf`/`sealSecret`/`SetVault`（读旧密码再换新）/`UnlockVault` |
 | `internal/app/history.go` | 177 | 每会话的输入行：`recordInput`、`HistoryView`、`SendLine`、`historyState` |
 | `internal/app/snippets.go` | 100 | 片段：增删、`RunSnippet`、`hostForwards` |
-| `internal/app/link.go` | 188 | 隧道借来的连接（ADR-34、ADR-49）：`link` 只当连接本体（`host`/`client`/`jump`/`dialing`/`why`/`code`（失败按码区分，ADR-66）/`secret`（这次拨号专用的 password）/`waiting`）、`linkTo`/`linkOf`、`borrowLink`（已起来就地答复，否则排队后拨号）、`dialLink`（`dialClient` 拨一条不占标签的连接，回来 `answer` 所有 `waiting`）、`answer`、`closeLink`/`closeLinks` |
+| `internal/app/link.go` | 183 | 隧道借来的连接（ADR-34、ADR-49）：`link` 只当连接本体（`host`/`client`/`jump`/`dialing`/`why`/`code`（失败按码区分，ADR-66）/`secret`（这次拨号专用的 password）/`waiting`）、`linkTo`/`linkOf`、`borrowLinkWith`（已起来就地答复，否则排队后拨号；带这次拨号专用的 password）、`dialLink`（`dialClient` 拨一条不占标签的连接，回来 `answer` 所有 `waiting`）、`answer`、`closeLink`/`closeLinks` |
 | `internal/app/tunnelrun.go` | 201 | 隧道这边、连接之外的一切（ADR-49）：`running`（`forwards`/`wanted`）以 host id 存在 `a.runs`、`runOf`/`runOfOrNil`、`startTunnelOn`（借链接，没起来就先记 `wanted`）、`openWanted`、`openOn`、`stopTunnelOn`（最后一条停掉时删条目并 `closeLink`）、`closeTunnels`/`closeRuns`、`openAutoTunnels`、`usableForward`/`containsForward` |
 | `internal/app/forward.go` | 251 | 端口转发：`forwarder`（配置 `store.Forward` + 事实 `ln`/`since`/`code`/`err`/`failed`）、`at()`（实际监听地址，端口 0 时就是系统给的那个）、`openOn`（在一条链接上开一个，失败留带码的 forwarder）、`openForward` 按 `Remote` 选 `client.Listen` 还是 `net.Listen`、`listenCode` 归码（`E_PORT_IN_USE`/`E_FORWARD_DENIED`/`E_LISTEN_DENIED`），链接拨不上另有 `E_NO_LINK` 与「没有凭据」的 `E_NO_CREDS`（ADR-66）、`serve` 分流 `direct`/`socks`/`toLocal`、`carry` 双向拷贝 |
 | `internal/app/tunnels.go` | 239 | 隧道的 app 侧：`syncTunnels`（每帧把 `a.runs` 里的 forwarder 拍成 `ui.Tunnel` 快照，含 `Linked`、`At`、`Ready`、`Missing`（`missingForward` 的答案，行上写它缺什么）与链接的 `code`/原文；隧道窗口关着时先把每条链接的失败抹掉，红字不跨窗口留着，ADR-66）、`NewTunnel`/`blankTunnel`/`tunnelHost`/`keepTunnel`（新建当场写一条并选中，只给地址，名字与去处空着，ADR-56/57）、`OpenTunnelForm`/`EditTunnel`/`CloseTunnelForm`（关就是存：选着一条才调 `saveTunnel() error`，写不进去就留窗说原因；表单没选中就是空的，ADR-56）、`showTunnelErr`、`DuplicateTunnel`（当场抄一条并选中，有名字才拼 `%s copy`，没名字的照旧无名、列表里按地址显示，地址换成 `freeListen` 找到的空闲端口，ADR-61/62）、`MoveTunnel`（同主机那段里换位并写盘，即自动打开的次序）、`OpenTunnels`、`StartTunnel`/`StopTunnel`/`SetTunnelAuto`/`DeleteTunnel`（删的是表单里那条且有没写的改动时先拦下，`tunnelBusy`）、`startIfAsked`（只看 `auto`，且隧道得 `Ready`）、`readyForward`（= `missingForward(f) == ""`，ADR-57/61）、`forwardAt`、`tunnelSpec` 校验（`port` 1..65535、`listenPort` 0..65535；没填的放过，ADR-57）、`formOf`/`splitAddr`、`dropForward`（ADR-16/18/34/49/50/53/54/56/57） **2026-11-24 拆开**：表单（`OpenTunnelForm`/`NewTunnel`/`EditTunnel`/`CloseTunnelForm`/`saveTunnel`/`formOf`/`tunnelSpec`/`splitAddr`/`port`/`listenPort`/`portFrom`）在 `tunnelform.go`，起停（`StartTunnel`/`StopTunnel`/`freeListen`/`readyForward`/`startIfAsked`）在 `tunnelstart.go`。 |
@@ -161,7 +161,7 @@
 | --- | --- | --- |
 | `internal/ui/actions.go` | 244 | 窗口向 app 提的全部要求：`Actions` 接口 + `Form`；窗口不 import `app`，这个接口就是全部契约 |
 | `internal/ui/asks.go` | 64 | 问用户的那张卡：`Ask`/`HostKey`/`ChangedKey`（现在看到与 known_hosts 记得的两枚指纹）；`Ask.TunnelListen` 说这条问题来自某条隧道（ADR-66） |
-| `internal/ui/colors.go` | 35 | 标签页的颜色：`tabColors`/`colorOf`；只发颜色，不画，标签条与会话列表都问它 |
+| `internal/ui/colors.go` | 46 | 标签页的颜色：`tabColors`/`colorOf`/`colorLabel`（调色板的小写名 → 表里大写开头的那个，菜单用）；只发颜色，不画，标签条与会话列表都问它 |
 
 ### 来自 `internal/ui/themes.go`
 
@@ -189,4 +189,4 @@
 
 | 文件 | 行数 | 是什么 |
 | --- | --- | --- |
-| `internal/i18n/zh.go` | 487 | 英文字面量 → 中文的那张 map（`i18n.go` 只剩 `Set`/`Lang`/`T`）；漏掉的字符串会保持英文，看得见而不是消失 |
+| `internal/i18n/zh.go` | 491 | 英文字面量 → 中文的那张 map（`i18n.go` 只剩 `Set`/`Lang`/`T`）；漏掉的字符串会保持英文，看得见而不是消失 |

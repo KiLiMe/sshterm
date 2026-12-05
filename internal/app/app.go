@@ -163,8 +163,3 @@ func (a *App) Invalidate() {
 	}
 	a.invalidateForms()
 }
-
-// closeDialog closes the connection form's window, if it is open.
-func (a *App) closeDialog() {
-	a.closeFormWindow(formConnect)
-}
