@@ -26,7 +26,7 @@
 | ADR-18 | 新隧道默认不随会话打开，开关在行上的菜单里 | 采纳 |
 | ADR-19 | 坞里的高度按权重分配并落盘，分隔按像素排 | 采纳 |
 | ADR-20 | 删掉左右图标栏，视图从菜单与面板头开关 | 采纳 |
-| ADR-21 | 默认主题是 WindTerm 的深色，不再跟系统 | 采纳 |
+| ADR-21 | 默认主题是 WindTerm 的深色，不再跟系统 | 已废弃（ADR-75） |
 | ADR-22 | 面板头用齿轮与 ✕，不再用「…」 | 采纳 |
 | ADR-23 | 主题按窗口上，不按视图 | 采纳 |
 | ADR-24 | 桌面画的菜单跟着窗口外观走 | 采纳 |
@@ -80,6 +80,7 @@
 | ADR-72 | 窄窗口给工作区保留宽度 | 采纳 |
 | ADR-73 | 程序自己的五扇窗也交回系统标题条：✕ 是系统的，Escape 留给自己 | 采纳 |
 | ADR-74 | 导入 `~/.ssh/config` 只剩工具菜单，导入了什么都进一扇自己的窗说 | 采纳 |
+| ADR-75 | 默认主题跟随系统：WindTerm 那套补上浅色半边 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 
@@ -219,7 +220,7 @@
 
 ## ADR-21 默认主题是 WindTerm 的深色，不再跟系统
 
-- **状态**：采纳（2026-11-22）。
+- **状态**：已废弃（2026-12-05，ADR-75：「不跟系统」这半被推翻，默认改回跟随系统；`defaultInk` 的配色与「空名有确定的一套颜色」留下，成了那套的深色半边）。采纳（2026-11-22）。
 - **背景**：2026-11-22 用户贴 WindTerm 截图说「默认主题模仿这个」。ADR-20 已按同一组对比图删掉左右图标栏，界面本来就在往 WindTerm 靠。此前 `Default`（`settings.json` 的 `palette` 为空）留 `nil`，交给 mygo 自己的 `LightTheme()`/`DarkTheme()` 跟着系统明暗走：这台机器的系统是浅色，空面板就是白底，与 WindTerm 的观感完全两样；`families()` 那九个家族又都是别人的配色，没有一个像它。
 - **决定**：`internal/ui/themes.go` 加 `defaultInk`（背景与表面同为 `#1c1c1c`、线 `#343434`、正文 `#c8c8c8`、次文 `#8f8f8f`、强调 `#0078d4`；数值取自 WindTerm 截图取样：页面/面板/状态栏一律 `#1c1c1c`，输入框与选中的行 `#333333`，分隔线 `#343434` 与 `#171717`）与 `defaultLook()`（`sync.Once`，`recolor(myui.DarkTheme(), defaultInk)`）；`windowTheme` 的空名与未知名都返回它，`WindowTheme()` 不再返回 `nil`，`internal/ui/view.go` 直接 `c.SetTheme(st.WindowTheme())`，`internal/app/caption.go` 的 `syncCaption` 去掉 nil 分支。终端同源：把 16 色装配抽成 `terminalFor(ink, [16]string)`，`DefaultTerminalTheme()` = `terminalFor(defaultInk, defaultANSI)`（`defaultANSI` 是 VS Code 深色那 16 色），`termLook()` 的第一顺位从按 `a.Dark` 选 `terminal.DarkTheme()/LightTheme()` 换成它。`TerminalThemeFor` 的语义不变：空名仍是 `nil`（「没有自己的主题」），变的只是空名时窗口落在哪套颜色。
 - **后果**：新装与 `palette: ""` 的旧配置一启动就是深色（系统是浅色也一样），要浅色得挑某个家族的 `-light` 或 `-auto`，`Default` 这一行不再有浅色版；`Default` 的名字与 `PaletteNames()` 的首项（空串）保留，控制接口不变，只是颜色不再是 mygo 自带；`Settings.TermTheme` 的 `dark`/`light` 仍压过窗口主题（老的显式覆盖），此时可能出现深色窗口配浅色终端，那是用户显式要的；`store.SystemDarkMode()` 只剩 `-auto` 家族与 `ui.SystemDark()` 在用，`ui.state` 的 `dark` 恒为真（`a.Dark` 仍从 `c.Theme().Dark` 取）；`defaultInk` 里 `surface` 与 `background` 同色，卡片/对话框只靠 1px 线分开——这是 WindTerm 自己的样子，但背景与表面不再有层次，以后要加回抬升感只改这一个 `ink`。
@@ -1107,3 +1108,10 @@
 - **背景**：同一条导入原先有三个入口（首页空窗格上的按钮、面板列表下方空白的右键菜单、控制工具 `hosts.import`），而前两个入口**什么都不说**：`App.ImportSSH` 只调 `addSSHHosts`，加了几台、叫什么、文件根本没读到（`sshAliases` 打不开文件时静默返回 nil），用户按下去看不出来（用户：「点击了都不知道导入了什么」）。首页那颗按钮还藏着一个条件——只有面板里一台可显示的连接都没有时才出现（`internal/ui/launchpad.go` 先收最多 6 台非 Shell 主机，`len(hosts) == 0` 才走那一支），于是它恰恰在一台连接都没有的时候最难被找到，有一台之后又永远不出现。
 - **决定**：入口只留**工具菜单**一条（「导入 SSH 配置…」，顺序在「重新探测本机终端」之后、分隔线之前）；首页空窗格的按钮与面板空白的右键菜单里那条**删掉**（面板空白只剩「新建会话 (N)」）。导入不再原地静默完成：`App.ImportSSH` 改成开一扇自己的窗（`internal/ui/importwindow.go` 的 `ImportView`，`ui.State.Import` 是 `*ImportReport`，`SurfaceImport` 走 ADR-67 那套开窗与关窗），窗里写三样东西——读的是哪个文件（`File`）、补进来几台与每台的**名字和地址**（就是面板上会写成的那两样，地址与 `hostRow` 同一套回退）、以及没有新的 / 文件读不到时的原因（`Note`，读不到时红字）。`sshAliases` 把「没有家目录」「打不开」「解析失败」三种情形当 `error` 返回，`sshImport` 原样上抛，`App.ImportSSH` 写进 `Note`，不再只剩一句 `log.Printf`。控制工具 `hosts.import` **不开窗**（它本来就把结果当返回值给脚本，`added`/`names`），共用同一份 `sshImport`。
 - **后果**：导入只有一个入口，且在任何视图、任何有连接的状态下都找得到（菜单条 → 工具）；按下之后用户第一次看见「导入了什么」——以前只有 `hosts.import` 的调用者看得见。代价是导入多开一扇窗（`ui.state` 的 `windows` 会多报一个 `import`），且 ADR-70/71 里「会话菜单照 WindTerm 补齐」留下的首页入口没有了：一台连接都没有的新用户要靠菜单条，因此 `docs/usage.md` 的首次连接一节写明这条路。消息与窗的文案跟着进 `i18n`（`Import SSH config…`/`Import from ~/.ssh/config`/`Imported from %s`/`No new hosts…`），首页那颗按钮用的两条旧文案（`Import SSH config`/`Import from ~/.ssh/config`）随之消失。
+
+## ADR-75 默认主题跟随系统：WindTerm 那套补上浅色半边
+
+- **状态**：采纳（2026-12-05）。
+- **背景**：2026-12-05 用户说「修改默认配置，主题默认跟随系统」。ADR-21 把 `palette` 为空定为「就是 WindTerm 深色，系统是浅色也一样」，于是新装、或在浅色桌面上用了一台深色机器的人都得先去菜单里挑一家族的 `-auto` 才不刺眼；而这个应用的其余部分早就在问系统（`store.SystemDarkMode()`、`-auto` 家族、标题栏与弹窗菜单的明暗），只有默认那一套例外。
+- **决定**：`internal/ui/themes.go` 在 `defaultInk` 之外加 `defaultLightInk`（背景与表面同为 `#ffffff`、线 `#d9d9d9`、正文 `#1f1f1f`、次文 `#6f6f6f`、强调仍是 `#0078d4`，与深色那半同一套色序），`defaultLook(dark bool)` 一次 `sync.Once` 建好两半（`recolor(myui.DarkTheme(), defaultInk)` / `recolor(myui.LightTheme(), defaultLightInk)`），`windowTheme(dark)` 的空名与未知名都返回 `defaultLook(dark)`；`WindowTheme()` 仍是 `windowTheme(SystemDark())`，调用点一处不用改。终端同源：`DefaultTerminalTheme(dark bool)` 亮色那半用 VS Code 浅色终端的 16 色（`defaultLightANSI`：绿 `#00bc00`、黄 `#949800`、蓝 `#0451a5`、白 `#555555` 与它们的亮色），`internal/app/term.go` 的 `termLook()` 传 `ui.SystemDark()`，浅色窗口不再配一块深色终端。菜单文案不动（仍是「默认」）；`PaletteNames()` 首项仍是空串，控制接口不变。
+- **后果**：新装与 `palette: ""` 的旧配置跟着系统明暗走：系统深色起来就是原来那套 WindTerm 深色，系统浅色起来是它的白底双胞胎，托盘/时钟切换后重开窗口即换。代价是「默认」这一行**不再是固定的深色**，要钉死一种就得挑某个家族的 `-dark`/`-light`；`defaultInk` 不再唯一（`surface` 与 `background` 同色这个 WindTerm 特征在浅色半边照抄，白卡片仍靠 1px 线分开）。`ui.state` 的 `dark` 不再恒为真（随 `c.Theme().Dark`），`a.Dark` 与 `syncMenus` 因此会在浅色系统下发 `mygo.ThemeLight`，桌面弹窗菜单跟着变浅而不是深（ADR-24 的意图不变，方向随系统）。测试跟着改：`themes_test.go` 的空名两处改 `defaultLook(true)`，新增 `TestTheDefaultLookFollowsTheSystem`（两半的 `Dark` 标志、空名在浅色系统落浅色半边、`WindowTheme()` 经可替换的 `systemDark` 一致）；`dialogs_ui_test.go` 与 `menu_test.go` 取 `defaultLook(true)`（它们量的是深色那半的像素与对比色），`caption_test.go` 的空主题期望改按 `ui.SystemDark()` 算，并多一条 `nord-dark` → `mygo.ThemeDark`。

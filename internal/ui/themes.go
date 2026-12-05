@@ -150,22 +150,38 @@ func recolor(base *myui.Theme, in ink) *myui.Theme {
 	return &t
 }
 
-// defaultInk is the look the window wears when the settings name no palette:
-// WindTerm's dark UI, which the window is modeled on. Its panes are all one
-// color, parted by 1px lines, and its fields sit a step lighter.
+// defaultInk is the look the window wears in the system's dark mode, when the
+// settings name no palette: WindTerm's dark UI, which the window is modeled
+// on. Its panes are all one color, parted by 1px lines, and its fields sit a
+// step lighter.
 var defaultInk = ink{
 	background: "#1c1c1c", surface: "#1c1c1c", border: "#343434",
 	text: "#c8c8c8", muted: "#8f8f8f", accent: "#0078d4", onAccent: "#ffffff",
 }
 
+// defaultLightInk is the same look in the system's light mode: white panes,
+// the same gray lines a step darker, and the same blue for the accent.
+var defaultLightInk = ink{
+	background: "#ffffff", surface: "#ffffff", border: "#d9d9d9",
+	text: "#1f1f1f", muted: "#6f6f6f", accent: "#0078d4", onAccent: "#ffffff",
+}
+
 var (
 	defaultOnce sync.Once
-	defaultPal  *myui.Theme
+	defaultPal  [2]*myui.Theme // light, dark
 )
 
-// defaultLook is the default palette, built once: the frame asks for it every
-// frame, and the copy does not change.
-func defaultLook() *myui.Theme {
-	defaultOnce.Do(func() { defaultPal = recolor(myui.DarkTheme(), defaultInk) })
-	return defaultPal
+// defaultLook is the default palette in the look the system is in, built once:
+// the frame asks for it every frame, and the copies do not change. Light is
+// the white twin of WindTerm's dark UI, not mygo's own light look, so that the
+// default keeps one design in both modes.
+func defaultLook(dark bool) *myui.Theme {
+	defaultOnce.Do(func() {
+		defaultPal[0] = recolor(myui.LightTheme(), defaultLightInk)
+		defaultPal[1] = recolor(myui.DarkTheme(), defaultInk)
+	})
+	if dark {
+		return defaultPal[1]
+	}
+	return defaultPal[0]
 }

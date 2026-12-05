@@ -17,7 +17,7 @@ func TestTheDialogWearsTheWindowTheme(t *testing.T) {
 	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH}
 	tt := ui.NewTester(func(c *ui.Context) { ConnectView(c, st) }, 720, 540)
 	r, g, b, _ := tt.Image().RGBAAt(2, 30).RGBA()
-	ink := defaultLook().Background
+	ink := defaultLook(SystemDark()).Background
 	if uint8(r>>8) != ink.R || uint8(g>>8) != ink.G || uint8(b>>8) != ink.B {
 		t.Fatalf("the bar is %02x%02x%02x, not the window's %02x%02x%02x",
 			uint8(r>>8), uint8(g>>8), uint8(b>>8), ink.R, ink.G, ink.B)

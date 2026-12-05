@@ -24,19 +24,19 @@ var systemDark = store.SystemDarkMode
 func SystemDark() bool { return systemDark() }
 
 // WindowTheme is the palette the window is painted with: the one the settings
-// name, or the default look when they name none.
+// name, or the default look in the system's own mode when they name none.
 func (st *State) WindowTheme() *myui.Theme { return st.windowTheme(SystemDark()) }
 
 // windowTheme is the palette the settings name; none, or a name nobody knows,
-// is the default look, WindTerm's dark UI. A following palette follows the
-// system's light and dark mode, dark being the look the system is in now.
+// is the default look in the look the system is in, dark being that mode now.
+// A following palette follows the system's light and dark mode the same way.
 func (st *State) windowTheme(dark bool) *myui.Theme {
 	for _, p := range palettes() {
 		if p.key == st.Settings.Palette {
 			return p.forLook(dark)
 		}
 	}
-	return defaultLook()
+	return defaultLook(dark)
 }
 
 // themeMenu is 视图 → 主题: mygo's own look, then one row per palette, the one

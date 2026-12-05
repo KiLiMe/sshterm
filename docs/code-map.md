@@ -72,7 +72,7 @@
 | `internal/ui/searchPanel.go` | 76 | 搜索卡与结果行 |
 | `internal/store/search.go` | 8 | `SearchHit` |
 | `internal/ui/session.go` | 98 | 会话设置窗（ADR-68）：`SessionView` = `formWindow` + `sessionPage`；`sessionPage` 是终端路径/参数/工作目录/标签与 `SessionForm` 的副本（`sessionTab` 已删） |
-| `internal/ui/themes.go` | 171 | 窗口主题：`families()` 九个家族各两套 `ink`、`palettes()`（`sync.Once`）、`recolor`、`defaultInk`/`defaultLook()`（空名与未知名落的 WindTerm 深色）、`windowTheme`/`WindowTheme`、`themeMenu`、`settingsPalette`、`PaletteNames`/`PaletteLabel`；终端版 `terminalFor`、`TerminalThemeFor(key, dark)`、`DefaultTerminalTheme()`、`ansi`/`defaultANSI` 十六色表、`systemDark`/`SystemDark`、`terminalMenu`、`settingsTermPalette` **2026-11-24 拆开**：跟随系统、`WindowTheme`/`windowTheme`、`themeMenu`、`PaletteNames`/`PaletteLabel` 在 `themesystem.go`，终端十六色（`ansi`/`defaultANSI`/`terminalFor`/`TerminalThemeFor`/`DefaultTerminalTheme`/`terminalMenu`/`settingsTermPalette`）在 `terminaltheme.go`。 |
+| `internal/ui/themes.go` | 187 | 窗口主题：`families()` 九个家族各两套 `ink`、`palettes()`（`sync.Once`）、`recolor`、`defaultInk`/`defaultLightInk`/`defaultLook(dark)`（空名与未知名落的 WindTerm 那套，深/浅各一半，跟系统）、`windowTheme`/`WindowTheme`、`themeMenu`、`settingsPalette`、`PaletteNames`/`PaletteLabel`；终端版 `terminalFor`、`TerminalThemeFor(key, dark)`、`DefaultTerminalTheme(dark)`、`ansi`/`defaultANSI`/`defaultLightANSI` 十六色表、`systemDark`/`SystemDark`、`terminalMenu`、`settingsTermPalette` **2026-11-24 拆开**：跟随系统、`WindowTheme`/`windowTheme`、`themeMenu`、`PaletteNames`/`PaletteLabel` 在 `themesystem.go`，终端十六色（`ansi`/`defaultANSI`/`defaultLightANSI`/`terminalFor`/`TerminalThemeFor`/`DefaultTerminalTheme(dark)`/`terminalMenu`/`settingsTermPalette`）在 `terminaltheme.go`。 |
 | `internal/ui/editor.go` | 41 | 文件编辑器卡：路径条、未保存、保存/关闭、`TextArea` |
 | `internal/ui/rename.go` | 24 | 重命名标签页的小对话框（`renameDialog`） |
 | `internal/ui/connbar.go` | 100 | 掉线提示条：`connBarHeight = 30`、`connBar`（最后一条原因 + 重新连接 + 详情（n）+ ✕）、`connButton`（带框的小按钮，`Label` 给测试找）、`openEndings`/`endingsDialog`（快照卡片，ADR-29） |
@@ -123,7 +123,7 @@
 | --- | --- | --- |
 | `internal/app/local.go` | 44 | 本机 shell 作为标签页：`OpenLocal`/`OpenLocalNew`/`startLocal`/`localOptions`；程序本身在 `shellsess.go`，这里只是装它的会话 |
 | `internal/app/shellsess.go` | 153 | shell 行的程序与选项：`OpenShell`/`OpenShellNew`/`startShell`/`startShellHost`/`shellCommandOf`/`defaultShell`/`shellCommand`/`splitArgs`；只有 `Protocol == "shell"` 的行会走到这里 |
-| `internal/app/term.go` | 126 | 一个会话画在哪个终端里：`buildTerm`（主题、回滚、鼠标、铃声）、`termLook`；`openSSH`/`startLocal`/`startShell` 各调一次 |
+| `internal/app/term.go` | 131 | 一个会话画在哪个终端里：`buildTerm`（主题、回滚、鼠标、铃声）、`termLook`；`openSSH`/`startLocal`/`startShell` 各调一次 |
 
 ### 来自 `internal/app/tunnels.go`
 
@@ -167,8 +167,8 @@
 
 | 文件 | 行数 | 是什么 |
 | --- | --- | --- |
-| `internal/ui/themesystem.go` | 114 | 窗口有哪些外观、用哪一个：`systemDark`/`SystemDark`/`WindowTheme`/`windowTheme`/`themeMenu`/`PaletteNames`/`PaletteLabel` |
-| `internal/ui/terminaltheme.go` | 187 | 调色板的终端版：`ansi`/`defaultANSI` 十六色、`terminalFor`/`TerminalThemeFor`/`DefaultTerminalTheme`/`terminalMenu`/`settingsTermPalette` |
+| `internal/ui/themesystem.go` | 112 | 窗口有哪些外观、用哪一个：`systemDark`/`SystemDark`/`WindowTheme`/`windowTheme`/`themeMenu`/`PaletteNames`/`PaletteLabel` |
+| `internal/ui/terminaltheme.go` | 200 | 调色板的终端版：`ansi`/`defaultANSI`/`defaultLightANSI` 十六色、`terminalFor`/`TerminalThemeFor`/`DefaultTerminalTheme(dark)`/`terminalMenu`/`settingsTermPalette` |
 
 ### 来自 `internal/ui/settings.go`
 

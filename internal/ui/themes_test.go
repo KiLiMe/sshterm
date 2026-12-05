@@ -41,7 +41,7 @@ func TestEveryFamilyHasBothLooks(t *testing.T) {
 }
 
 // TestTheWindowThemeFollowsTheKey is the rule the window follows: the theme
-// the settings name, and the default look (WindTerm's dark UI) for none or
+// the settings name, and the default look in the system's own mode for none or
 // for a name nobody knows.
 func TestTheWindowThemeFollowsTheKey(t *testing.T) {
 	if got, want := stTheme("nord-dark").windowTheme(true), palettes()[3].theme; got != want {
@@ -50,14 +50,33 @@ func TestTheWindowThemeFollowsTheKey(t *testing.T) {
 	if got, want := stTheme("nord-light").windowTheme(false), palettes()[4].theme; got != want {
 		t.Errorf("nord-light: %v, want %v", got, want)
 	}
-	if got, want := stTheme("").windowTheme(true), defaultLook(); got != want {
-		t.Errorf("an empty name: %v, want the default look", got)
+	if got, want := stTheme("").windowTheme(true), defaultLook(true); got != want {
+		t.Errorf("an empty name on a dark system: %v, want the default look", got)
 	}
-	if got, want := stTheme("no-such").windowTheme(true), defaultLook(); got != want {
+	if got, want := stTheme("no-such").windowTheme(true), defaultLook(true); got != want {
 		t.Errorf("an unknown name: %v, want the default look", got)
 	}
-	if !defaultLook().Dark {
-		t.Error("the default look is not the dark one")
+}
+
+// TestTheDefaultLookFollowsTheSystem is a fresh install: no palette named, and
+// the window wears the default look's dark half on a dark system and its light
+// half on a light one — WindTerm's dark UI in both, one of them white.
+func TestTheDefaultLookFollowsTheSystem(t *testing.T) {
+	if !defaultLook(true).Dark {
+		t.Error("the default look's dark half is not dark")
+	}
+	if defaultLook(false).Dark {
+		t.Error("the default look's light half is dark")
+	}
+	if got, want := stTheme("").windowTheme(false), defaultLook(false); got != want {
+		t.Errorf("an empty name on a light system: %v, want the light default", got)
+	}
+	// The frame asks through SystemDark, which a test can answer for itself.
+	was := systemDark
+	systemDark = func() bool { return false }
+	defer func() { systemDark = was }()
+	if got, want := stTheme("").WindowTheme(), defaultLook(false); got != want {
+		t.Errorf("through SystemDark: %v, want the light default", got)
 	}
 }
 
@@ -127,11 +146,22 @@ func TestTheTerminalWearsTheWindowPalette(t *testing.T) {
 	if TerminalThemeFor("", true) != nil {
 		t.Fatal("an empty name is the window's look, not a palette's")
 	}
-	if got, want := DefaultTerminalTheme().Background, myui.Hex("#1c1c1c"); got != want {
+	if got, want := DefaultTerminalTheme(true).Background, myui.Hex("#1c1c1c"); got != want {
 		t.Errorf("the default background is %v, want %v", got, want)
 	}
-	if got, want := DefaultTerminalTheme().Foreground, myui.Hex("#c8c8c8"); got != want {
+	if got, want := DefaultTerminalTheme(true).Foreground, myui.Hex("#c8c8c8"); got != want {
 		t.Errorf("the default text is %v, want %v", got, want)
+	}
+	// The default look follows the system, and so does its terminal: white
+	// paper and the light 16 colors when it is in its light half.
+	if got, want := DefaultTerminalTheme(false).Background, myui.Hex("#ffffff"); got != want {
+		t.Errorf("the light default background is %v, want %v", got, want)
+	}
+	if got, want := DefaultTerminalTheme(false).Foreground, myui.Hex("#1f1f1f"); got != want {
+		t.Errorf("the light default text is %v, want %v", got, want)
+	}
+	if got, want := DefaultTerminalTheme(false).Palette[4], myui.Hex("#0451a5"); got != want {
+		t.Errorf("the light default blue is %v, want %v", got, want)
 	}
 	dark := TerminalThemeFor("dracula-dark", true)
 	if dark == nil {

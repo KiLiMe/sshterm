@@ -42,15 +42,21 @@ func TestTintingWithoutAWindowIsQuiet(t *testing.T) {
 
 // TestTheMenusTakeTheWindowsAppearance: the popup menus are the desktop's and
 // follow the appearance mygo holds, which is the system's until told, so the
-// darkest theme on a light desktop left them white.
+// darkest theme on a light desktop left them white. The default look is the
+// system's own mode (ADR-75), and a named palette decides for itself.
 func TestTheMenusTakeTheWindowsAppearance(t *testing.T) {
 	told := fakeAppearance(t)
+	byDefault := mygo.ThemeLight
+	if ui.SystemDark() {
+		byDefault = mygo.ThemeDark
+	}
 	for _, tc := range []struct {
 		palette string
 		want    mygo.ThemeSource
 	}{
-		{"", mygo.ThemeDark}, // Default is WindTerm's dark (ADR-21)
+		{"", byDefault}, // the default look follows the system (ADR-75)
 		{"nord-light", mygo.ThemeLight},
+		{"nord-dark", mygo.ThemeDark},
 	} {
 		a := &App{State: &ui.State{Settings: store.Settings{Palette: tc.palette}}}
 		a.syncChrome()

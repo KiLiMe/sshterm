@@ -95,16 +95,31 @@ func terminalFor(in ink, colors [16]string) *terminal.Theme {
 	return th
 }
 
-// defaultANSI is the 16 colors the default look's terminal hands out: the set
-// VS Code's dark terminal ships, which is what WindTerm's own default follows.
+// defaultANSI is the 16 colors the default look's terminal hands out in the
+// system's dark mode: the set VS Code's dark terminal ships, which is what
+// WindTerm's own default follows.
 var defaultANSI = [16]string{
 	"#000000", "#cd3131", "#0dbc79", "#e5e510", "#2472c8", "#bc3fbc", "#11a8cd", "#e5e5e5",
 	"#666666", "#f14c4c", "#23d18b", "#f5f543", "#3b8eea", "#d670d6", "#29b8db", "#e5e5e5",
 }
 
-// DefaultTerminalTheme is the terminal of the default look: the window's own
-// background and text, so a fresh window opens a terminal that belongs to it.
-func DefaultTerminalTheme() *terminal.Theme { return terminalFor(defaultInk, defaultANSI) }
+// defaultLightANSI is the same set in the system's light mode: the one VS
+// Code's light terminal ships, its greens and yellows darkened to be read on
+// white.
+var defaultLightANSI = [16]string{
+	"#000000", "#cd3131", "#00bc00", "#949800", "#0451a5", "#bc05bc", "#0598bc", "#555555",
+	"#666666", "#cd3131", "#14ce14", "#b5ba00", "#0451a5", "#bc05bc", "#0598bc", "#a5a5a5",
+}
+
+// DefaultTerminalTheme is the terminal of the default look in the look the
+// system is in: the window's own background and text, and the 16 colors that
+// go with them, so a fresh window opens a terminal that belongs to it.
+func DefaultTerminalTheme(dark bool) *terminal.Theme {
+	if dark {
+		return terminalFor(defaultInk, defaultANSI)
+	}
+	return terminalFor(defaultLightInk, defaultLightANSI)
+}
 
 // TerminalThemeFor is the terminal of a palette: the look's own background
 // and text, its accent as the cursor, its muted color as the selection, and

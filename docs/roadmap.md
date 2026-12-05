@@ -161,10 +161,10 @@
       自己记（`internal/app/run.go` 的 `StateKey: "main"`），落 `%AppData%\sshterm\window-state.json`
       （`main` 与 `connection-dialog` 两条，含最大化状态）
 - [x] **字体、字号、行高、配色** — 设置→常规→终端（`settings.json` 的 `font`/`fontSize`/`lineHeight`/`termTheme`；`App.applyLook()` 对已开的终端立即生效）；窗口的字体仍是 mygo 的默认，只换了终端
-- [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外加 `Default`（内置 WindTerm 深色，2026-11-22 起不跟系统，见 ADR-21）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`。
+- [x] **窗口主题** — 视图 → 主题 ▸ / 设置 → 常规 → 主题：九个家族（Dracula/Nord/Solarized/Gruvbox/Tokyo Night/One Dark/Rosé Pine/Catppuccin/GitHub）各深/浅两套，外加 `Default`（内置 WindTerm 那套的深/浅两面，2026-12-05 起跟系统，见 ADR-75）；`internal/ui/themes.go` 在 mygo 的 `LightTheme()/DarkTheme()` 上重刷颜色，`view()` 开头 `c.SetTheme`，存 `settings.json` 的 `palette`，工具 `settings.set {palette}`。
   **对话框也跟窗口**：主题现在挂在窗口上（`ui.State.paint(c)`，主窗的 `view()` 与 `DialogView` 都先调），对话框不再是白底卡片（ADR-23）。
 **桌面画的菜单也跟着**：右键菜单是 Win32 原生的，颜色归 mygo 的进程级外观；`internal/app/caption.go` 的 `syncMenus` 每帧把它对到 `WindowTheme().Dark`（`mygo.Theme.SetSource`），深色页旁边不再挂白菜单；颜色是 Windows 自己的深色（`#2C2C2C` 一带），没有 WindTerm 那种快捷键列与图标（ADR-24，自绘菜单才做得到，没做）。
-  **终端默认跟着窗口主题，也可另选一套**：`ui.TerminalThemeFor(key, dark)` 给出同家族的背景/前景/光标与十六色（`ansi` 表），空名时用 `ui.DefaultTerminalTheme()`；`视图 → 终端主题 ▸` 与设置里的「终端配色」写 `settings.json` 的 `termPalette`（首项「跟随窗口主题」= 空），`termLook()` 的优先级是 `termPalette` → `termTheme` 三档 → 窗口的 `palette` → 默认那一套，`Act.Palette`/`Act.TerminalPalette` 都即时 `applyLook()`
+  **终端默认跟着窗口主题，也可另选一套**：`ui.TerminalThemeFor(key, dark)` 给出同家族的背景/前景/光标与十六色（`ansi` 表），空名时用 `ui.DefaultTerminalTheme(ui.SystemDark())`；`视图 → 终端主题 ▸` 与设置里的「终端配色」写 `settings.json` 的 `termPalette`（首项「跟随窗口主题」= 空），`termLook()` 的优先级是 `termPalette` → `termTheme` 三档 → 窗口的 `palette` → 默认那一套，`Act.Palette`/`Act.TerminalPalette` 都即时 `applyLook()`
       **没做**：自定义主题（用户自备 JSON）
 - [x] **界面配置保存** — 面板的位置与开关、面板的视图、轨道上关掉的按钮存进 `settings.json` 的 `ui`（`App.RememberUI()` 在每次工具调用后与关窗时写，UI 改动调 `st.rememberChrome()`），启动时 `newApp` 回灌；主题与字体本来就在 `settings.json`
 - [x] **响铃开关** — `settings.json` 的 `bell`（空/`sound`，`none` 静音），`buildTerm` 的 `terminal.Options.OnBell` → `a.Do` → `ringBell()`（`user32!MessageBeep`，无 cgo）；设置 → 常规 → 终端 → 响铃

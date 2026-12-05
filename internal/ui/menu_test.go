@@ -698,7 +698,7 @@ func TestTheSessionMenuDisconnectsAndSavesAndKeepsLogs(t *testing.T) {
 // on it; a greyed row keeps the panel's ground and the muted writing, and the
 // row whose submenu shows keeps the accent ground with plain writing.
 func TestTheRowUnderThePointerTakesTheAccent(t *testing.T) {
-	th := defaultLook()
+	th := defaultLook(true)
 	plain := menuItem{label: "Reconnect"}
 	off := menuItem{label: "Save selection as…", off: true}
 	cases := []struct {

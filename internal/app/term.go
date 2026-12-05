@@ -106,11 +106,11 @@ func (a *App) buildTerm(s *session.Session, opts terminal.Options) {
 // termLook is the font and the colors of a new terminal, from the settings:
 // the system's font at 13 DIPs when they name none, and the window's colors
 // unless the terminal has a theme of its own. A named window palette brings
-// its own terminal colors, and none brings the default look's, so a dark
-// window no longer sits beside a light terminal.
+// its own terminal colors, and none brings the default look's in the system's
+// own mode, so a dark window no longer sits beside a light terminal.
 func (a *App) termLook() (terminal.Font, *terminal.Theme) {
 	s := a.Settings
-	theme := ui.DefaultTerminalTheme()
+	theme := ui.DefaultTerminalTheme(ui.SystemDark())
 	switch s.TermTheme {
 	case "dark":
 		theme = terminal.DarkTheme()
