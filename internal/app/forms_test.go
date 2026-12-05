@@ -80,3 +80,20 @@ func TestSaveSessionAsStartsTheFormOnTheSession(t *testing.T) {
 		t.Fatal("a window with no session opened a form")
 	}
 }
+
+// TestEveryWindowHasATitleOfItsOwn: the desktop draws the title bar now
+// (ADR-73), so its title is the only thing saying what a window is — and it is
+// made when the window opens, because 新建连接 is 新建会话 or 编辑连接 depending
+// on the form it holds.
+func TestEveryWindowHasATitleOfItsOwn(t *testing.T) {
+	a := &App{State: &ui.State{}}
+	for _, f := range []form{formAbout, formConnect, formTunnels, formSettings, formSession} {
+		if got := a.specOf(f).title(a); got == "" {
+			t.Fatalf("%v has no title for the desktop's bar", f)
+		}
+	}
+	a.Edit = 0
+	if got, want := a.specOf(formConnect).title(a), ui.T("Edit connection"); got != want {
+		t.Fatalf("the form for a host that exists is titled %q, want %q", got, want)
+	}
+}

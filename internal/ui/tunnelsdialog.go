@@ -33,14 +33,14 @@ const (
 	tunnelPickBarH = 26
 )
 
-// TunnelsView draws the window the tunnels have (ADR-61, ADR-67): the bar it
-// is dragged by, the list on the left that picks what the form on the right
-// edits, the line above the buttons that says what closing will do, and the
-// buttons that are the only way to keep what is typed (ADR-62).
+// TunnelsView draws the window the tunnels have (ADR-61, ADR-67): the list on
+// the left that picks what the form on the right edits, the line above the
+// buttons that says what closing will do, and the buttons that are the only way
+// to keep what is typed (ADR-62).
 func TunnelsView(c *myui.Context, st *State) {
-	// The bar's ✕ is the window's 取消: a form nobody wrote is a copy, and
-	// putting the window away drops it (ADR-62). Escape is the ✕.
-	st.formWindow(c, T("Tunnels"), func() { st.Act.CancelTunnel() }, func() {
+	// Escape is the window's ✕: a form nobody wrote is a copy, and putting it
+	// away drops it (ADR-62).
+	st.formWindow(c, func() { st.Act.CancelTunnel() }, func() {
 		t := c.Theme()
 		myui.Column(c).Gap(tunnelGap).Padding(tunnelPad).Grow(1).Shrink(1).FillWidth().Children(func() {
 			myui.Row(c).Gap(12).Grow(1).Shrink(1).AlignItems(myui.Stretch).Children(func() {
@@ -287,11 +287,11 @@ func tunnelFormHint(carrier bool) string {
 
 // tunnelFieldsRoom is how tall each side of the window may grow, in the window
 // the frame is drawn in — the tunnel window's own height, not the session's:
-// the bar, the strip between the sides and what is under them are paid for
-// here.
+// the strip between the sides and what is under them are paid for here (the
+// title bar is the desktop's and takes nothing from the page, ADR-73).
 func (st *State) tunnelFieldsRoom(c *myui.Context) float32 {
 	_, h := c.Size()
-	chrome := float32(DialogBarHeight + 2*tunnelPad + 3*tunnelGap + tunnelHintH + tunnelFooterH)
+	chrome := float32(2*tunnelPad + 3*tunnelGap + tunnelHintH + tunnelFooterH)
 	if room := h - chrome; room > 120 {
 		return room
 	}

@@ -126,19 +126,20 @@ func TestDoneShutsTheCard(t *testing.T) {
 	}
 }
 
-// TestTheCardHasABarOfItsOwn: the window brings no title bar, so the bar the
-// card is dragged by is the window's title — and its ✕ closes the window.
-func TestTheCardHasABarOfItsOwn(t *testing.T) {
+// TestTheAboutWindowClosesOnEscape: the window brings a title bar of its own
+// from the desktop, ✕ included (ADR-73), so what the page draws is the card —
+// and Escape is the closing it has to get right.
+func TestTheAboutWindowClosesOnEscape(t *testing.T) {
 	act := &pageActions{}
 	st := &State{Act: act}
 	st.About = &About{Version: "0.1.0"}
 	tt := myui.NewTester(func(c *myui.Context) { AboutView(c, st) }, 460, 620)
-	if !tt.HasText(T("About sshterm")) {
-		t.Fatalf("the window has no title, texts were %q", tt.Texts())
+	if !tt.HasText("sshterm") {
+		t.Fatalf("the window has no card, texts were %q", tt.Texts())
 	}
-	tt.Click("Close")
+	tt.Key(0, myui.KeyEscape)
 	tt.Frame()
 	if len(act.closed) != 1 || act.closed[0] != SurfaceAbout {
-		t.Fatalf("the ✕ asked to close %v, want [SurfaceAbout]", act.closed)
+		t.Fatalf("Escape asked to close %v, want [SurfaceAbout]", act.closed)
 	}
 }

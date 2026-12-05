@@ -35,7 +35,10 @@ const (
 // size it opens at and cannot go below, the key its place is kept under, what
 // it draws, and what closing it means for the state.
 type formSpec struct {
-	title      string
+	// title is the window's title, what the desktop draws its bar with
+	// (ADR-73): a function, because 新建连接 is 新建会话 or 编辑连接 depending
+	// on the form it holds when it is opened.
+	title      func(a *App) string
 	width      int
 	height     int
 	minW, minH int
@@ -52,9 +55,8 @@ func (a *App) specOf(f form) formSpec {
 	switch f {
 	case formConnect:
 		return formSpec{
-			// The bar says which of the two the form is (新建会话 or 编辑连接);
-			// the window's own title is the one thing that does not change.
-			title:    ui.T("New connection"),
+			// The title says which of the two the form is (新建会话 or 编辑连接);
+			title:    func(a *App) string { return a.State.DialogTitle() },
 			width:    720,
 			height:   540,
 			minW:     520,
@@ -69,7 +71,7 @@ func (a *App) specOf(f form) formSpec {
 		return formSpec{
 			// The card is a column of eight short rows: a window much taller
 			// than that is mostly the background showing.
-			title:    ui.T("About sshterm"),
+			title:    func(a *App) string { return ui.T("About sshterm") },
 			width:    460,
 			height:   430,
 			minW:     420,
@@ -80,7 +82,7 @@ func (a *App) specOf(f form) formSpec {
 		}
 	case formTunnels:
 		return formSpec{
-			title:    ui.T("Tunnels"),
+			title:    func(a *App) string { return ui.T("Tunnels") },
 			width:    860,
 			height:   620,
 			minW:     700,
@@ -95,24 +97,26 @@ func (a *App) specOf(f form) formSpec {
 		return formSpec{
 			// The settings are the one window worth twice the room of the
 			// others: four sections, and the cards beside them.
-			title:    ui.T("Settings"),
+			title:    func(a *App) string { return ui.T("Settings") },
 			width:    900,
 			height:   680,
 			minW:     780,
 			minH:     560,
 			stateKey: "form-settings",
 			content:  ui.SettingsView,
-			// Closing the window puts the page's flags back: CloseSettings
-			// has already written or restored the settings themselves.
+			// Closing the window puts back what the page changed unless Cancel
+			// or OK has already settled it: the ✕ is the desktop's (ADR-73),
+			// and it has no way to ask first.
 			closed: func(a *App) {
-				a.SettingsOpen, a.ResetAsk, a.ProbeNote = false, false, ""
+				a.State.RestoreSettings()
+				a.SettingsOpen = false
 			},
 		}
 	case formSession:
 		return formSpec{
 			// Four fields and a line of explanation: taller than that is
 			// mostly the background showing.
-			title:    ui.T("Session settings"),
+			title:    func(a *App) string { return ui.T("Session settings") },
 			width:    620,
 			height:   440,
 			minW:     520,
@@ -134,8 +138,9 @@ func (a *App) openForm(f form) {
 		return
 	}
 	spec := a.specOf(f)
+	title := spec.title(a)
 	if w := a.forms[f]; w != nil {
-		w.SetTitle(spec.title)
+		w.SetTitle(title)
 		w.Focus()
 		return
 	}
@@ -143,7 +148,7 @@ func (a *App) openForm(f form) {
 		a.forms = map[form]*mygo.Window{}
 	}
 	w := mygo.NewWindow(mygo.WindowOptions{
-		Title:     spec.title,
+		Title:     title,
 		Width:     spec.width,
 		Height:    spec.height,
 		MinWidth:  spec.minW,
@@ -152,18 +157,20 @@ func (a *App) openForm(f form) {
 		// goes, but the session keeps taking clicks: that is what not being
 		// modal buys.
 		Parent: a.Win,
-		// The form draws its own bar, as the session does, so the window
-		// brings no title bar and no buttons of its own: one ✕ in the bar, in
-		// the theme of the app.
-		TitleBarStyle:     mygo.TitleBarHidden,
-		TitleBarHeight:    ui.DialogBarHeight,
-		HideWindowButtons: true,
+		// The title bar is the desktop's, as it is on the session window
+		// (ADR-17, ADR-73): it draws the title, the buttons and the drag, and
+		// the page starts under it — that is what brings 贴靠、双击最大化、
+		// 系统的窗口菜单 and high DPI for free.
+		//
 		// Where the form was left is where it opens again, even off the
 		// screen.
 		StateKey: spec.stateKey,
 		Content:  myui.View(func(c *myui.Context) { spec.content(c, a.State) }),
 	})
 	a.forms[f] = w
+	// The desktop draws this bar in its own blue otherwise; the frame hands it
+	// the theme's colors as it does for the session's (caption.go).
+	tintCaption(w.NativeHandle(), chromeOf(a.WindowTheme()))
 	// Closing the window, by its own ✕ or by ours, is the same thing.
 	w.OnClosed(func() {
 		if a.forms[f] != w {

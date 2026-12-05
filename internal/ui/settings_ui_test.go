@@ -168,9 +168,10 @@ func TestTheSettingsAreAWindowOfTheirOwn(t *testing.T) {
 	}
 }
 
-// TestTheSettingsWindowClosesItself: the bar's ✕ and Escape drop what the page
-// changed, as Cancel does, and ask the app to close the window it opened
-// (ADR-67).
+// TestTheSettingsWindowClosesItself: Escape drops what the page changed, as
+// Cancel does, and asks the app to close the window it opened (ADR-67); its ✕
+// is the desktop's (ADR-73), and the app settles the same thing when it fires
+// (forms.go).
 func TestTheSettingsWindowClosesItself(t *testing.T) {
 	english(t)
 	act := &pageActions{}
@@ -178,13 +179,47 @@ func TestTheSettingsWindowClosesItself(t *testing.T) {
 	st.Settings = store.Settings{Lang: "en"}
 	st.SettingsBefore = st.Settings
 	tt := myui.NewTester(func(c *myui.Context) { SettingsView(c, st) }, 900, 680)
-	if !tt.HasText(i18n.T("Settings")) {
-		t.Fatalf("the window has no title, texts were %q", tt.Texts())
+	if !tt.HasText(i18n.T("General")) {
+		t.Fatalf("the window has no sections, texts were %q", tt.Texts())
 	}
-	tt.Click("Close")
+	tt.Key(0, myui.KeyEscape)
 	tt.Frame()
 	if len(act.closed) != 1 || act.closed[0] != SurfaceSettings {
-		t.Fatalf("the ✕ asked to close %v, want [SurfaceSettings]", act.closed)
+		t.Fatalf("Escape asked to close %v, want [SurfaceSettings]", act.closed)
+	}
+}
+
+// TestClosingWithoutAButtonIsACancel: the ✕ of a window whose title bar is the
+// desktop's (ADR-73) arrives with no press of Cancel or OK, and a close that is
+// not OK is a Cancel: the copy goes back. A close that kept them has already
+// moved the copy on, so the same call after it has nothing to undo.
+func TestClosingWithoutAButtonIsACancel(t *testing.T) {
+	act := &pageActions{}
+	st := &State{Act: act}
+	st.Settings = store.Settings{Palette: "light"}
+	st.SettingsBefore = st.Settings
+	st.Settings.Palette = "dark"
+	st.ResetAsk = true
+	st.ProbeNote = "found two"
+
+	st.RestoreSettings()
+	if st.Settings.Palette != "light" {
+		t.Fatalf("the ✕ kept the theme %q, want the one the window opened with", st.Settings.Palette)
+	}
+	if st.ResetAsk || st.ProbeNote != "" {
+		t.Fatalf("the ✕ left reset %v and note %q", st.ResetAsk, st.ProbeNote)
+	}
+	if act.settingsSaved {
+		t.Fatal("the ✕ wrote what the page changed")
+	}
+
+	// OK settles them: the copy is what was kept, and the call after it puts
+	// nothing back.
+	st.Settings.Palette = "dark"
+	st.CloseSettings(true)
+	st.RestoreSettings()
+	if st.Settings.Palette != "dark" {
+		t.Fatalf("the call after OK put back %q, want what OK kept", st.Settings.Palette)
 	}
 }
 
@@ -233,8 +268,8 @@ func TestTheSettingsLeaveThePanelBe(t *testing.T) {
 }
 
 // TestTheSessionSettingsHaveAWindowOfTheirOwn: 会话设置 is not a tab of the
-// strip any more (ADR-68). The window has its own bar and a ✕ that asks the app
-// to close it, and the strip keeps saying only "one" while it is up.
+// strip any more (ADR-68). Its ✕ is the desktop's and Escape is the page's
+// (ADR-73), and the strip keeps saying only "one" while it is up.
 func TestTheSessionSettingsHaveAWindowOfTheirOwn(t *testing.T) {
 	was := i18n.Lang()
 	i18n.Set("en")
@@ -244,13 +279,10 @@ func TestTheSessionSettingsHaveAWindowOfTheirOwn(t *testing.T) {
 	st.Tabs.Add(shellSession("one"))
 
 	tt := myui.NewTester(func(c *myui.Context) { SessionView(c, st) }, 620, 560)
-	if !tt.HasText(i18n.T("Session settings")) {
-		t.Fatalf("the window has no title: %q", tt.Texts())
-	}
-	tt.Click("Close")
+	tt.Key(0, myui.KeyEscape)
 	tt.Frame()
 	if len(act.closed) != 1 || act.closed[0] != SurfaceSession {
-		t.Fatalf("the ✕ asked to close %v, want [SurfaceSession]", act.closed)
+		t.Fatalf("Escape asked to close %v, want [SurfaceSession]", act.closed)
 	}
 
 	// The strip of the window beside it is the sessions', not the page's.

@@ -46,7 +46,7 @@ func TestTheCardListsTheTunnels(t *testing.T) {
 	// every group heading in the app is written.
 	// The list picks what the form edits, so with nothing picked the right
 	// side is the one sentence and the button that makes a tunnel.
-	for _, want := range []string{"web", "db", "OTHER", i18n.T("Tunnels"), i18n.T("New tunnel"), i18n.T("OK")} {
+	for _, want := range []string{"web", "db", "OTHER", i18n.T("New tunnel"), i18n.T("OK")} {
 		if !tt.HasText(want) {
 			t.Fatalf("the card does not say %q: %v", want, tt.Texts())
 		}
@@ -127,10 +127,10 @@ func TestTheListFillsTheWindowBesideTheForm(t *testing.T) {
 	}
 }
 
-// TestTheTunnelWindowHasABarOfItsOwn: the window brings no title bar of its own
-// (ADR-67), so the bar is what says what the window is, and its ✕ puts the
-// window away — the same as Cancel, since a form nobody wrote is a copy.
-func TestTheTunnelWindowHasABarOfItsOwn(t *testing.T) {
+// TestTheTunnelWindowClosesOnEscape: the title bar is the desktop's now, ✕
+// included (ADR-73), so Escape puts the window away — the same as Cancel, since
+// a form nobody wrote is a copy.
+func TestTheTunnelWindowClosesOnEscape(t *testing.T) {
 	english(t)
 	act := &closing{idle: &idle{}}
 	st := baseList(act)
@@ -138,16 +138,13 @@ func TestTheTunnelWindowHasABarOfItsOwn(t *testing.T) {
 	tunnelFormBox(st, aTunnel(false, true))
 
 	tt := myui.NewTester(func(c *myui.Context) { TunnelsView(c, st) }, 900, 700)
-	if !tt.HasText(i18n.T("Tunnels")) {
-		t.Fatalf("the window has no title, texts were %q", tt.Texts())
-	}
-	tt.Click("Close")
+	tt.Key(0, myui.KeyEscape)
 	tt.Frame()
 	if !act.cancelled {
-		t.Fatal("the ✕ did not put the window away")
+		t.Fatal("Escape did not put the window away")
 	}
 	if act.saved {
-		t.Fatal("the ✕ wrote what was typed")
+		t.Fatal("Escape wrote what was typed")
 	}
 }
 

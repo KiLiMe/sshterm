@@ -161,7 +161,7 @@ func (st *State) DialogTitle() string {
 func ConnectView(c *myui.Context, st *State) {
 	// Escape is the ✕, as in every window of the app's own (formWindow): it
 	// leaves the form the way Cancel does, dropping the copy it was editing.
-	st.formWindow(c, st.DialogTitle(), st.Act.CloseForm, func() {
+	st.formWindow(c, st.Act.CloseForm, func() {
 		st.dialogBody(c)
 		st.dialogFooter(c)
 	})
@@ -180,55 +180,22 @@ func (st *State) dialogBody(c *myui.Context) {
 	})
 }
 
-// DialogBarHeight is the height of the dialog's own bar: the inset the
-// window keeps clear and the bar drawn in it are one number, so a drag
-// anywhere on the bar moves the window.
-const DialogBarHeight = 40
-
-// dialogBar is the bar the connection form is titled with: windowBar with the
 // formWindow draws one of the app's own windows (ADR-67): the theme put on the
-// context, the column that is the window, the bar it is dragged by, and the
-// Escape key that closes it exactly as the bar's ✕ does. The body is what the
-// window holds, drawn between the bar and the bottom edge.
+// context, the column that is the window, and the Escape key that closes it as
+// the title bar's ✕ does. The body is what the window holds.
 //
-// Every window of the app is drawn through this one place, so a window cannot
-// forget its bar, and cannot forget that a bar closes: 新建连接 had no Escape
-// while each window wired its own.
-func (st *State) formWindow(c *myui.Context, title string, close func(), body func()) {
+// The title bar itself is the desktop's, as it is on the session window
+// (ADR-17): the five windows take the system's, so the page draws neither a bar
+// nor a ✕ (ADR-73). Every window is still drawn through this one place, so a
+// window cannot forget that Escape closes: 新建连接 had no Escape while each
+// window wired its own.
+func (st *State) formWindow(c *myui.Context, close func(), body func()) {
 	st.paint(c)
 	t := c.Theme()
 	myui.Column(c).Fill().Background(t.Background).Children(func() {
-		st.windowBar(c, title, close)
 		body()
 	})
 	c.OnShortcut(0, myui.KeyEscape, func() { st.Act.Do(close) })
-}
-
-// windowBar is the bar every one of the app's own windows is titled with.
-func (st *State) windowBar(c *myui.Context, title string, close func()) {
-	t := c.Theme()
-	// The bar is the window's title bar: the window has none of its own,
-	// so the bar is what drags it, and its ✕ is what closes it. A press
-	// starts a drag on the element it lands on, not on that element's
-	// parents, so the drag is on the row and on everything in it that is
-	// not the ✕: the title and the space beside it both move the window.
-	myui.Row(c).Height(DialogBarHeight).Shrink(0).FillWidth().Padding(0, 12).Gap(8).
-		Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).
-		AlignItems(myui.Center).DragWindow().Children(func() {
-		myui.Text(c, title).FontSize(12).Bold().TextColor(t.Text).SingleLine().DragWindow()
-		myui.Spacer(c).DragWindow()
-		x := myui.Box(c).Size(20, 20).Shrink(0).Radius(4).AlignItems(myui.Center).
-			Justify(myui.Center).Cursor(myui.CursorPointer).Label(T("Close"))
-		if x.Hovered() {
-			x.Background(t.SurfaceHover)
-		}
-		x.Children(func() {
-			myui.Icon(c, iconClose.svg).Size(12, 12).TextColor(t.TextMuted)
-		})
-		if x.Clicked() {
-			st.Act.Do(close)
-		}
-	})
 }
 
 // dialogTabs is the row of kinds of session the dialog can add.

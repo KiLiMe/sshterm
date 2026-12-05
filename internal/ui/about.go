@@ -30,12 +30,12 @@ type About struct {
 	Note     string // why the card's button could not do its work
 }
 
-// AboutView draws the window about the program (ADR-67): the bar it is dragged
-// by, the card, and the buttons it ends with. It is the app's own window, not a
-// card over the session, so the numbers a bug report wants can be left on
-// screen beside the terminal they describe.
+// AboutView draws the window about the program (ADR-67): the card and the
+// buttons it ends with. It is the app's own window, not a card over the
+// session, so the numbers a bug report wants can be left on screen beside the
+// terminal they describe.
 func AboutView(c *myui.Context, st *State) {
-	st.formWindow(c, T("About sshterm"), func() { st.Act.CloseSurface(SurfaceAbout) }, func() {
+	st.formWindow(c, func() { st.Act.CloseSurface(SurfaceAbout) }, func() {
 		myui.Scroll(c).Grow(1).Shrink(1).FillWidth().Children(func() {
 			myui.Column(c).FillWidth().Padding(20, 16).Children(func() { aboutCard(c, st) })
 		})

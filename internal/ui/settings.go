@@ -31,13 +31,13 @@ func SettingsSectionOf(name string) int {
 // settingsIcons is the picture beside each section of that list.
 var settingsIcons = []*icon{iconSettings, iconSplitSide, iconLock, iconCode}
 
-// SettingsView draws the settings in a window of their own (ADR-67): the bar
-// they are dragged by, the sections down the left, the one picked as cards on
-// the right, and the three buttons that keep them or drop them under that.
+// SettingsView draws the settings in a window of their own (ADR-67): the
+// sections down the left, the one picked as cards on the right, and the three
+// buttons that keep them or drop them under that.
 func SettingsView(c *myui.Context, st *State) {
-	// The ✕ drops what the page changed, as Cancel does: the page writes into a
-	// copy, and the copy is the settings as they were (ADR-62). Escape is the ✕.
-	st.formWindow(c, T("Settings"), func() { st.CloseSettings(false) }, func() {
+	// Escape drops what the page changed, as Cancel does: the page writes into a
+	// copy, and the copy is the settings as they were (ADR-62).
+	st.formWindow(c, func() { st.CloseSettings(false) }, func() {
 		myui.Column(c).Grow(1).Shrink(1).FillWidth().Children(func() { st.settingsPage(c) })
 	})
 }
@@ -117,6 +117,19 @@ func (st *State) settingsFoot(c *myui.Context) {
 // dropping is a restore, not a save. The window is the app's to close, so this
 // asks for it: the state is put right first, the window second (ADR-67).
 func (st *State) CloseSettings(keep bool) {
+	st.settleSettings(keep)
+	st.Act.Do(func() { st.Act.CloseSurface(SurfaceSettings) })
+}
+
+// RestoreSettings puts the copy of the settings back when the window goes
+// without a press of its own buttons: its ✕ is the desktop's now (ADR-73), and
+// a close that is not OK is a Cancel. A kept close has already moved the copy
+// on, so there is nothing left to put back.
+func (st *State) RestoreSettings() { st.settleSettings(false) }
+
+// settleSettings writes what was changed, or puts the copy back, and makes that
+// the copy: that is what leaves a second call with nothing to undo.
+func (st *State) settleSettings(keep bool) {
 	st.ResetAsk = false
 	st.ProbeNote = ""
 	if keep {
@@ -132,8 +145,8 @@ func (st *State) CloseSettings(keep bool) {
 			st.Act.SetLang(was.Lang)
 		}
 	}
+	st.SettingsBefore = st.Settings
 	st.Act.Invalidate()
-	st.Act.Do(func() { st.Act.CloseSurface(SurfaceSettings) })
 }
 
 // settingsCard is one boxed group of settings, the title above its fields.

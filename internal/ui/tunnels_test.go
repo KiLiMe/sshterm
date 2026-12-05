@@ -370,7 +370,7 @@ func TestTheTunnelDialogSaysWhatItWillDo(t *testing.T) {
 
 	tt := myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, 520, 640)
 	for _, want := range []string{
-		i18n.T("Tunnels"), i18n.T("Name"), i18n.T("Kind"), i18n.T("Host"),
+		i18n.T("Name"), i18n.T("Kind"), i18n.T("Host"),
 		i18n.T("Listen port"), i18n.T("Target port"), i18n.T("Target address"),
 		i18n.T("This machine only"), i18n.T("Every interface"), i18n.T("Start"),
 		i18n.T("Open it when the host connects"), i18n.T("Preview"),
@@ -398,7 +398,7 @@ func TestTheTunnelDialogSaysWhatItWillDo(t *testing.T) {
 	st.TunnelForm = TunnelForm{Kind: "local", Bind: "127.0.0.1", Port: "8080", ToHost: "127.0.0.1", ToPort: "80"}
 	st.TunnelFrom = &TunnelOrig{Host: st.Hosts[0].ID(), Listen: "127.0.0.1:8080"}
 	tt = myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, 520, 640)
-	if !tt.HasText(i18n.T("Tunnels")) || !tt.HasText("127.0.0.1:8080") {
+	if !tt.HasText("127.0.0.1:8080") {
 		t.Fatalf("the window that edits a tunnel does not say which one: %q", tt.Texts())
 	}
 }
@@ -416,7 +416,7 @@ func TestTheTunnelBoxFitsAShortWindow(t *testing.T) {
 	st.WindowW, st.WindowH = w, h
 
 	tt := myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, w, h)
-	for _, label := range []string{i18n.T("Tunnels"), i18n.T("OK"), i18n.T("Apply"), i18n.T("Cancel")} {
+	for _, label := range []string{i18n.T("OK"), i18n.T("Apply"), i18n.T("Cancel")} {
 		r, ok := tt.Find(label)
 		if !ok {
 			t.Fatalf("the box does not show %q; it says %q", label, tt.Texts())

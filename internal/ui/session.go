@@ -9,12 +9,11 @@ import (
 )
 
 // SessionView draws 会话 → 首选项 → 会话设置 in a window of its own (ADR-68):
-// the bar it is dragged by, the card, and the two buttons it ends with. It used
-// to be one more tab of the strip, which made a page of settings look like a
-// session: it closed with ✕ like a session, and the last session's tab lost the
-// accent while it was up.
+// the card and the two buttons it ends with. It used to be one more tab of the
+// strip, which made a page of settings look like a session: it closed with ✕
+// like a session, and the last session's tab lost the accent while it was up.
 func SessionView(c *myui.Context, st *State) {
-	st.formWindow(c, T("Session settings"), func() { st.Act.CloseSurface(SurfaceSession) }, func() {
+	st.formWindow(c, func() { st.Act.CloseSurface(SurfaceSession) }, func() {
 		st.sessionPage(c)
 	})
 }

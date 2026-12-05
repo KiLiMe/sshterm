@@ -14,16 +14,31 @@ import (
 func (a *App) syncChrome() {
 	th := a.WindowTheme()
 	a.syncMenus(th)
-	dark := uint32(0)
-	if th.Dark {
-		dark = 1
+	if a.Win == nil {
+		return
 	}
-	want := [4]uint32{colorref(th.Surface), colorref(th.Text), colorref(th.Border), dark}
-	if a.Win == nil || want == a.caption {
+	want := chromeOf(th)
+	if want == a.caption {
 		return
 	}
 	a.caption = want
 	tintCaption(a.Win.NativeHandle(), want)
+	// The windows beside the session have the desktop's bar too (ADR-73), in
+	// the same colors: one palette for all of them, and a window opened later
+	// is tinted as it opens (forms.go).
+	for _, w := range a.forms {
+		tintCaption(w.NativeHandle(), want)
+	}
+}
+
+// chromeOf is the colors the theme hands a title bar: its surface, its text, its
+// border, and whether it is dark.
+func chromeOf(th *myui.Theme) [4]uint32 {
+	dark := uint32(0)
+	if th.Dark {
+		dark = 1
+	}
+	return [4]uint32{colorref(th.Surface), colorref(th.Text), colorref(th.Border), dark}
 }
 
 // setAppearance hands mygo the appearance the menus the desktop draws take. A

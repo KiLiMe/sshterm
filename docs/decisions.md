@@ -77,6 +77,8 @@
 | ADR-69 | 广播输入删掉：暂时用不到，relay 只留触发器与历史 | 采纳 |
 | ADR-70 | 会话菜单照着菜单栏补：加速键只显示真绑上的那几个 | 采纳 |
 | ADR-71 | 会话菜单第二部分：断开会话、保存会话、日志放到会话上 | 采纳 |
+| ADR-72 | 窄窗口给工作区保留宽度 | 采纳 |
+| ADR-73 | 程序自己的五扇窗也交回系统标题条：✕ 是系统的，Escape 留给自己 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 
@@ -193,7 +195,7 @@
 - **状态**：采纳（2026-11）。
 - **背景**：窗口一直设 `TitleBarStyle: TitleBarHidden`，由页面自绘 40 高的标题带：三个菜单在左、会话名居中、中间那段 `DragWindow()`、两侧按 `c.TitleBar()` 的 `Left`/`Right` 给窗口按钮让位（`docs/ui-shell.md` 记着对 NyaTerm 的出入，它那条是 40）。用户实测这条带连同边框 42，比旁边的 VSCodium 高，问怎么优化；再问「用系统标题栏」。自绘意味着贴靠、双击最大化、系统的窗口菜单（Alt+空格）、高 DPI 下按钮的缩放都得自己对位，而这三样桌面本来就给。同用 mygo 的 wt-go（`D:\Sou\Go\wt-go`）走的是另一条路：`internal/ui/tabs.go:13` 的 `TitleBarHeight = 30` 当标题栏，菜单塞进标题栏右键（`internal/ui/tab_menus.go:16`）。
 - **决定**：主窗口改回 `mygo.TitleBarDefault`（`internal/app/run.go`），系统画的那一条负责标题与按钮；页面只画它下面 30 高的菜单行（`internal/ui/chrome.go` 的 `MenuRowHeight = 30`、`menuBar`），不再自绘标题、不再 `DragWindow`。会话名改由窗口标题携带：`App.SyncTitle()` 读 `State.TitleText()` 并加 ` — sshterm`，仍在 `internal/ui/view.go` 每帧调一次（`ui.Actions.SyncTitle` 因此去掉了 `*session.Session` 参数，标题只跟「前台会话」这一件事）。菜单仍是自绘的：要跟应用主题、要有复选与子菜单（`menuItem`），系统的菜单栏两样都给不了。
-- **后果**：窗口顶部比纯自绘多一条（系统那条约 30 + 菜单行 30），换来贴靠、双击、系统窗口菜单、高 DPI 缩放都不必自己实现；`State.TitleText()` 的用途从「带上的字」变成「窗口标题的字」，`api.go` 的 `title` 与既有测试不变；深浅色主题只覆盖菜单行与页面，系统那一条跟桌面主题走，两边可能不一致；对话框仍是自己的窗口、仍自绘 40 的条（`internal/ui/dialogs.go` 的 `DialogBarHeight`），因为它是浮层、要跟主题；以后若要把菜单也交给系统（能省这 30 行），删的是 `menuBar` 与 `menu_draw.go` 的整套 canvas 菜单，那是另一条 ADR。标题栏的颜色由 `internal/app/caption.go` 每帧交给 DWM（`Surface`/`Text`/`Border` → `DWMWA_CAPTION_COLOR`/`_TEXT_COLOR`/`_BORDER_COLOR` = 35/36/34），但这三个只有 Windows 11 认（Win10 19045 上返回 `E_INVALIDARG`）；Win10 只剩 `DWMWA_USE_IMMERSIVE_DARK_MODE`(20) 与未公开的 `SetWindowCompositionAttribute(WCA_USEDARKMODECOLORS=19)`，而桌面开着「在标题栏上显示强调色」时（`HKCU\SOFTWARE\Microsoft\Windows\DWM\ColorPrevalence=1`）强调色仍然赢：2026-11-19 在 19045 上实测两个调用都成功（返回 `S_OK` / `1`），标题栏仍是 `rgb(0,120,215)`，所以这台 Win10 上是一条蓝的系统栏——要主题色标题栏只有回到自绘（`TitleBarHidden`），或者用户关掉那个强调色开关（系统级，不归我们改）。
+- **后果**：窗口顶部比纯自绘多一条（系统那条约 30 + 菜单行 30），换来贴靠、双击、系统窗口菜单、高 DPI 缩放都不必自己实现；`State.TitleText()` 的用途从「带上的字」变成「窗口标题的字」，`api.go` 的 `title` 与既有测试不变；深浅色主题只覆盖菜单行与页面，系统那一条跟桌面主题走，两边可能不一致；~~对话框仍是自己的窗口、仍自绘 40 的条~~（**这一句由 ADR-73 推翻**：五扇窗也改用了系统标题条，`DialogBarHeight` 与 `windowBar` 已删），因为它是浮层、要跟主题；以后若要把菜单也交给系统（能省这 30 行），删的是 `menuBar` 与 `menu_draw.go` 的整套 canvas 菜单，那是另一条 ADR。标题栏的颜色由 `internal/app/caption.go` 每帧交给 DWM（`Surface`/`Text`/`Border` → `DWMWA_CAPTION_COLOR`/`_TEXT_COLOR`/`_BORDER_COLOR` = 35/36/34），但这三个只有 Windows 11 认（Win10 19045 上返回 `E_INVALIDARG`）；Win10 只剩 `DWMWA_USE_IMMERSIVE_DARK_MODE`(20) 与未公开的 `SetWindowCompositionAttribute(WCA_USEDARKMODECOLORS=19)`，而桌面开着「在标题栏上显示强调色」时（`HKCU\SOFTWARE\Microsoft\Windows\DWM\ColorPrevalence=1`）强调色仍然赢：2026-11-19 在 19045 上实测两个调用都成功（返回 `S_OK` / `1`），标题栏仍是 `rgb(0,120,215)`，所以这台 Win10 上是一条蓝的系统栏——要主题色标题栏只有回到自绘（`TitleBarHidden`），或者用户关掉那个强调色开关（系统级，不归我们改）。
 
 ## ADR-18 新隧道默认不随会话打开，开关在行上的菜单里
 
