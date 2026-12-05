@@ -214,6 +214,10 @@ type State struct {
 	About   *About
 	Version string
 	Ask     *Ask
+	// Import is what the window of the last import of ~/.ssh/config says, nil
+	// while that window is shut: the app fills it in when the import runs
+	// (ADR-74).
+	Import *ImportReport
 
 	// SessionOpen shows 会话设置: SessionForm is the copy being edited,
 	// SessionTagDraft the tag being typed.

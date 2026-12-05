@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -9,22 +10,29 @@ import (
 	"github.com/kevinburke/ssh_config"
 )
 
+// errNoHome is why an import can read nothing: the file lives in a home
+// folder this machine did not name.
+var errNoHome = errors.New("there is no home folder to read it from")
+
 // sshAliases lists the names ~/.ssh/config gives hosts, in the order the
-// file has them. A pattern with a wildcard stands for many hosts and is not
-// one of them, so it is left out.
-func sshAliases() []string {
+// file has them, and why it named none when it could not be read: a file
+// that is not there, one that will not open and one that does not parse are
+// three different answers, and the window that reports an import says which
+// (ADR-74). A pattern with a wildcard stands for many hosts and is not one of
+// them, so it is left out.
+func sshAliases() ([]string, error) {
 	path := sshConfigPath()
 	if path == "" {
-		return nil
+		return nil, errNoHome
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer f.Close()
 	cfg, err := ssh_config.Decode(f)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var names []string
 	seen := map[string]bool{}
@@ -38,19 +46,24 @@ func sshAliases() []string {
 			names = append(names, name)
 		}
 	}
-	return names
+	return names, nil
 }
 
 // sshImport is the hosts ~/.ssh/config names that the list already saved
 // does not have: the alias is the name, the address, user and key are what
-// ssh would use for it.
-func sshImport(hs []host) []host {
+// ssh would use for it. A file that could not be read is an error, since
+// "nothing new" and "nothing read" are different answers to give.
+func sshImport(hs []host) ([]host, error) {
+	aliases, err := sshAliases()
+	if err != nil {
+		return nil, err
+	}
 	have := map[string]bool{}
 	for _, h := range hs {
 		have[h.ID()] = true
 	}
 	var adds []host
-	for _, alias := range sshAliases() {
+	for _, alias := range aliases {
 		cfg := sshConfig(config{Host: alias})
 		h := host{Name: alias, Host: cfg.Host, Port: cfg.Port, User: cfg.User, Key: cfg.Key}
 		if have[h.ID()] {
@@ -59,7 +72,7 @@ func sshImport(hs []host) []host {
 		have[h.ID()] = true
 		adds = append(adds, h)
 	}
-	return adds
+	return adds, nil
 }
 
 // sshFile is what ~/.ssh/config says. It is a variable so a test can

@@ -26,8 +26,9 @@ func TestTheWindowsAreTheOnesThatAreOpen(t *testing.T) {
 	a.forms = map[form]*mygo.Window{
 		formAbout:   {},
 		formConnect: {},
+		formImport:  {},
 	}
-	if got, want := a.Windows(), []string{"connection", "about"}; !slices.Equal(got, want) {
+	if got, want := a.Windows(), []string{"connection", "about", "import"}; !slices.Equal(got, want) {
 		t.Fatalf("Windows() = %v, want %v", got, want)
 	}
 	// DialogName keeps answering the one a script that knew the old shape
@@ -87,7 +88,7 @@ func TestSaveSessionAsStartsTheFormOnTheSession(t *testing.T) {
 // on the form it holds.
 func TestEveryWindowHasATitleOfItsOwn(t *testing.T) {
 	a := &App{State: &ui.State{}}
-	for _, f := range []form{formAbout, formConnect, formTunnels, formSettings, formSession} {
+	for _, f := range []form{formAbout, formConnect, formTunnels, formSettings, formSession, formImport} {
 		if got := a.specOf(f).title(a); got == "" {
 			t.Fatalf("%v has no title for the desktop's bar", f)
 		}

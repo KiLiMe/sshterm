@@ -10,9 +10,9 @@ Start with [Run from source](#run-from-source). When a release is available, dow
 
 Choose **New connection…**, select **SSH**, enter the host and your login details, then choose **Save** to connect.
 
-To import OpenSSH connections, choose **Import SSH config** on the start page or right-click an empty area in **Saved connections** and choose **Import from ~/.ssh/config**. Double-click an imported connection in that panel to open it. [Usage guide](docs/usage.md)
+To import OpenSSH connections, choose **Tools → Import SSH config…**; a window lists the hosts that came in, so you can see what was added. Double-click one in **Saved connections** to open it. [Usage guide](docs/usage.md)
 
-![sshterm start page showing the New connection, Local shell and Import SSH config actions](docs/start-page.png)
+![sshterm start page showing the New connection and Local shell actions](docs/start-page.png)
 
 ## Run from source
 

@@ -216,12 +216,16 @@ func (st *State) viewMenu() []menuItem {
 }
 
 // toolsMenu is what the window can do besides hold a session: the palette that
-// finds a command, the tunnels, this machine's shells, and sending a file.
+// finds a command, the tunnels, this machine's shells, an import of
+// ~/.ssh/config, and sending a file. It is where the import lives since
+// ADR-74: the start page's button and the panel's second context item said
+// nothing about what came in.
 func (st *State) toolsMenu() []menuItem {
 	return []menuItem{
 		{label: T("Command palette…"), run: func() { st.Act.Do(st.openPalette) }},
 		{label: T("New tunnel"), run: func() { st.Act.NewTunnel() }},
 		{label: T("Rediscover shells"), run: func() { st.Act.RediscoverShells() }},
+		{label: T("Import SSH config…"), run: func() { st.Act.Do(st.Act.ImportSSH) }},
 		{sep: true},
 		{label: T("Upload…"), off: st.Active() == nil, run: func() { st.Act.Upload() }},
 	}

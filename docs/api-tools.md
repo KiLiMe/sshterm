@@ -29,7 +29,7 @@
 | `hosts.add` | ui | Saves a host and answers it. Nothing is dialed: sessions.open opens it. |
 | `hosts.delete` | ui | Forgets a saved host, and closes its tab when it has one. |
 | `hosts.move` | ui | Puts a saved host in another group, which nests with a >, or nowhere when it is empty. |
-| `hosts.import` | ui | Adds the hosts ~/.ssh/config names that hosts.json does not have yet. |
+| `hosts.import` | ui | Adds the hosts ~/.ssh/config names that hosts.json does not have yet, and answers which ones came in. Opens no window: the Tools menu's import reports the same in one (ADR-74). |
 | `sessions.list` | ui | The tabs open, pane by pane, with what each is doing. |
 | `sessions.open` | ui | Opens a saved host, or the local shell, in the focused pane. |
 | `sessions.close` | ui | Closes a tab. |

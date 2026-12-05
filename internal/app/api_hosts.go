@@ -154,22 +154,22 @@ var apiHosts = []tool{
 	},
 	{
 		name:   "hosts.import",
-		desc:   "Adds the hosts ~/.ssh/config names that hosts.json does not have yet.",
+		desc:   "Adds the hosts ~/.ssh/config names that hosts.json does not have yet, and answers which ones came in. Opens no window: the Tools menu's import reports the same in one (ADR-74).",
 		schema: obj(nil),
 		fn: func(a *App, _ map[string]any) (any, error) {
-			adds, err := a.addSSHHosts()
-			if err != nil {
-				return nil, err
+			run := a.importSSH()
+			if run.Save != nil {
+				return nil, run.Save
 			}
-			if len(adds) == 0 {
+			if len(run.Adds) == 0 {
 				return map[string]any{"added": 0}, nil
 			}
 			a.Invalidate()
-			names := make([]string, 0, len(adds))
-			for _, h := range adds {
+			names := make([]string, 0, len(run.Adds))
+			for _, h := range run.Adds {
 				names = append(names, h.Name)
 			}
-			return map[string]any{"added": len(adds), "names": names}, nil
+			return map[string]any{"added": len(run.Adds), "names": names}, nil
 		},
 	},
 }

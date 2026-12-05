@@ -6,7 +6,7 @@
 2. Enter the host and user. Supply a key file or a password if needed. You can use an OpenSSH alias in the host field.
 3. Choose **Save** to store the connection and open it. If a host-key prompt appears, verify the fingerprint before choosing **Trust and connect**. [Host keys](#host-keys)
 
-To reopen a saved connection, click it on the start page or double-click it in **Saved connections**. Choose **Local shell** to open your default shell or the program selected in Session settings. Its tab and window title use the program name until the program supplies a title or you rename the tab. When there are no saved connections on the start page, use **Import SSH config** to import them from `~/.ssh/config`. [Import from OpenSSH](#import-from-openssh) · [Files and transfers](#files-and-transfers) · [Tunnels](#tunnels)
+To reopen a saved connection, click it on the start page or double-click it in **Saved connections**. Choose **Local shell** to open your default shell or the program selected in Session settings. Its tab and window title use the program name until the program supplies a title or you rename the tab. To bring in the hosts `~/.ssh/config` names, choose **Tools → Import SSH config…**; a window lists the hosts it added, so you can see what came in before you close it. [Import from OpenSSH](#import-from-openssh) · [Files and transfers](#files-and-transfers) · [Tunnels](#tunnels)
 
 ## The main window
 
@@ -58,8 +58,7 @@ listed twice. The row of the session in front is highlighted; the row last
 clicked keeps a pressed shade while the pointer rests on it; an entry with tabs open behind it shows its count (`×2`).
 When the tabs outgrow the strip it scrolls sideways, with the wheel or a
 touchpad, and a tab opened in front scrolls into view.
-Right-click an empty area in **Saved connections** for **New session (N)**
-and **Import from ~/.ssh/config**.
+Right-click an empty area in **Saved connections** for **New session (N)**.
 
 The left, right and bottom docks can hold saved connections, open sessions,
 files, snippets, triggers, history and transfers. Use **View → Panel** to
@@ -172,11 +171,13 @@ jump host is dialed first, and the target reached through a `direct-tcpip`
 channel, as `ssh -J` does; it reuses the same credentials and is itself
 resolved through the file.
 
-The hosts the file names can also be imported as connections: right-click in
-an empty part of the connections panel and choose `Import from ~/.ssh/config`
-(the tool `hosts.import` does the same). It adds the ones `hosts.json` does
-not have yet, keeping the names the file gives them, and leaves the ones you
-saved alone.
+The hosts the file names can also be imported as connections: choose
+**Tools → Import SSH config…**. A window reports what came of it — the file it
+read, each host it added with the name and address the panel shows — or why it
+added none: the file is not there, or every name is already saved. It adds the
+ones `hosts.json` does not have yet, keeping the names the file gives them, and
+leaves the ones you saved alone. The control tool `hosts.import` does the same
+work without a window, since a script reads the answer instead.
 
 ## Host keys
 

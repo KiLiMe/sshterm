@@ -29,6 +29,9 @@ const (
 	// formSession is 会话设置: the program, its arguments, the folder and the
 	// tags of the local shell (ADR-68).
 	formSession
+	// formImport is the report of an import of ~/.ssh/config: what came in, or
+	// why nothing did (ADR-74).
+	formImport
 )
 
 // formSpec is what the app knows about a form's window: what it is titled, the
@@ -126,6 +129,22 @@ func (a *App) specOf(f form) formSpec {
 			// Closing drops the copy the card was editing: Cancel changes
 			// nothing, OK saves before it closes.
 			closed: func(a *App) { a.SessionOpen = false },
+		}
+	case formImport:
+		return formSpec{
+			// A heading, the file it read and one row per host added: a
+			// report of a handful of rows, which scrolls when the file
+			// named many more (ADR-74).
+			title:    func(a *App) string { return ui.T("Import SSH config") },
+			width:    520,
+			height:   480,
+			minW:     440,
+			minH:     340,
+			stateKey: "form-import",
+			content:  ui.ImportView,
+			// The report is the last import, not a live view of the panel:
+			// it goes with the window it was drawn in.
+			closed: func(a *App) { a.Import = nil },
 		}
 	}
 	panic("no window for this form")
@@ -231,6 +250,7 @@ var formNames = map[form]string{
 	formTunnels:  "tunnels",
 	formSession:  "session",
 	formAbout:    "about",
+	formImport:   "import",
 }
 
 // Windows names the app's own windows that are open, in a fixed order. More
@@ -239,7 +259,7 @@ var formNames = map[form]string{
 // script that knew the old shape expects.
 func (a *App) Windows() []string {
 	var open []string
-	for f := formConnect; f <= formSession; f++ {
+	for f := formConnect; f <= formImport; f++ {
 		if a.hasForm(f) {
 			open = append(open, formNames[f])
 		}
@@ -266,5 +286,7 @@ func (a *App) CloseSurface(s ui.Surface) {
 		a.hideTunnels()
 	case ui.SurfaceSettings:
 		a.closeFormWindow(formSettings)
+	case ui.SurfaceImport:
+		a.closeFormWindow(formImport)
 	}
 }

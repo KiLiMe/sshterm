@@ -461,3 +461,14 @@ func TestEmptyPaneLaunchpadShowsHostChips(t *testing.T) {
 		t.Fatalf("clicked launchpad host chip connected %q, want root@10.0.0.1:22", act.connected)
 	}
 }
+
+// TestTheStartPageHasNoImportOfItsOwn: the start page's button imported the
+// names and said nothing about which ones came in, so the import lives in the
+// Tools menu now (ADR-74).
+func TestTheStartPageHasNoImportOfItsOwn(t *testing.T) {
+	st := &State{Act: &launchpadAct{}, Tabs: session.New()}
+	tt := myui.NewTester(func(c *myui.Context) { st.emptyPane(c) }, 800, 600)
+	if tt.HasText(T("Import SSH config…")) || tt.HasText(T("Import from ~/.ssh/config")) {
+		t.Fatalf("the start page still offers an import: %q", tt.Texts())
+	}
+}

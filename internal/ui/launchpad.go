@@ -36,11 +36,7 @@ func (st *State) emptyPane(c *myui.Context) {
 						break
 					}
 				}
-				if len(hosts) == 0 {
-					myui.Button(c, T("Import SSH config")).Tooltip(T("Import from ~/.ssh/config")).OnClick(func() {
-						st.Act.Do(st.Act.ImportSSH)
-					})
-				} else {
+				if len(hosts) > 0 {
 					myui.Column(c).FillWidth().Gap(8).Children(func() {
 						myui.Text(c, T("Saved hosts")).FontSize(11).Bold().TextColor(t.TextMuted)
 						myui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {

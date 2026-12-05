@@ -64,6 +64,7 @@ type idle struct {
 	added         int
 	forgot        bool
 	dropped       int
+	imported      bool
 	closedAll     bool
 	closedTab     bool
 	quit          bool
@@ -100,6 +101,10 @@ func (i *idle) RediscoverShells() (int, int) {
 	i.probed = true
 	return i.found, i.added
 }
+
+// ImportSSH is the Tools menu's row: the import raises a window of its own
+// (ADR-74), so the menu asks the app and nothing else happens here.
+func (i *idle) ImportSSH() { i.imported = true }
 func (i *idle) ForgetGoneShells() int {
 	i.forgot = true
 	return i.dropped
@@ -440,13 +445,14 @@ func TestTheBandHasTheMenusAMenuBarHas(t *testing.T) {
 }
 
 // TestTheToolsMenuHoldsWhatTheWindowCanDo: the palette, a tunnel, this
-// machine's shells and a file sent — the commands that are not a session.
+// machine's shells, an import of ~/.ssh/config and a file sent — the commands
+// that are not a session. The import is here and nowhere else since ADR-74.
 func TestTheToolsMenuHoldsWhatTheWindowCanDo(t *testing.T) {
 	english(t)
 	act := &idle{}
 	st := &State{Act: act, Tabs: session.New(), MenuOpen: 4, MenuSub: -1}
 	items := st.menuItems(4)
-	for _, want := range []string{"Command palette…", "New tunnel", "Rediscover shells", "Upload…"} {
+	for _, want := range []string{"Command palette…", "New tunnel", "Rediscover shells", "Import SSH config…", "Upload…"} {
 		if findItem(items, i18n.T(want)) == nil {
 			t.Errorf("the tools menu has no %q: %v", want, items)
 		}
@@ -455,6 +461,12 @@ func TestTheToolsMenuHoldsWhatTheWindowCanDo(t *testing.T) {
 		it.run()
 		if !act.probed {
 			t.Fatal("the rediscover item did not probe this machine")
+		}
+	}
+	if it := findItem(items, i18n.T("Import SSH config…")); it != nil {
+		it.run()
+		if !act.imported {
+			t.Fatal("the import item did not ask the app for an import")
 		}
 	}
 }

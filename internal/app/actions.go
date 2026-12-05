@@ -1,7 +1,9 @@
 package app
 
 import (
+	"fmt"
 	"log"
+	"sshterm/internal/i18n"
 	"sshterm/internal/store"
 	"sshterm/internal/ui"
 	"strconv"
@@ -28,28 +30,59 @@ func (a *App) NewHostInGroup(group string) {
 	a.Form.Group = group
 }
 
-// ImportSSH adds the hosts ~/.ssh/config names and hosts.json does not
-// have yet: the panel shows them without a trip through the form.
+// ImportSSH reads ~/.ssh/config and raises the window that says what came of
+// it (ADR-74): the hosts it added, or why it added none. The tool
+// hosts.import does the same work and says nothing on screen, since a script
+// reads the answer rather than a window.
 func (a *App) ImportSSH() {
-	if _, err := a.addSSHHosts(); err != nil {
-		log.Printf("ssh import: %v", err)
+	run := a.importSSH()
+	r := ui.ImportReport{File: sshConfigPath(), Note: run.note()}
+	for _, h := range run.Adds {
+		r.Hosts = append(r.Hosts, h)
 	}
+	a.Import = &r
+	a.openForm(formImport)
 	a.Invalidate()
 }
 
-// addSSHHosts appends the hosts ~/.ssh/config has and hosts.json does not,
-// and saves them. It answers what it added, and whether saving worked: the
-// callers differ in what they do with a failure, so it is not logged here.
-func (a *App) addSSHHosts() ([]host, error) {
-	adds := sshImport(a.Hosts)
+// sshImportRun is what one import did: the hosts it added, why the file named
+// none, and why saving them failed. The three are told apart because the
+// window that reports an import says different things about them, and "no
+// host was added" is the one answer that needs no excuse.
+type sshImportRun struct {
+	Adds []host
+	Read error
+	Save error
+}
+
+// note is the sentence the window says under its heading, "" when the import
+// went through.
+func (r sshImportRun) note() string {
+	switch {
+	case r.Read != nil:
+		return fmt.Sprintf(i18n.T("~/.ssh/config was not read: %v"), r.Read)
+	case r.Save != nil:
+		return fmt.Sprintf(i18n.T("The hosts were read but not saved: %v"), r.Save)
+	}
+	return ""
+}
+
+// importSSH appends the hosts ~/.ssh/config has and hosts.json does not, and
+// saves them. It answers what it added, why the file named nothing, and why
+// saving failed: the window says which, the tool only passes the failure on.
+func (a *App) importSSH() sshImportRun {
+	adds, err := sshImport(a.Hosts)
+	if err != nil {
+		return sshImportRun{Read: err}
+	}
 	if len(adds) == 0 {
-		return nil, nil
+		return sshImportRun{}
 	}
 	a.Hosts = append(a.Hosts, adds...)
 	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
-		return adds, err
+		return sshImportRun{Adds: adds, Save: err}
 	}
-	return adds, nil
+	return sshImportRun{Adds: adds}
 }
 
 // RediscoverShells brings the panel's shells in step with this machine
