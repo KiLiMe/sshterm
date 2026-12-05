@@ -135,7 +135,7 @@ func (st *State) tabMenu(c *myui.Context, m *myui.Menu, pi, ti int, s *session.S
 			name := name
 			label := T("Theme colour")
 			if name != "" {
-				label = T(name)
+				label = T(colorLabel(name))
 			}
 			if sm.Item(label).Radio(strings.EqualFold(s.Host.Color, name)).Chosen() {
 				st.Act.Do(func() { st.Act.TabColor(s.Host.ID(), name) })

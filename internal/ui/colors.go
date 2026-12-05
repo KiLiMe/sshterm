@@ -7,12 +7,24 @@ package ui
 // out colors, and the drawing code decides where they go.
 
 import (
+	"strings"
+
 	myui "github.com/egoist/mygo/ui"
 )
 
 // tabColors is the palette a tab's colour comes from, in the order the
 // dialog offers it. The empty name means the theme's own colour.
 var tabColors = []string{"", "blue", "green", "orange", "red", "purple", "gray"}
+
+// colorLabel is the name the menu offers a colour by: the palette keeps these
+// lower case, the way a file holds them, and the translation table has them
+// with a capital, the way the rest of the labels are written.
+func colorLabel(name string) string {
+	if name == "" {
+		return ""
+	}
+	return strings.ToUpper(name[:1]) + name[1:]
+}
 
 // colorOf is the colour the palette names, or no colour at all.
 func colorOf(name string) myui.Color {

@@ -4,11 +4,12 @@
 
 ## 测试现状
 
-`go test ./...` 绿，**387 个测试、71 个测试文件**：
+`go test ./...` 绿，**388 个测试、72 个测试文件**：
 
 - `internal/ui/statusbar_test.go`（3 个，ADR-44）：`TestTheStatusBarSaysWhatTheSessionIsDoing`（前台会话的状态、协议、地址、`100 × 30`、`1 session` 五个事实都在条上）、`TestTheStatusBarEmptiesWithoutASession`（没有会话写「无会话」，且不报 `0 × 0`）、`TestTheStatusBarCountsTheSessions`（两个会话报 `2 sessions`）。都是直接画 `st.statusBar(c)`（900×24），终端用测试里的 `sizedTerm` 替身。
 - `internal/ui/dockbottom_test.go`（5 个，ADR-35）：`TestTheTitleBarTicksTheDocks` 看「窗格」菜单三行与顺序（`Left pane`/`Right pane`/`Bottom pane`），点一下整条底坞收起（`st.Docks()["bottom"]` 空）再点回来仍是 `[[hosts files],[history]]`；`TestATickedDockThatWasNeverUpShowsItsOwnView`（从没开过的底坞显示传输）；`TestThePointerDragsTheDockUnderThePage`（页面与底部坞之间那 5px：上移 60 → `ResizeDock("bottom", 60)` 且松手后落盘）；`TestThePointerDragsTheDividerUnderThePage`（底部两格横排，拖中间竖柄写出 `dockKey("bottom",0)` 的权重）；`TestThePanesButtonSaysWhenADockIsPutAway`（有坞被收起时按钮显示按下态）。
 
+- `internal/ui/colors_test.go`（1 个）：`TestAColourIsOfferedByTheNameTheTableKnows`——标签页右键的颜色子菜单拿 `colorLabel` 把调色板的小写名（`green`）翻成表里的大写开头那个（`Green`）；表里只有大写开头那六个，问小写就整排在中文界面里显英文（这批键之前叫“没用的”）。
 - `internal/ui/find_test.go`（1 个）：`TestTheFindFieldOutlivesThePass`——连续画三帧并每帧问 `SearchField.FocusWithin(c)`，守的是「`State` 里存 `Element` 会 panic、必须用 `Handle`」。
 - **文件搜索窗**：文件视图标题右边的放大镜（或工具 `files.find`）打开一张卡（`internal/ui/searchPanel.go` 的 `searchPanelView`）：两行——查询、要走的目录、类型、✕；「区分大小写 / 包含隐藏 / 搜索」。`Act.RunSearch()`（`internal/app/search.go`）在窗口线程外走目录，把 `[]store.SearchHit{Path,Line,Text}` 交回来；`searchContents` 复用名字搜索的预算（4 层、3000 个文件）并只读 4 MB 以内的文件，`filterTypes` 认 `*`、`*.go`、`*.log`、`*/*.log`、`go`。
   上限 200 行；点一行用编辑器卡打开那个文件。工具：`files.grep {path,query,case,hidden,types}` 直接答结果，`files.find {open,text,path,types,run}` 摆好这张卡。
