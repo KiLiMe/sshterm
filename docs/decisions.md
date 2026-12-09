@@ -81,6 +81,7 @@
 | ADR-73 | 程序自己的五扇窗也交回系统标题条：✕ 是系统的，Escape 留给自己 | 采纳 |
 | ADR-74 | 导入 `~/.ssh/config` 只剩工具菜单，导入了什么都进一扇自己的窗说 | 采纳 |
 | ADR-75 | 默认主题跟随系统：WindTerm 那套补上浅色半边 | 采纳 |
+| ADR-76 | 主题菜单加一组 Fluent 2 配色，只换颜色 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 - **状态**：采纳（2026-11）。
@@ -382,3 +383,7 @@
 - **状态**：采纳（2026-12-05）。
 - **决定**：`internal/ui/themes.go` 在 `defaultInk` 之外加 `defaultLightInk`（背景与表面同为 `#ffffff`、线 `#d9d9d9`、正文 `#1f1f1f`、次文 `#6f6f6f`、强调仍是 `#0078d4`），`defaultLook(dark bool)` 一次 `sync.Once` 建好两半（`recolor(myui.DarkTheme(), defaultInk)` / `recolor(myui.LightTheme(), defaultLightInk)`），`windowTheme(dark)` 的空名与未知名都返回 `defaultLook(dark)`；`WindowTheme()` 仍是 `windowTheme(SystemDark())`，调用点一处不用改；终端同源：`DefaultTerminalTheme(dark bool)` 亮色那半用 VS Code 浅色终端的 16 色（`defaultLightANSI`），`internal/app/term.go` 的 `termLook()` 传 `ui.SystemDark()`。
 - **后果**：新装与 `palette: ""` 的旧配置跟着系统明暗走（系统深色是原来那套 WindTerm 深色，系统浅色是它的白底双胞胎）；代价是「默认」这一行**不再是固定的深色**，要钉死一种就得挑某个家族的 `-dark`/`-light`；`ui.state` 的 `dark` 不再恒为真，`a.Dark` 与 `syncMenus` 因此会在浅色系统下发 `mygo.ThemeLight`；`surface` 与 `background` 同色这个 WindTerm 特征在浅色半边照抄，白卡片仍靠 1px 线分开；测试 `themes_test.go` 的空名两处改 `defaultLook(true)`，新增 `TestTheDefaultLookFollowsTheSystem`。
+## ADR-76 主题菜单加一组 Fluent 2 配色，只换颜色
+- **状态**：采纳（2026-12-09）。
+- **决定**：`internal/ui/themes.go` 的 `families()` 末尾加一组 `fluent`，用 Fluent 2 的设计令牌：亮色 `#f3f3f3`（canvas）/`#ffffff`（card）/`#d1d1d1`（stroke1）/`#242424`（foreground1）/`#616161`（foreground2）/`#0f6cbd`（brand）；暗色 `#1f1f1f`/`#292929`/`#404040`/`#ffffff`/`#adadad`/`#115ea3`，`onAccent` 两半都是 `#ffffff`。仍走既有的 `recolor`：`SurfaceHover`/`SurfacePressed`/`Selection`/`Scrollbar` 等由 `Mix`/`Alpha` 推出来，不另写一份。终端那半：`internal/ui/terminaltheme.go` 的 `ansi` 表加 `"fluent": {defaultANSI, defaultLightANSI}`——Fluent 2 没有自己的终端配色，用窗口默认 look 穿的那两套 VS Code 16 色，坐在它的 canvas 与 card 上不打架。
+- **后果**：主题菜单多三行（`Fluent 2 Dark` / `Fluent 2 Light` / `Fluent 2 Follow system`），`themes_test.go` 按 `3*len(families())` 与 `1+len(palettes())` 动态算，不加断言也绿；家族名不翻译（与 `Nord`、`GitHub` 同类，品牌名）；**只有颜色是 Fluent 的**——半径（`Radius(4)`×8、`Radius(6)`×13、`Radius(5)`×6、`Radius(8)`×4、`Radius(10)`×4 等 40 处硬编码在调用点）与控件高（`.Height(30)`×5、`.Height(26)`×5 等）仍是窗口自己的一套，选它看到的是 Windows 11 的配色，不是 Fluent 2 的几何。**加家族必须同时动两处**：`families()` 给 7 个颜色，`ansi` 给一对 16 色；只改前者时 `TerminalThemeFor` 从 map 里拿到零值 `[16]string`，`myui.Hex("")` 直接 panic（`themes_test.go` 的 `TestTheTerminalWearsTheWindowPalette` 遍历 `PaletteNames()` 时必红），加家族的成本因此是一对文件不是一行。

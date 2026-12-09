@@ -80,6 +80,10 @@ var ansi = map[string][2][16]string{
 		"#24292f", "#cf222e", "#116329", "#4d2d00", "#0969da", "#8250df", "#1b7c83", "#6e7781",
 		"#57606a", "#a40e26", "#1a7f37", "#633c01", "#218bff", "#a475f9", "#3192aa", "#8c959f",
 	}},
+	// Fluent 2 has no terminal of its own: it wears the two sets the window's
+	// default look wears, the VS Code ones, which sit on its canvas and cards
+	// without clashing (ADR-76).
+	"fluent": {defaultANSI, defaultLightANSI},
 }
 
 // terminalFor is the terminal one look asks for: its background and text, its

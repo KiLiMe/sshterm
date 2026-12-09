@@ -104,6 +104,15 @@ func families() []family {
 			light: ink{"#ffffff", "#f6f8fa", "#d0d7de", "#1f2328", "#656d76", "#0969da", "#ffffff"},
 			dark:  ink{"#0d1117", "#161b22", "#30363d", "#e6edf3", "#8b949e", "#58a6ff", "#0d1117"},
 		},
+		{
+			// The design tokens of Fluent 2: a canvas a step off white, cards
+			// that are white on it, and the brand blue. Only the colors are
+			// Fluent's; the radii and the control heights are the window's own
+			// (ADR-76).
+			slug: "fluent", name: "Fluent 2",
+			light: ink{"#f3f3f3", "#ffffff", "#d1d1d1", "#242424", "#616161", "#0f6cbd", "#ffffff"},
+			dark:  ink{"#1f1f1f", "#292929", "#404040", "#ffffff", "#adadad", "#115ea3", "#ffffff"},
+		},
 	}
 }
 
