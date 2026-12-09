@@ -69,8 +69,8 @@ func (st *State) groupRows(c *myui.Context, n *groupNode, depth int) {
 func (st *State) groupRow(c *myui.Context, key, label string, n, depth int) {
 	t := c.Theme()
 	open := !st.Collapsed[key]
-	row := myui.Row(c).Key("group:"+key).Height(28).Shrink(0).Padding(0, 8).Gap(6).
-		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
+	row := myui.Row(c).Key("group:"+key).Height(RowList).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(RadiusControl).AlignItems(myui.Center).Cursor(myui.CursorPointer)
 	if depth > 0 {
 		row.PaddingStart(float32(8 + 14*depth))
 	}
@@ -113,8 +113,8 @@ func (st *State) clearSelected(id string, row myui.Element) {
 func (st *State) hostRow(c *myui.Context, h host, depth int) {
 	t := c.Theme()
 	n := st.Count(h.ID())
-	row := myui.Row(c).Key("host:"+h.ID()).Height(30).Shrink(0).Padding(0, 8).Gap(6).
-		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(h.ID())
+	row := myui.Row(c).Key("host:"+h.ID()).Height(RowList).Shrink(0).Padding(0, 8).Gap(6).
+		Radius(RadiusControl).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(h.ID())
 	if depth > 0 {
 		row.PaddingStart(float32(8 + 14*depth + 4))
 	}
@@ -133,7 +133,7 @@ func (st *State) hostRow(c *myui.Context, h host, depth int) {
 		if n > 1 {
 			myui.Text(c, "×"+strconv.Itoa(n)).FontSize(10).TextColor(t.TextMuted)
 		} else if tag := hostProtoTag(h); tag != "" {
-			myui.Box(c).Padding(1, 6).Radius(4).Background(t.Background).
+			myui.Box(c).Padding(1, 6).Radius(RadiusControl).Background(t.Background).
 				BorderWidth(1).BorderColor(t.Border).Shrink(0).Children(func() {
 				myui.Text(c, tag).FontSize(10).TextColor(t.TextMuted)
 			})

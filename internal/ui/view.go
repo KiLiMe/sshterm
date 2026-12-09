@@ -196,7 +196,7 @@ func (st *State) pageAndBottom(c *myui.Context) {
 func (st *State) keyHint(c *myui.Context, keys, label string) {
 	t := c.Theme()
 	myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
-		myui.Box(c).Padding(2, 6).Radius(4).Background(t.Surface).
+		myui.Box(c).Padding(2, 6).Radius(RadiusControl).Background(t.Surface).
 			BorderWidth(1).BorderColor(t.Border).Children(func() {
 			myui.Text(c, keys).FontSize(10).TextColor(t.TextMuted)
 		})

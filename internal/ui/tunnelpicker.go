@@ -18,7 +18,7 @@ func (st *State) tunnelPicker(c *myui.Context) {
 	carrier := st.hasTunnelCarrier()
 	myui.Column(c).Width(tunnelPickWide).Shrink(0).FillHeight().Gap(6).Children(func() {
 		myui.Column(c).Grow(1).Shrink(1).MaxHeight(st.tunnelPickRoom(c)).
-			BorderWidth(1).BorderColor(t.Border).Radius(6).Clip().Children(func() {
+			BorderWidth(1).BorderColor(t.Border).Radius(RadiusCard).Clip().Children(func() {
 			st.tunnelPickList(c)
 		})
 		myui.Row(c).Gap(6).Shrink(0).Children(func() {
@@ -111,7 +111,7 @@ func (st *State) tunnelPickRoom(c *myui.Context) float32 {
 func (st *State) pickCard(c *myui.Context, value *string, pick, label, note string, locked bool) {
 	t := c.Theme()
 	on := *value == pick
-	card := myui.Column(c).Grow(1).Gap(1).Padding(4, 8).Radius(6).FillWidth().
+	card := myui.Column(c).Grow(1).Gap(1).Padding(4, 8).Radius(RadiusControl).FillWidth().
 		BorderWidth(1).BorderColor(t.Border)
 	if on {
 		card.BorderColor(t.Accent).Background(t.Selection)
@@ -137,7 +137,7 @@ func (st *State) pickCard(c *myui.Context, value *string, pick, label, note stri
 func (st *State) pickChip(c *myui.Context, value *string, pick, label, note string, locked bool) {
 	t := c.Theme()
 	on := *value == pick
-	card := myui.Row(c).Grow(1).Gap(6).AlignItems(myui.Center).Padding(3, 8).Radius(6).FillWidth().
+	card := myui.Row(c).Grow(1).Gap(6).AlignItems(myui.Center).Padding(3, 8).Radius(RadiusControl).FillWidth().
 		BorderWidth(1).BorderColor(t.Border)
 	if on {
 		card.BorderColor(t.Accent).Background(t.Selection)

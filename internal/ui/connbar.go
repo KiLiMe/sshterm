@@ -50,7 +50,7 @@ func (st *State) connBar(c *ui.Context, pi, ti int) {
 // tests find it the way a pointer does.
 func connButton(c *ui.Context, label string, on func()) {
 	t := c.Theme()
-	b := ui.Row(c).Height(22).Shrink(0).Padding(0, 8).Radius(4).AlignItems(ui.Center).
+	b := ui.Row(c).Height(22).Shrink(0).Padding(0, 8).Radius(RadiusControl).AlignItems(ui.Center).
 		BorderWidth(1).BorderColor(t.Border).Label(label).Tooltip(label).
 		Cursor(ui.CursorPointer)
 	switch {

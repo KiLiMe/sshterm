@@ -264,7 +264,7 @@ func (st *State) dialogTree(c *myui.Context) {
 					if p.key == "ssh" && st.NewTab != TabSSH {
 						continue
 					}
-					row := myui.Row(c).Key("page:"+p.key).Height(26).Shrink(0).Gap(6).Radius(5).
+					row := myui.Row(c).Key("page:"+p.key).Height(26).Shrink(0).Gap(6).Radius(RadiusControl).
 						Padding(0, 8).AlignItems(myui.Center).Cursor(myui.CursorPointer)
 					sel := st.NewSection == p.key
 					switch {

@@ -184,7 +184,7 @@ func (st *State) tunnelFields(c *myui.Context) {
 				myui.Checkbox(c, &f.Auto, T("Open it when the host connects")).Disabled(locked)
 				// One line, so the form still fits the switches above it on a
 				// short window: the preview is the last thing read anyway.
-				myui.Row(c).Gap(8).AlignItems(myui.Center).Padding(6, 8).Radius(6).
+				myui.Row(c).Gap(8).AlignItems(myui.Center).Padding(6, 8).Radius(RadiusControl).
 					FillWidth().Background(t.Surface).Children(func() {
 					myui.Text(c, T("Preview")).FontSize(10).TextColor(t.TextMuted)
 					myui.Text(c, tunnelPreview(*f)).FontSize(11).SingleLine()

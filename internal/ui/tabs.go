@@ -33,7 +33,7 @@ func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
 	ts := st.tabScrollOf(p)
 	myui.Row(c).Height(32).Shrink(0).FillWidth().Padding(2, 8, 0, 6).Gap(2).
 		AlignItems(myui.End).Background(t.Surface).Children(func() {
-		tabs := myui.ScrollHorizontal(c).Grow(1).Height(30).Gap(0).
+		tabs := myui.ScrollHorizontal(c).Grow(1).Height(RowList).Gap(0).
 			AlignItems(myui.End).Scrollbars(false).TrackScroll(&ts.scroll)
 		// A tab bar scrolls sideways with the wheel, without asking for
 		// Shift as a scroll view would.
@@ -72,7 +72,7 @@ func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
 			}
 			ts.current = p.Current
 		})
-		plus := myui.Box(c).Size(26, 26).Shrink(0).Radius(6).Cursor(myui.CursorPointer).
+		plus := myui.Box(c).Size(26, 26).Shrink(0).Radius(RadiusControl).Cursor(myui.CursorPointer).
 			AlignItems(myui.Center).Justify(myui.Center).Label(T("New connection…")).
 			Tooltip(T("New connection…"))
 		switch {
@@ -90,7 +90,7 @@ func (st *State) tabStrip(c *myui.Context, i int, extra ...func()) {
 		// The strip scrolls, so a tab can be out of sight; the list names
 		// them all and goes to the one picked, as the window this bar is
 		// copied from does.
-		list := myui.Box(c).Size(26, 26).Shrink(0).Radius(6).Cursor(myui.CursorPointer).
+		list := myui.Box(c).Size(26, 26).Shrink(0).Radius(RadiusControl).Cursor(myui.CursorPointer).
 			AlignItems(myui.Center).Justify(myui.Center).Label(T("All tabs"))
 		switch {
 		case list.Hovered():
@@ -205,7 +205,7 @@ func (st *State) closeAllLabel() string {
 func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Element {
 	t := c.Theme()
 	sel := pi == st.Tabs.Focus && ti == st.PaneAt(pi).Current
-	tab := myui.Row(c).Key(s.Key()).Height(30).Shrink(0).Padding(0, 10, 0, 12).Gap(6).
+	tab := myui.Row(c).Key(s.Key()).Height(RowList).Shrink(0).Padding(0, 10, 0, 12).Gap(6).
 		Radius(6, 6, 0, 0).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr()).MaxWidth(240)
 	// The middle button closes the tab it points at, as it does in the window
 	// this bar is copied from: a press, not a click, so a tab that shifts
@@ -264,7 +264,7 @@ func (st *State) tab(c *myui.Context, pi, ti int, s *session.Session) myui.Eleme
 		// The close button keeps its room on every tab and fades out on the
 		// ones behind: a button that came and went would widen the tab under
 		// the pointer as it slid along the strip.
-		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
+		x := myui.Box(c).Size(16, 16).Shrink(0).Radius(RadiusControl).Cursor(myui.CursorPointer).
 			AlignItems(myui.Center).Justify(myui.Center).Label(T("Close")).Tooltip(T("Close"))
 		if !sel && !tab.Hovered() {
 			x.Opacity(0)

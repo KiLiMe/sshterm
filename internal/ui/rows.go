@@ -13,7 +13,7 @@ import (
 func listRow(c *myui.Context, key string, height float32, selected bool, children func()) myui.Element {
 	t := c.Theme()
 	row := myui.Row(c).Key(key).Height(height).Shrink(0).Padding(0, 8).Gap(6).
-		Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer)
+		Radius(RadiusControl).AlignItems(myui.Center).Cursor(myui.CursorPointer)
 	switch {
 	case selected:
 		row.Background(t.Selection).BorderWidth(1).BorderColor(t.Accent)

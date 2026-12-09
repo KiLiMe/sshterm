@@ -35,7 +35,7 @@ func (st *State) focusStrip(c *myui.Context) {
 // it, the label the same size as the menu labels beside it.
 func barButton(c *myui.Context, label string, on bool) myui.Element {
 	t := c.Theme()
-	b := myui.Row(c).Height(20).Shrink(0).Padding(0, 8).Radius(5).
+	b := myui.Row(c).Height(20).Shrink(0).Padding(0, 8).Radius(RadiusControl).
 		AlignItems(myui.Center).Cursor(myui.CursorPointer).Label(label).Tooltip(label)
 	switch {
 	case b.Pressed():

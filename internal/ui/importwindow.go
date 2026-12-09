@@ -84,7 +84,7 @@ func importSummary(r *ImportReport) string {
 func importRow(c *myui.Context, h store.Host) {
 	t := c.Theme()
 	myui.Row(c).FillWidth().Justify(myui.SpaceBetween).Gap(16).
-		Padding(6, 10).Radius(6).Background(t.Surface).
+		Padding(6, 10).Radius(RadiusCard).Background(t.Surface).
 		BorderWidth(1).BorderColor(t.Border).Children(func() {
 		myui.Text(c, h.Label()).FontSize(12).SingleLine()
 		myui.Text(c, h.ID()).FontSize(11).TextColor(t.TextMuted).SingleLine()

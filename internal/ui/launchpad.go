@@ -56,7 +56,7 @@ func (st *State) emptyPane(c *myui.Context) {
 func (st *State) launchCard(c *myui.Context, ic *icon, title, desc string, accent bool, onClick func()) {
 	t := c.Theme()
 	// Use a preferred width so the row wraps before the labels are clipped.
-	card := myui.Column(c).Basis(190).Grow(1).MinWidth(0).Padding(14).Gap(10).Radius(10).
+	card := myui.Column(c).Basis(190).Grow(1).MinWidth(0).Padding(14).Gap(10).Radius(RadiusCard).
 		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
 		Cursor(myui.CursorPointer)
 	switch {
@@ -73,7 +73,7 @@ func (st *State) launchCard(c *myui.Context, ic *icon, title, desc string, accen
 				iconBg = t.Selection
 				iconFg = t.Accent
 			}
-			myui.Box(c).Size(32, 32).Radius(8).Background(iconBg).
+			myui.Box(c).Size(32, 32).Radius(RadiusCard).Background(iconBg).
 				BorderWidth(1).BorderColor(t.Border).
 				AlignItems(myui.Center).Justify(myui.Center).Children(func() {
 				myui.Icon(c, ic.svg).Size(16, 16).TextColor(iconFg)
@@ -91,7 +91,7 @@ func (st *State) launchCard(c *myui.Context, ic *icon, title, desc string, accen
 
 func (st *State) hostChip(c *myui.Context, h host) {
 	t := c.Theme()
-	chip := myui.Row(c).Padding(7, 12).Radius(8).Gap(8).AlignItems(myui.Center).
+	chip := myui.Row(c).Padding(7, 12).Radius(RadiusCard).Gap(8).AlignItems(myui.Center).
 		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
 		Cursor(myui.CursorPointer).Tooltip(h.ID())
 	switch {
@@ -103,7 +103,7 @@ func (st *State) hostChip(c *myui.Context, h host) {
 	chip.Children(func() {
 		myui.Icon(c, hostIcon(h).svg).Size(14, 14).TextColor(t.Accent)
 		myui.Text(c, h.Label()).FontSize(12).TextColor(t.Text).SingleLine()
-		myui.Box(c).Padding(1, 5).Radius(4).Background(t.Background).Children(func() {
+		myui.Box(c).Padding(1, 5).Radius(RadiusControl).Background(t.Background).Children(func() {
 			myui.Text(c, hostProtoTag(h)).FontSize(10).TextColor(t.TextMuted)
 		})
 	})

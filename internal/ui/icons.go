@@ -73,7 +73,7 @@ var (
 // Clicked, or gives it a Menu.
 func iconButton(c *myui.Context, ic *icon, label string, on bool) myui.Element {
 	t := c.Theme()
-	b := myui.Box(c).Size(26, 26).Shrink(0).Radius(6).Cursor(myui.CursorPointer).
+	b := myui.Box(c).Size(26, 26).Shrink(0).Radius(RadiusControl).Cursor(myui.CursorPointer).
 		AlignItems(myui.Center).Justify(myui.Center).Label(label).Tooltip(label)
 	switch {
 	case b.Pressed():

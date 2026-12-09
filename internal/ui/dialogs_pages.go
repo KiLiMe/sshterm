@@ -356,7 +356,7 @@ func (st *State) tcpPage(c *myui.Context) {
 // colorSwatch shows the colour the label field has chosen.
 func (st *State) colorSwatch(c *myui.Context) {
 	t := c.Theme()
-	box := myui.Box(c).Size(22, 22).Shrink(0).Radius(5).Border(1, t.Border)
+	box := myui.Box(c).Size(22, 22).Shrink(0).Radius(RadiusControl).Border(1, t.Border)
 	if ink := colorOf(st.Form.Color); ink.A > 0 {
 		box.Background(ink)
 	}

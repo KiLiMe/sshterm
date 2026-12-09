@@ -24,8 +24,8 @@ func (st *State) sessionList(c *myui.Context) {
 		s := s
 		pi, ti := st.Find(s.Key())
 		sel := pi == st.Tabs.Focus && st.PaneAt(pi).Current == ti
-		row := myui.Row(c).Key("tab:"+s.Key()).Height(30).Shrink(0).Padding(0, 8).Gap(6).
-			Radius(6).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
+		row := myui.Row(c).Key("tab:"+s.Key()).Height(RowList).Shrink(0).Padding(0, 8).Gap(6).
+			Radius(RadiusControl).AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(s.Addr())
 		switch {
 		case sel:
 			row.Background(t.Selection)

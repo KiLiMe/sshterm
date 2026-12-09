@@ -115,7 +115,7 @@ func (st *State) paneHeader(c *myui.Context, side string, p pane, at int) {
 		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
 		// The tabs scroll sideways rather than push the buttons off the
 		// heading of a narrow dock.
-		strip := myui.ScrollHorizontal(c).Grow(1).Shrink(1).Height(26).Gap(6).
+		strip := myui.ScrollHorizontal(c).Grow(1).Shrink(1).Height(RowItem).Gap(6).
 			AlignItems(myui.Center).Scrollbars(false)
 		strip.Children(func() {
 			for ti, view := range p.Views {
@@ -154,7 +154,7 @@ type paneTabDrag struct {
 func (st *State) paneTab(c *myui.Context, side string, p pane, at, tab, view int) {
 	t := c.Theme()
 	on := tab == p.Active
-	el := myui.Row(c).Height(24).Shrink(0).Padding(0, 8).Radius(4).Gap(6).
+	el := myui.Row(c).Height(RowItem).Shrink(0).Padding(0, 8).Radius(RadiusControl).Gap(6).
 		AlignItems(myui.Center).Cursor(myui.CursorPointer).Tooltip(panelLabel(view))
 	switch {
 	case on:
@@ -250,7 +250,7 @@ func (st *State) blankPane(c *myui.Context, side string, at int) {
 	myui.Column(c).Grow(1).FillWidth().Gap(6).AlignItems(myui.Center).Justify(myui.Center).
 		Children(func() {
 			myui.Text(c, T("An empty pane")).FontSize(12).TextColor(t.TextMuted)
-			b := myui.Row(c).Padding(4, 8).Radius(6).Gap(6).AlignItems(myui.Center).
+			b := myui.Row(c).Padding(4, 8).Radius(RadiusControl).Gap(6).AlignItems(myui.Center).
 				Cursor(myui.CursorPointer)
 			if b.Hovered() {
 				b.Background(t.SurfaceHover)
@@ -289,7 +289,7 @@ func (st *State) panelFooter(c *myui.Context, view int) {
 	}
 	t := c.Theme()
 	note := st.panelStat(view)
-	myui.Row(c).Height(26).Shrink(0).Padding(0, 12).Gap(6).AlignItems(myui.Center).
+	myui.Row(c).Height(RowItem).Shrink(0).Padding(0, 12).Gap(6).AlignItems(myui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
 		myui.Text(c, note).FontSize(11).TextColor(t.TextMuted).SingleLine()
 	})

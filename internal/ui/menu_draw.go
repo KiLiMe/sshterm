@@ -20,7 +20,7 @@ func (st *State) menuPopup(c *myui.Context) {
 func (st *State) drawMenu(c *myui.Context, i int, items []menuItem) myui.Element {
 	t := c.Theme()
 	panel := myui.Column(c).Key(menuID{menu: i, item: -2}).Focusable().MinWidth(208).
-		Padding(4).Radius(8).Background(t.Background).Border(1, t.Border).
+		Padding(4).Radius(RadiusCard).Background(t.Background).Border(1, t.Border).
 		Shadow(0, 6, 20, 0, myui.RGBA(0, 0, 0, 0.18)).
 		AttachTo(st.MenuButtons[i], myui.AnchorBottomStart, myui.AnchorTopStart).Margin(4, 0, 0, 0)
 	if st.MenuSub >= len(items) || (st.MenuSub >= 0 && len(items[st.MenuSub].sub) == 0) {
@@ -115,8 +115,8 @@ func (st *State) menuPressKeys(panel myui.Element, i int, items []menuItem) {
 // menuRowShell makes one row of the open menu, empty: what it holds is drawn
 // once the pointer has been read for every row of it.
 func (st *State) menuRowShell(c *myui.Context, k int, it menuItem) myui.Element {
-	return myui.Row(c).Key(menuID{menu: st.MenuOpen, item: k}).Height(26).Shrink(0).
-		Padding(0, 8).Radius(5).Gap(8).AlignItems(myui.Center).Label(it.label)
+	return myui.Row(c).Key(menuID{menu: st.MenuOpen, item: k}).Height(RowItem).Shrink(0).
+		Padding(0, 8).Radius(RadiusControl).Gap(8).AlignItems(myui.Center).Label(it.label)
 }
 
 // fillMenuRow gives a row its ground and its writing, draws what it holds, and
@@ -198,7 +198,7 @@ func (st *State) menuBeside(c *myui.Context, beside myui.Element, items []menuIt
 		dx, dy = -400, -400
 	}
 	panel := myui.Column(c).Key(menuID{menu: st.MenuOpen, item: -3}).MinWidth(160).
-		Padding(4).Radius(8).Background(t.Background).Border(1, t.Border).
+		Padding(4).Radius(RadiusCard).Background(t.Background).Border(1, t.Border).
 		Shadow(0, 6, 20, 0, myui.RGBA(0, 0, 0, 0.18)).
 		Absolute().Left(dx).Top(dy)
 	panel.Children(func() {
@@ -216,8 +216,8 @@ func (st *State) menuBeside(c *myui.Context, beside myui.Element, items []menuIt
 // besideRow is one item of a submenu: the same row as a menu's, with the
 // same marks, under its own keys.
 func (st *State) besideRow(c *myui.Context, k int, it menuItem) {
-	row := myui.Row(c).Key(menuID{menu: st.MenuOpen, item: 100 + k}).Height(26).Shrink(0).
-		Padding(0, 8).Radius(5).Gap(8).AlignItems(myui.Center).Label(it.label)
+	row := myui.Row(c).Key(menuID{menu: st.MenuOpen, item: 100 + k}).Height(RowItem).Shrink(0).
+		Padding(0, 8).Radius(RadiusControl).Gap(8).AlignItems(myui.Center).Label(it.label)
 	under := !it.off && row.Hovered()
 	bg, fg := menuRowColors(c.Theme(), it, under, false, false)
 	if under {

@@ -152,7 +152,7 @@ func (st *State) settleSettings(keep bool) {
 // settingsCard is one boxed group of settings, the title above its fields.
 func (st *State) settingsCard(c *myui.Context, title string, body func()) {
 	t := c.Theme()
-	myui.Column(c).FillWidth().Shrink(0).Gap(10).Padding(18).Radius(10).
+	myui.Column(c).FillWidth().Shrink(0).Gap(10).Padding(18).Radius(RadiusCard).
 		Background(t.Surface).Border(1, t.Border).Children(func() {
 		if title != "" {
 			myui.Column(c).FillWidth().Gap(10).Shrink(0).Children(func() {

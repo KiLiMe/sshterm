@@ -45,7 +45,7 @@ func (st *State) findBar(c *myui.Context, term *terminal.Terminal) {
 		}
 		myui.Text(c, count).FontSize(11).TextColor(t.TextMuted).Shrink(0)
 		step := func(icon *icon, label string, fn func()) {
-			b := myui.Box(c).Size(22, 22).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
+			b := myui.Box(c).Size(22, 22).Shrink(0).Radius(RadiusControl).Cursor(myui.CursorPointer).
 				AlignItems(myui.Center).Justify(myui.Center).Label(T(label)).Tooltip(T(label))
 			if b.Hovered() {
 				b.Background(t.SurfaceHover)

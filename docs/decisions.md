@@ -82,6 +82,7 @@
 | ADR-74 | 导入 `~/.ssh/config` 只剩工具菜单，导入了什么都进一扇自己的窗说 | 采纳 |
 | ADR-75 | 默认主题跟随系统：WindTerm 那套补上浅色半边 | 采纳 |
 | ADR-76 | 主题菜单加一组 Fluent 2 配色，只换颜色 | 采纳 |
+| ADR-77 | 圆角收成三档、行高收成两档，控件高不跟 Fluent 的 32 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 - **状态**：采纳（2026-11）。
@@ -387,3 +388,7 @@
 - **状态**：采纳（2026-12-09）。
 - **决定**：`internal/ui/themes.go` 的 `families()` 末尾加一组 `fluent`，用 Fluent 2 的设计令牌：亮色 `#f3f3f3`（canvas）/`#ffffff`（card）/`#d1d1d1`（stroke1）/`#242424`（foreground1）/`#616161`（foreground2）/`#0f6cbd`（brand）；暗色 `#1f1f1f`/`#292929`/`#404040`/`#ffffff`/`#adadad`/`#115ea3`，`onAccent` 两半都是 `#ffffff`。仍走既有的 `recolor`：`SurfaceHover`/`SurfacePressed`/`Selection`/`Scrollbar` 等由 `Mix`/`Alpha` 推出来，不另写一份。终端那半：`internal/ui/terminaltheme.go` 的 `ansi` 表加 `"fluent": {defaultANSI, defaultLightANSI}`——Fluent 2 没有自己的终端配色，用窗口默认 look 穿的那两套 VS Code 16 色，坐在它的 canvas 与 card 上不打架。
 - **后果**：主题菜单多三行（`Fluent 2 Dark` / `Fluent 2 Light` / `Fluent 2 Follow system`），`themes_test.go` 按 `3*len(families())` 与 `1+len(palettes())` 动态算，不加断言也绿；家族名不翻译（与 `Nord`、`GitHub` 同类，品牌名）；**只有颜色是 Fluent 的**——半径（`Radius(4)`×8、`Radius(6)`×13、`Radius(5)`×6、`Radius(8)`×4、`Radius(10)`×4 等 40 处硬编码在调用点）与控件高（`.Height(30)`×5、`.Height(26)`×5 等）仍是窗口自己的一套，选它看到的是 Windows 11 的配色，不是 Fluent 2 的几何。**加家族必须同时动两处**：`families()` 给 7 个颜色，`ansi` 给一对 16 色；只改前者时 `TerminalThemeFor` 从 map 里拿到零值 `[16]string`，`myui.Hex("")` 直接 panic（`themes_test.go` 的 `TestTheTerminalWearsTheWindowPalette` 遍历 `PaletteNames()` 时必红），加家族的成本因此是一对文件不是一行。
+## ADR-77 圆角收成三档、行高收成两档，控件高不跟 Fluent 的 32
+- **状态**：采纳（2026-12-09）。
+- **决定**：新建 `internal/ui/metrics.go`，把散在各文件调用点上的半径与行高收成常量：`RadiusControl = 4`（行、按钮、输入、菜单项）、`RadiusCard = 8`（卡片、浮层、下拉、设置分组）、`RadiusDialog = 12`（对话框本体）、`RowItem = 26`（菜单项、面板页签、面板尾行）、`RowList = 30`（列表行、标签条、标签页）。替换 33 处 `Radius(...)`（25 处 `RadiusControl`、8 处 `RadiusCard`）与 11 处 `Height(...)`；原来 22/24/26/28/30 六种行高只在同语义间对齐（顶层菜单项 22 → 26 与子菜单项一致，面板页签 24 → 26，hosts 分组行 28 → 30 与 host 行一致）。**不跟 Fluent 2 的 32 控件高**：`MenuRowHeight` 是 30（Windows Terminal 的 DIP，ADR-17），32 的触摸尺度会让这个紧凑布局一屏少两行。
+- **后果**：同语义的圆角与行高不再一文件一个值，改一处尺度只改 `metrics.go`；胶囊（chip 的 10 = 20 高的一半）、6×6 圆点（3）、3 高进度条（2）、钉住标记（1）仍是字面量，因为它们是形状不是尺寸，`metrics.go` 的注释写明。代价：`internal/ui` 里 33 处调用点的 diff 是机械的，`docs/ui-shell.md` 的尺寸表与 `docs/code-map.md` 得跟着改；菜单项 26 让 `MenuRowHeight = 30` 内只剩 2 上下留白，比原来的 4 紧，这是刻意的（与子菜单项同高）。

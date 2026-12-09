@@ -22,7 +22,7 @@ func (st *State) editorCard(c *myui.Context) {
 			if b := myui.Button(c, T("Save")); b.Clicked() {
 				st.Act.Do(st.Act.SaveEditor)
 			}
-			x := myui.Box(c).Size(22, 22).Shrink(0).Radius(4).Cursor(myui.CursorPointer).
+			x := myui.Box(c).Size(22, 22).Shrink(0).Radius(RadiusControl).Cursor(myui.CursorPointer).
 				AlignItems(myui.Center).Justify(myui.Center).
 				Label(T("Close")).Tooltip(T("Close"))
 			if x.Hovered() {

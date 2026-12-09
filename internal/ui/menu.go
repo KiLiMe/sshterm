@@ -65,8 +65,8 @@ func (st *State) menus(c *myui.Context) {
 func (st *State) menuLabel(c *myui.Context, i int, label string) myui.Element {
 	t := c.Theme()
 	open := st.MenuOpen == i
-	b := myui.Row(c).Key(menuID{menu: i, item: -1}).Height(22).Shrink(0).Padding(0, 8).
-		Radius(5).AlignItems(myui.Center).Cursor(myui.CursorPointer).Label(label)
+	b := myui.Row(c).Key(menuID{menu: i, item: -1}).Height(RowItem).Shrink(0).Padding(0, 8).
+		Radius(RadiusControl).AlignItems(myui.Center).Cursor(myui.CursorPointer).Label(label)
 	// The label of the menu that shows, and the one the pointer is on, stand
 	// in the accent colour, as a menu bar's do; a press is a step darker.
 	fg := t.Text
