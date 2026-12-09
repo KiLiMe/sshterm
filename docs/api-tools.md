@@ -1,6 +1,6 @@
 # 控制接口（自检主力）
 
-验证流程与四层验证法在 `docs/testing.md`；工具表在文末（由程序生成，别手改）。
+验证流程与五层验证法在 `docs/testing.md`；工具表在文末（由程序生成，别手改）。
 
 `-mcp 127.0.0.1:7337` 起 HTTP：`GET /health`、`GET /tools`、`POST /call`、`POST /mcp`（JSON-RPC 2.0，protocolVersion `2025-06-18`）；`-mcp-stdio` 是行分隔 JSON-RPC。
 

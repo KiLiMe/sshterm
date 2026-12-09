@@ -17,7 +17,7 @@ go run ./cmd/sshterm -mcp-stdio                                # 控制接口走
 ## 测
 
 ```pwsh
-go test ./...     # 238 个测试
+go test ./...
 go vet ./...
 ```
 
@@ -38,7 +38,7 @@ go run ./cmd/sshfixture -root .      # 打印监听地址与 host key，Ctrl+C �
 sshterm -host 127.0.0.1 -port <端口> -user test -password test -insecure-hostkey
 ```
 
-四层验证法与手做步骤见 `docs/testing.md`。
+五层验证法与手做步骤见 `docs/testing.md`。
 
 ## 生成
 
@@ -52,7 +52,6 @@ go run ./cmd/toolsmd -write docs/api-tools.md   # 动了控制工具就重生成
 
 ```pwsh
 pwsh -File scripts/build.ps1                  # 打包到 build\windows-amd64\sshterm.exe（图标、版本资源、native 库都在里面）
-#                                             #  并在旁边建 data\，所以本地产物是便携版（ADR-33）
 pwsh -File scripts/build.ps1 -Test            # 先 vet + test 再打包
 pwsh -File scripts/build.ps1 -Clean           # 先删 build/ 与 dist/
 pwsh -File scripts/build.ps1 -Package         # 分发包到 dist\（不造安装器）
@@ -67,20 +66,16 @@ Linux / macOS 用同一个脚本的 shell 版（`--test`、`--clean`、`--full`�
 ./scripts/build.sh --install     # 再装到本机（Linux 桌面）：~/.local/opt/sshterm 与菜单项
 ```
 
-`--install` 只认 Linux 桌面（macOS 出 `.app`、Windows 出安装器，都不是「一个目录 + 一个可执行文件」），与 `--package` 互斥（`scripts/build.sh:90-93`）。它按产物旁的 `.mygo-files` 把可执行文件、`libghostty-vt.so`、`LICENSE`、`icon.png`、`sshterm.png` 复制到 `~/.local/opt/sshterm/`，每个文件先写成 `.new` 再改名，所以正在跑的那份不会被原地写（ETXTBSY）；`sshterm.desktop` 改写 `Exec`/`Icon` 为绝对路径，复制到 `${XDG_DATA_HOME:-~/.local/share}/applications/`，装了 `update-desktop-database` 就顺手刷一次菜单缓存。**不带 `data/`**：装过去的那份设置留在 `~/.config/sshterm`，关于卡片写「安装版」（ADR-33、ADR-64）。
+`--install` 只认 Linux 桌面（macOS 出 `.app`、Windows 出安装器，都不是「一个目录 + 一个可执行文件」），与 `--package` 互斥。它按产物旁的 `.mygo-files` 把可执行文件、`libghostty-vt.so`、`LICENSE`、`icon.png`、`sshterm.png` 复制到 `~/.local/opt/sshterm/`，每个文件先写成 `.new` 再改名，所以正在跑的那份不会被原地写（ETXTBSY）；`sshterm.desktop` 改写 `Exec`/`Icon` 为绝对路径，复制到 `${XDG_DATA_HOME:-~/.local/share}/applications/`，装了 `update-desktop-database` 就顺手刷一次菜单缓存。**不带 `data/`**：装过去的那份设置留在 `~/.config/sshterm`，关于卡片写「安装版」（ADR-33、ADR-64）。
 
-两个脚本编完都在 exe 旁建一个空的 `data/`，所以本地产物直接是便携版（ADR-33、ADR-41）：设置、主机与 mygo 自己的 `locale`/`window-state.json` 都留在那个目录，不写 `~/.config`。`mygo build` 会清空输出目录，所以重编前脚本先把已有的 `data/` 挪开、构完再挪回：本地档案不会因为编一次就没了；要一份干净档案就 `--clean`/`-Clean`。
+除 `--install` 外，两个脚本编完都在 exe 旁建一个空的 `data/`，所以本地产物直接是便携版（ADR-33、ADR-41）：设置、主机与 mygo 自己的 `locale`/`window-state.json` 都留在那个目录，不写 `~/.config`。`mygo build` 会清空输出目录，所以重编前脚本先把已有的 `data/` 挪开、构完再挪回：本地档案不会因为编一次就没了；要一份干净档案就 `--clean`/`-Clean`。
 
-默认只留这台机器跑得起来、并且能当桌面应用认领的那一份，与 wt-go 的 `build/<os>-<arch>/` 同形：可执行文件、`libghostty-vt.so`、`LICENSE`、`icon.png`、`<name>.png`、`<name>.desktop` 与 `.mygo-files`（19 MB）；mygo 在 Linux 上必写的 `.deb`/`.rpm`/`PKGBUILD`/`install.sh`/`tar.gz` 与高分辨率图标 `*-256x256.png`/`*-512x512.png` 编完就删（mygo 没有跳过的开关，`cmd/mygo/build.go:430` 必调 `writeLinuxPackages`）。CI 的 `build` job 直接调 `go tool mygo build -o dist`，不经过这个脚本，发版产物不受影响。
+默认只留这台机器跑得起来、并且能当桌面应用认领的那一份，与 wt-go 的 `build/<os>-<arch>/` 同形：可执行文件、`libghostty-vt.so`、`LICENSE`、`icon.png`、`<name>.png`、`<name>.desktop` 与 `.mygo-files`（19 MB）；mygo 在 Linux 上必写的 `.deb`/`.rpm`/`PKGBUILD`/`install.sh`/`tar.gz` 与高分辨率图标编完就删（mygo 没有跳过的开关，`cmd/mygo/build.go` 的 `writeLinuxPackages` 必调）。CI 的 `build` job 直接调 `go tool mygo build -o dist`，不经过这个脚本，发版产物不受影响。
 
-`mygo.json` 里有 name/identifier/version，`resources` 决定哪些额外文件（`LICENSE`）被拷到 exe 旁边；`resources/` 目录本身总是随包走，其下 `windows-amd64/`、`linux-amd64/` 这类平台子目录只随对应平台——Windows Terminal 的 ConPTY（`conpty.dll`、`OpenConsole.exe`、`ConPTY-LICENSE.txt`）就放在 `resources/windows-amd64/conpty/`（ADR-32）。版本号两处必须一致（`internal/app/version.go` 的 `Version` 与 `mygo.json` 的 `version`）：脚本断言两者相等，打包后还会读回 exe 的 `VersionInfo.FileVersion` 对账。
-
-`go build` 只用来快速验证编译：它带不了图标、manifest 与版本资源，产物不能发。
-
-`go run` 会把原生终端库下到用户缓存，并且按 console 程序跑——开发时日志就留在启动它的终端里，这是故意的。发行件要 `-H windowsgui`，`mygo build` 自带。
+`mygo.json` 里有 name/identifier/version，`resources` 决定哪些额外文件（`LICENSE`）被拷到 exe 旁边；`resources/` 目录本身总是随包走，其下 `windows-amd64/`、`linux-amd64/` 这类平台子目录只随对应平台——Windows Terminal 的 ConPTY（`conpty.dll`、`OpenConsole.exe`、`ConPTY-LICENSE.txt`）就放在 `resources/windows-amd64/conpty/`（ADR-32）。版本号两处必须一致（`internal/app/version.go` 的 `Version` 与 `mygo.json` 的 `version`）：脚本断言两者相等，打包后还会读回 exe 的 `VersionInfo.FileVersion` 对账。`go build` 只用来快速验证编译：它带不了图标、manifest 与版本资源，产物不能发。
 
 ### CI 与发版
 
-推上 `main` 与 PR 走 `.github/workflows/ci.yml`：`check`（ubuntu 的 `gofmt` / `go vet` / `go test -race`）、`test`（windows 的 `vet` + `test`）、`build`（linux/amd64 与 windows/amd64 各打一次包，出 `sshterm_<版本>_<平台>_portable.zip` 并断言 zip 里有可执行文件、`ghostty-vt.dll`／`libghostty-vt.so`、`LICENSE`、`.mygo-files`，Windows 那份还要有 `conpty/conpty.dll`、`conpty/OpenConsole.exe`、`conpty/ConPTY-LICENSE.txt`）。`build` 里的 `version` 步骤要求 tag、`internal/app/version.go`、`mygo.json` 三处一致，对不上就红。
+`.github/workflows/ci.yml` 三个 job：`check`（ubuntu 的 `gofmt`/`go vet`/`go test -race`）、`test`（windows 的 `vet` + `test`）、`build`（linux/amd64 与 windows/amd64 各打一次包，出 `sshterm_<版本>_<平台>_portable.zip` 并断言里面有可执行文件、`ghostty-vt.dll`／`libghostty-vt.so`、`LICENSE`、`.mygo-files`，Windows 那份还要有 `conpty/conpty.dll`、`conpty/OpenConsole.exe`、`conpty/ConPTY-LICENSE.txt`）。`build` 里的 `version` 步骤要求 tag、`internal/app/version.go`、`mygo.json` 三处一致，对不上就红。
 
 发版：改 `internal/app/version.go` 与 `mygo.json` 的版本 → 推到 `main` → `git tag -a v0.1.1 -m "sshterm 0.1.1" && git push origin v0.1.1`；`release` job 把两个 zip 加 `SHA256SUMS` 发成 GitHub Release（不发安装器与 `.deb`，理由见 ADR-11）。
