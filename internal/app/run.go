@@ -96,25 +96,11 @@ func Run(o Options) {
 // newApp reads the files and assembles the window's state; the window itself
 // comes later, in up.
 func newApp(o Options) *App {
-	saved, err := store.LoadHosts()
+	hosts, err := loadHosts()
 	if err != nil {
+		// A hosts file this build could not read is shown as the empty list
+		// it could not read, and nothing is written over it: see loadHosts.
 		log.Printf("hosts: %v", err)
-	}
-	// The local terminals are written into the hosts the first time, so
-	// that they are rows like any other: the form renames them, the menus
-	// move and delete them, and no group of the window's own is left over.
-	// A file written before the address box read ssh addresses keeps the whole
-	// of it in Host; heal it here, so the panel row, the tab and the workspace
-	// all name the same address.
-	for i := range saved.Hosts {
-		saved.Hosts[i] = healed(saved.Hosts[i])
-	}
-	hosts, seeded := seedShellHosts(saved.Hosts)
-	if seeded {
-		saved.Hosts = hosts
-		if err := saveHosts(saved); err != nil {
-			log.Printf("hosts: %v", err)
-		}
 	}
 	set := store.LoadSettings(i18n.SystemLang())
 	i18n.Set(set.Lang)

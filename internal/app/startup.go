@@ -1,6 +1,7 @@
 package app
 
 import (
+	"log"
 	"strings"
 
 	"sshterm/internal/session"
@@ -34,6 +35,43 @@ func seedShellHosts(hosts []store.Host) ([]store.Host, bool) {
 		})
 	}
 	return out, true
+}
+
+// loadHosts reads the saved hosts for the window: healed of the older shape of
+// an address, and seeded with the local terminals on a first run.
+//
+// A file that is there and cannot be read is an error and nothing else. Seeding
+// it would replace what it holds with the three rows the window makes, and a
+// save of its own would write them over the file — which is how a hosts file
+// that a half-finished write had left unreadable took the user's hosts with it
+// the next time the window opened (ADR-78). The file stays where it is, for
+// this build or the next to read; the panel shows the empty list it could not
+// read, and the first change the user makes writes the list again.
+func loadHosts() ([]store.Host, error) {
+	saved, err := store.LoadHosts()
+	if err != nil {
+		return nil, err
+	}
+	// A file written before the address box read ssh addresses keeps the whole
+	// of it in Host; heal it here, so the panel row, the tab and the workspace
+	// all name the same address.
+	for i := range saved.Hosts {
+		saved.Hosts[i] = healed(saved.Hosts[i])
+	}
+	// The local terminals are written into the hosts the first time, so that
+	// they are rows like any other: the form renames them, the menus move and
+	// delete them, and no group of the window's own is left over.
+	hosts, seeded := seedShellHosts(saved.Hosts)
+	if !seeded {
+		return hosts, nil
+	}
+	saved.Hosts = hosts
+	if err := saveHosts(saved); err != nil {
+		// The window works from the list it has either way; the file catches
+		// up on the first change that saves.
+		log.Printf("hosts: %v", err)
+	}
+	return hosts, nil
 }
 
 // onClosed remembers the tabs the window had, so that "last session" can

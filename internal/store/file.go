@@ -91,6 +91,11 @@ func saveFile[T any](name string, v T) error {
 
 // readJSON reads path into v. A file that is not there is not an error: it
 // leaves v as it came, which is how every caller takes a fresh start.
+//
+// A file that is there and cannot be read is an error, and it is left exactly
+// as it is: the bytes may be a file this build cannot read and the next can,
+// and anything written in their place is written over the only copy
+// (ADR-78). It is the caller's part not to treat that as a fresh start.
 func readJSON(path string, v any) error {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -107,6 +112,12 @@ func readJSON(path string, v any) error {
 
 // writeJSON writes v to path with indentation a person can read, and the
 // permissions of a file only this account opens.
+//
+// The write is one step: the bytes go to path.tmp, which is flushed and then
+// renamed over the file being saved, so a program stopped halfway leaves the
+// file it had and not half of the one it was writing. The file the rename
+// replaces is kept beside it as path.bak, since an atomic write says nothing
+// about whether the list it wrote was the right one (ADR-78).
 func writeJSON(path string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
@@ -115,5 +126,41 @@ func writeJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o600)
+	tmp := path + ".tmp"
+	if err := writeSynced(tmp, append(data, '\n')); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if _, err := os.Stat(path); err == nil {
+		// A copy that is not there has nothing to keep, and a rename over
+		// an old one would take it out of reach on Windows besides.
+		if err := os.Rename(path, path+".bak"); err != nil {
+			os.Remove(tmp)
+			return err
+		}
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// writeSynced writes data at path and waits for the disk to have it, so that a
+// rename over the file being saved cannot put a name on bytes the disk does
+// not hold yet.
+func writeSynced(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }

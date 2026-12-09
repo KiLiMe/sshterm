@@ -163,7 +163,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ### 界面配置落盘
 
-- **数据目录只有一处判断**（`internal/store/file.go` 的 `DataDir()`，ADR-33）：exe 旁有 `data` 目录就整份数据落在那儿（便携版，`store.Portable()` 报给关于卡片），否则 `os.UserConfigDir()/sshterm`。`settings.json`、`hosts.json`、`snippets.json`、`triggers.json`、`history.json`、`vault`、`logs`（`internal/app/log.go` 的 `logFolder()` = 设置文件所在目录下的 `logs`）全在它下面，别处没有第二份路径。`scripts/build.ps1` 本地构建后会在 exe 旁建一个空的 `data\`，发布 zip 不加。
+- **数据目录只有一处判断**（`internal/store/file.go` 的 `DataDir()`，ADR-33）：exe 旁有 `data` 目录就整份数据落在那儿（便携版，`store.Portable()` 报给关于卡片），否则 `os.UserConfigDir()/sshterm`。`settings.json`、`hosts.json`、`snippets.json`、`triggers.json`、`history.json`、`vault`、`logs`（`internal/app/log.go` 的 `logFolder()` = 设置文件所在目录下的 `logs`）全在它下面，别处没有第二份路径。`scripts/build.ps1` 本地构建后会在 exe 旁建一个空的 `data\`，发布 zip 不加。每个文件都由 `writeJSON` **原子替换**（写 `X.tmp` → fsync → 旧的改名成 `X.bak` → `X.tmp` 改名成 `X`，ADR-78），读不懂的文件原样留着、只报错：`internal/app/startup.go` 的 `loadHosts()` 因此不会把「读失败」当「首次运行」再补种覆盖。
 - **界面配置会落盘**（`internal/store/settings.go` 的 `UI`，`settings.json` 的 `ui`）：`Dock`（`ui.DockName` 认的名字）、`PanelOpen *bool`（nil = 开着）、`PanelView`（`ui.ViewName`：hosts/sessions/files/snippets/triggers/history/transfers）、`Rail`（关掉的轨道槽位名，`ui.RailSlotName`：settings）。
   写入点：`App.RememberUI()`（在 `onUI` 每次工具调用之后、`onClosed` 里各一次，`sameChrome` 比坞里的两条列表、两个宽度、权重、`PanelView`/`PanelOpen`，全部相同才跳过），UI 侧的面板/菜单/设置改动在改完之后调 `st.rememberChrome()`（`internal/ui/panels.go`，内部就是 `st.Act.RememberUI()`）；启动时 `newApp` 回灌（`ui.ParseView`、`ui.ParseSide`），`up()` 末尾若恢复的是文件视图且还没有会话，就等 `startup()` 开出会话后再 `OpenPath("")` 列 home。
 

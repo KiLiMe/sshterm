@@ -83,6 +83,7 @@
 | ADR-75 | 默认主题跟随系统：WindTerm 那套补上浅色半边 | 采纳 |
 | ADR-76 | 主题菜单加一组 Fluent 2 配色，只换颜色 | 采纳 |
 | ADR-77 | 圆角收成三档、行高收成两档，控件高不跟 Fluent 的 32 | 采纳 |
+| ADR-78 | 存盘原子化并留一份旧文件，读不懂的文件不再被覆盖 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 - **状态**：采纳（2026-11）。
@@ -392,3 +393,7 @@
 - **状态**：采纳（2026-12-09）。
 - **决定**：新建 `internal/ui/metrics.go`，把散在各文件调用点上的半径与行高收成常量：`RadiusControl = 4`（行、按钮、输入、菜单项）、`RadiusCard = 8`（卡片、浮层、下拉、设置分组）、`RadiusDialog = 12`（对话框本体）、`RowItem = 26`（菜单项、面板页签、面板尾行）、`RowList = 30`（列表行、标签条、标签页）。替换 33 处 `Radius(...)`（25 处 `RadiusControl`、8 处 `RadiusCard`）与 11 处 `Height(...)`；原来 22/24/26/28/30 六种行高只在同语义间对齐（顶层菜单项 22 → 26 与子菜单项一致，面板页签 24 → 26，hosts 分组行 28 → 30 与 host 行一致）。**不跟 Fluent 2 的 32 控件高**：`MenuRowHeight` 是 30（Windows Terminal 的 DIP，ADR-17），32 的触摸尺度会让这个紧凑布局一屏少两行。
 - **后果**：同语义的圆角与行高不再一文件一个值，改一处尺度只改 `metrics.go`；胶囊（chip 的 10 = 20 高的一半）、6×6 圆点（3）、3 高进度条（2）、钉住标记（1）仍是字面量，因为它们是形状不是尺寸，`metrics.go` 的注释写明。代价：`internal/ui` 里 33 处调用点的 diff 是机械的，`docs/ui-shell.md` 的尺寸表与 `docs/code-map.md` 得跟着改；菜单项 26 让 `MenuRowHeight = 30` 内只剩 2 上下留白，比原来的 4 紧，这是刻意的（与子菜单项同高）。
+## ADR-78 存盘原子化并留一份旧文件，读不懂的文件不再被覆盖
+- **状态**：采纳（2026-12-09）。
+- **决定**：`internal/store/file.go` 的 `writeJSON` 改为先写 `X.tmp`（新增 `writeSynced`：`OpenFile` → `Write` → `Sync` → `Close`），把旧文件 `os.Rename` 成 `X.bak`，再把 `X.tmp` `os.Rename` 成 `X`；`readJSON` 遇到 `json.Unmarshal` 失败**原样保留文件**并返回错误，不改名、不删除。`internal/app/startup.go` 抽出 `loadHosts()`：`store.LoadHosts()` 出错时返回 `nil, err`，**不**补种 shell 行也**不**写回；`internal/app/run.go` 的 `newApp` 只 `log.Printf("hosts: %v", err)`，面板按读到的空列表起步。
+- **后果**：进程在保存中途被杀（关窗口、注销、断电、`kill`）只会留下旧的 `X` 或新的 `X`，不会有半截 JSON——这正是"主机配置老是丢"的入口：`writeJSON` 原先用 `os.WriteFile` 原地截断写，半截文件读出来是 `json.Unmarshal` 错误，而 `newApp` 把它当成首次运行、`seedShellHosts` 补三行 shell、`saveHosts` 立刻写回，用户的主机就只剩那三行；现在这条路被 `loadHosts` 的提前返回切断。每次保存多留一份 `X.bak`（`hosts.json`/`settings.json`/`workspace.json`/`window-state.json`/`history.json` 都有，各几 KB），坏文件时面板显示空列表、恢复靠手工改名或修 `.bak`，`.bak` 只有一步历史。ADR-13 的单实例锁仍是"多进程同写一份文件"的唯一防线，本决定不替代它。
