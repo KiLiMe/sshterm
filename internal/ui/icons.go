@@ -48,7 +48,7 @@ var (
 	iconTermOn    = loadIcon("terminal-box-fill")
 	iconShell     = loadIcon("terminal-line")
 	iconSerial    = loadIcon("cpu-line")
-	iconDownload  = loadIcon("download-cloud-2-line")
+	iconUpload    = loadIcon("upload-cloud-2-line")
 	iconCode      = loadIcon("code-s-slash-line")
 	iconSettings  = loadIcon("settings-3-line")
 	iconGearOn    = loadIcon("settings-3-fill")

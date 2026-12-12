@@ -284,7 +284,7 @@ func (st *State) openedExtra(view int) {
 // the files, how much they weigh. NyaTerm has no status bar for this and
 // puts the counts in each panel instead.
 func (st *State) panelFooter(c *myui.Context, view int) {
-	if view == ViewFiles && (st.Active() == nil || st.Files.SFTPFailed) {
+	if view == ViewFiles && (st.Active() == nil || st.Files.Loading || st.Files.Searching || st.Files.Err != "" || st.Files.SFTPFailed) {
 		return
 	}
 	t := c.Theme()
@@ -316,7 +316,7 @@ func (st *State) panelStat(view int) string {
 			entries = st.Files.Results
 		}
 		line := said(len(entries), "1 entry") + " · " + humanSize(listedSize(entries))
-		if n := len(entries); n > 0 && st.Files.Selected < n {
+		if n := len(entries); n > 0 && st.Files.Selected >= 0 && st.Files.Selected < n {
 			line += fmt.Sprintf(" · %d/%d", st.Files.Selected+1, n)
 		}
 		return line

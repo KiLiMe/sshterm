@@ -143,7 +143,7 @@
 ## ADR-14 文件视图自己拨一条连接，`files.open` 不再有十秒超时
 - **状态**：采纳（2026-11）。
 - **决定**：`internal/app/ssh.go` 的 `sshConn` 记住拨号用的 `config`，`internal/app/files.go` 的 `sftpClient()` 用 `dialClient(c.cfg)` 另拨一条连接再 `sftp.NewClient`（jump host 那一跳一并存进 `fileConn`/`fileJump`，`Close()` 一同关掉）；`OpenPath` 拆成 `openPath`（答布尔值）与 `handOffFiles`（交文件视图），两条早退路径也照样交接。
-- **后果**：一个 SSH 会话最多占三条连接（终端、文件、有 jump host 时再各多一跳），SSH 服务器的 `MaxSessions`/`MaxStartups` 要够；`files.*` 的报错现在是「没有会话」「这个协议没有文件」这类实话，而不是超时；**没有**跟着抄 webssh 的单文件 8 MB 上限（sshterm 按需分块读写，加上限是行为变更）。
+- **后果**：一个 SSH 会话最多占三条连接（终端、文件、有 jump host 时再各多一跳），SSH 服务器的 `MaxSessions`/`MaxStartups` 要够；`files.*` 的报错现在是「没有会话」「这个协议没有文件」这类实话，而不是超时；**没有**跟着抄 webssh 的单文件 8 MB 上限（sshterm 按需分块读写，加上限是行为变更）。SSH 会话没有可用连接时，文件列表、内容搜索与编辑器报告会话状态；编辑器保存使用打开文件时的会话。
 ## ADR-15 端口转发的配置在 host 上，事实在 forwarder 上，错误用固定的码说
 - **状态**：采纳（2026-11）。
 - **决定**：`store.Forward` 增加 `Remote`（服务器监听、回到本机）；运行时留在 `internal/app/forward.go` 的 `forwarder`（`since`、`code`、`err`、`failed`），`listenCode` 把错误归成 `E_PORT_IN_USE`/`E_FORWARD_DENIED`/`E_LISTEN_DENIED`，连接目标失败记 `E_TARGET_UNREACHABLE`；`forwards.list` 答 `state`(`active`/`error`) 与 `code`/`error`，新增 `forwards.stop`（只关运行时）与 `forwards.start`（按配置重开）。
@@ -271,7 +271,7 @@
 ## ADR-46 本地终端也有文件面板，行的右侧写改动时间
 - **状态**：采纳（2026-11-24）。
 - **决定**：协议判定从「只放行 `ssh`」改成「只拦住 `telnet`/`tcp`/`serial`」（`internal/app/files.go`），本地 shell 走 `localDir()` 列本机目录、`Remote` 仍为 false（上传/下载与拖放不亮）；行右侧在大小前加一列改动时间（`ui.FileEntry.When`，`dynamic` 由 `info.ModTime().Format("2006-01-02 15:04")` 填），名字改成 `Grow(1).SingleLine().Clip()`；底部统计改成「N 项 · 大小 · 选中/总数」，有搜索结果时统计的是结果而不是目录。
-- **后果**：本地终端会话第一次有了可用的文件面板；本地面板仍是「从 home 开始」而不是 shell 当前的目录——终端的 cwd 走 OSC 7 由 `Terminal.Dir()` 收回，但 `session.Terminal` 接口没有这个方法，要做得先扩接口；测试 296 → 299。
+- **后果**：本地终端会话第一次有了可用的文件面板；本地面板仍是「从 home 开始」而不是 shell 当前的目录——终端的 cwd 走 OSC 7 由 `Terminal.Dir()` 收回，但 `session.Terminal` 接口没有这个方法，要做得先扩接口；测试 296 → 299。 文件面板只在有选中项时显示序号。刷新和搜索定位按名称恢复选择，目标已消失时不选中其他行。长路径优先显示当前目录名。
 ## ADR-47 专注模式藏起菜单、窗格与状态栏，只留一条 24 高的带子
 - **状态**：采纳（2026-11-24）。
 - **决定**：`State.FocusMode` 一个布尔，为真时 `view()` 只画 `focusStrip` 与 `work(c)`，不画 `menuBar`、`docksAndBody`、`statusBar`（`DockLeft`/`DockRight`/`DockBottom` 原样留着——藏的是画，不是模型）；带子 24 高（`focusStripHeight`），左「专注模式」、右 `F11` 与「退出专注模式」按钮；开关五处（标题栏按钮、`F11`、视图菜单、命令面板 `Window` 组、控制接口 `window.focus`，`on` 省略即翻转）；`Escape` **不**绑退出（终端里要交给 shell）。

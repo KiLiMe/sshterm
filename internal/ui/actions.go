@@ -105,6 +105,7 @@ type Actions interface {
 	// OpenPath lists a directory in the panel's file view: the session's
 	// own filesystem, or its SFTP server. An empty path asks for its home.
 	OpenPath(path string)
+	RevealFile(dir, name string)
 	// Download takes a file of the session in front to this machine, asking
 	// where; Upload sends the files it asks for to the directory it lists.
 	Download(path string)
@@ -193,6 +194,7 @@ type Actions interface {
 	// OpenEditor reads the file at path into the editor card: the one on
 	// this machine, or on the server the file view is of.
 	OpenEditor(path string)
+	OpenSearchHit(index int)
 	// SaveEditor writes what the editor holds back to its path.
 	SaveEditor()
 	// CloseEditor puts the card away without writing.

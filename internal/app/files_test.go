@@ -77,3 +77,59 @@ func TestATelnetServerHasNoFiles(t *testing.T) {
 		t.Fatalf("the telnet session lists %v with note %q", f.Entries, f.Err)
 	}
 }
+
+func TestFileNavigationDiscardsLateResults(t *testing.T) {
+	a := filesApp(t, store.Host{Protocol: "shell"})
+	uiThread(a)
+	next := func() func() {
+		t.Helper()
+		select {
+		case fn := <-a.uiQueue:
+			return fn
+		case <-time.After(5 * time.Second):
+			t.Fatal("missing file callback")
+			return nil
+		}
+	}
+	dir := t.TempDir()
+	add := func(name string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("target.bin")
+	a.OpenPath(t.TempDir())
+	late := next()
+	a.RevealFile(dir, "target.bin")
+	next()()
+	late()
+	f := &a.State.Files
+	if f.Path != dir || f.Selected != 0 || !f.Reveal {
+		t.Fatalf("wrong selection: %+v", f)
+	}
+	add("a.txt")
+	a.OpenPath(dir)
+	if len(f.Entries) != 0 || f.Selected != -1 {
+		t.Fatal("old rows visible during navigation")
+	}
+	next()()
+	if f.Selected != 1 {
+		t.Fatalf("refresh selected row %d", f.Selected)
+	}
+	a.SearchFiles("target")
+	late = next()
+	a.SearchFiles("")
+	late()
+	if f.Results != nil || f.Searching || f.Selected != -1 || len(f.Entries) != 2 {
+		t.Fatalf("stale search: %+v", f)
+	}
+	a.SearchFiles("target")
+	late = next()
+	a.OpenPath(t.TempDir())
+	next()()
+	late()
+	if f.Results != nil || len(f.Entries) != 0 || f.Query != "" {
+		t.Fatalf("wrong directory: %+v", f)
+	}
+}

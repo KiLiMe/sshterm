@@ -53,7 +53,17 @@ func TestTheSearchResultsOpenTheFileTheyName(t *testing.T) {
 		t.Fatal("no hit")
 	}
 	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-	if act.edited != "C:\\src\\main.go" {
-		t.Fatalf("the row opened %q", act.edited)
+	if act.searchHit == nil || *act.searchHit != 0 {
+		t.Fatal("the row did not ask to open the first search hit")
+	}
+}
+
+func TestFileSearchClosesWithEscape(t *testing.T) {
+	act := &idle{searchedOpen: true}
+	st := &State{Act: act, Tabs: session.New(), SearchOpen: true, MenuOpen: -1, MenuSub: -1}
+	tt := myui.NewTester(func(c *myui.Context) { View(c, st) }, 640, 480)
+	tt.Key(0, myui.KeyEscape)
+	if act.searchedOpen {
+		t.Fatal("Escape did not close file search")
 	}
 }

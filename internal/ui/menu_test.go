@@ -23,6 +23,7 @@ type idle struct {
 	searchedOpen  bool
 	remembered    bool
 	edited        string
+	searchHit     *int
 	lang          string
 	hist          bool
 	path          string
@@ -164,6 +165,7 @@ func (i *idle) OpenSearch()             { i.searchedOpen = true }
 func (i *idle) CloseSearch()            { i.searchedOpen = false }
 func (i *idle) RunSearch()              { i.searched = true }
 func (i *idle) OpenEditor(path string)  { i.edited = path }
+func (i *idle) OpenSearchHit(index int) { i.searchHit = &index }
 func (i *idle) EditTunnel(host, listen string) {
 	i.editing = host + " " + listen
 }

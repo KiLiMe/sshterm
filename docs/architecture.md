@@ -216,14 +216,16 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
 
 ### 文件与传输
 
-- **文件能在窗口里编辑**：文件行的菜单最后一项 `Edit…` → `Act.OpenEditor(path)` → `internal/app/editor.go` 的 `readFile`（`a.Files.Remote && a.Files.Key == s.Key()` 时走 SFTP 客户端，否则 `os.ReadFile`）读进 `State.EditorText`（`EditorSaved` 记读过时的原文），`work()` 里画 `internal/ui/editor.go` 的 `editorCard`：路径条 + 未保存时 `t.Warning` 的「未保存」+ 保存 + ✕，下面是 `myui.TextArea`；`Ctrl+S` 存（`Act.SaveEditor` → `writeFile`），读失败也开卡并红字说原因。
+- **文件内容搜索**从「搜索」菜单打开，`Esc` 或关闭按钮返回工作区。搜索词和目录筛选分行排列，结果把位置和匹配内容分两行显示。提交时清空旧结果，搜索期间禁止重复提交。起始目录无法读取时显示错误，无法读取的子目录会跳过。点击结果在编辑器中定位到命中行。切换会话后，需要重新搜索才能打开结果。
+
+- **文件能在窗口里编辑**：文件行的菜单最后一项 `Edit…` → `Act.OpenEditor(path)` → `internal/app/editor.go` 的 `readFile`（本地 shell 走本机文件系统，SSH 走该会话的 SFTP，其他协议报错）读进 `State.EditorText`（`EditorSaved` 记读过时的原文），`work()` 里画 `internal/ui/editor.go` 的 `editorCard`：路径条 + 未保存时 `t.Warning` 的「未保存」+ 保存 + ✕，下面是 `myui.TextArea`；`Ctrl+S` 存（`Act.SaveEditor` → `writeFile`，使用打开文件时的会话），读失败也开卡并红字说原因。
   工具 `files.read`/`files.write`/`files.edit` 是它的自动入口。
 
 - 面板的文件视图跟随聚焦会话：`State.Files.Key` 是会话 key，`view()` 发现它与当前 tab 不同就重新列 home（`internal/ui/view.go`）；列表在 `internal/app/files.go` 的 goroutine 里读（本地 `os.ReadDir`，远端 SFTP），**远端的 SFTP 自己拨一条连接**（ADR-14：`sftpClient` 用 `sshConn.cfg` 再 `dialClient`，连接与 jump 跳存进 `fileConn`/`fileJump`，与终端那条互不牵连）。`files.open` 用的是 `openPath` + `handOffFiles` 两步，无会话、`telnet`/`tcp`/`serial` 这三条路也照样交视图，不会再白等十秒——**本地 shell（`protocol: "shell"`）不在这三条里**，它列的是本机磁盘（ADR-46），所以 `Remote` 为 false、上传/下载灰着。行的右侧依次是改动时间（`FileEntry.When`）与大小，底部 `panelStat` 写「N 项 · 大小 · 选中/总数」。面板的 `ViewFiles` 走 `filesView`（自带 `Scroll`）。
 
-- **传输是队列**（`internal/app/transfer.go`）：`State.Transfers` 最老在前、最多 `maxTransfers = 20` 条；`addTransfer` 满了只删 `Ended` 的，在飞的永不丢（取消得找得到）。每条在拷第一个字节前就入队并登记 `App.trStops[id]`（`trMu` 保护），面板的 ✕ 与 `files.cancel` 都调 `App.CancelTransfer(id)` → `context.CancelFunc` → `stopOn` 的下一次读返回 `context.Canceled` → `endTransfer` 标 `Cancelled`、把 `Ended` 置真。`ui.state` 的 `transfer` 仍是最后一条（旧脚本兼容），`transfers` 是全队列。
+- **传输是队列**（`internal/app/transfer.go`）：`State.Transfers` 最老在前、最多 `maxTransfers = 20` 条；`addTransfer` 满了只删 `Ended` 的，在飞的永不丢（取消得找得到）。队列有记录后，状态栏和专注模式顶栏都提供「传输」入口（ADR-81）。每条在拷第一个字节前就入队并登记 `App.trStops[id]`（`trMu` 保护），面板的 ✕ 与 `files.cancel` 都调 `App.CancelTransfer(id)` → `context.CancelFunc` → `stopOn` 的下一次读返回 `context.Canceled` → `endTransfer` 标 `Cancelled`、把 `Ended` 置真。`ui.state` 的 `transfer` 仍是最后一条（旧脚本兼容），`transfers` 是全队列。
 
-- 无聚焦会话时，文件视图显示「先打开一个会话」，隐藏当前目录搜索与计数。已打开目录为空时仍显示空目录提示。
+- 无聚焦会话时，文件视图显示「先打开一个会话」，隐藏当前目录搜索与计数。已打开目录为空时仍显示空目录提示。 切换目录立即清除旧行，目录与文件名搜索分别按请求序号丢弃迟到结果。刷新按名称恢复选择，清空搜索恢复缓存列表。搜索结果右键可定位到所在目录并选中目标。
 
 ### 对话框
 

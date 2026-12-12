@@ -3,6 +3,8 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"sshterm/internal/session"
+	"sshterm/internal/store"
 	"testing"
 )
 
@@ -43,5 +45,25 @@ func TestTheEditorSaysWhatItCouldNotRead(t *testing.T) {
 	a.OpenEditor(filepath.Join(t.TempDir(), "missing.txt"))
 	if !a.EditorOpen || a.EditorErr == "" {
 		t.Fatalf("opened %v with %q", a.EditorOpen, a.EditorErr)
+	}
+}
+
+func TestEditorKeepsItsSourceWhenFocusChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.txt")
+	if err := os.WriteFile(path, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := shellTabs("local")
+	a.OpenEditor(path)
+	a.Tabs.Add(&session.Session{Host: store.Host{Host: "disconnected.example"}})
+	a.EditorText = "updated"
+	a.SaveEditor()
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "updated" || a.EditorErr != "" {
+		t.Fatalf("contents %q, read error %v, editor error %q", got, err, a.EditorErr)
+	}
+	a.OpenEditor(path)
+	if a.EditorErr == "" || a.EditorText != "" {
+		t.Fatalf("disconnected SSH session opened the local path: %q", a.EditorText)
 	}
 }

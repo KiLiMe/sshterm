@@ -289,6 +289,9 @@ var zh = map[string]string{
 	"Error details":       "错误详情",
 	"Hide error details":  "收起详情",
 
+	"Connect the SSH session to access its files.":        "连接 SSH 会话后才能访问文件。",
+	"The session changed. Search again to open a result.": "会话已切换，请重新搜索后打开结果。",
+
 	"This session has no files.": "这个会话没有文件。",
 	"No triggers yet.":           "还没有触发器。",
 	"Snippets":                   "片段",
@@ -301,6 +304,7 @@ var zh = map[string]string{
 	"Download…":                  "下载…",
 	"Upload…":                    "上传…",
 	"Upload here…":               "上传到此目录…",
+	"Show in folder":             "在所在目录中显示",
 	"done":                       "完成",
 	"Filter…":                    "筛选…",
 	"Sort":                       "排序",

@@ -96,9 +96,13 @@ Only SSH is dialed again: the others have no key to try twice, and a socket that
 
 The file view lists the directory of the session in front: the local disk for a shell, the server's own directory over SFTP for an SSH session. With no session it asks you to open one. If the server rejects or closes the SFTP subsystem, the panel shows **SFTP unavailable** (with **Retry SFTP** and **Error details**); the terminal uses a separate connection either way.
 
-The bar goes up a directory and refreshes, and on a server also uploads into the directory shown. Double-click a directory to list it, or a recognized text file to open the editor; right-clicking a server's file offers `Download…`. Each row carries the time it was written beside its size, and the foot counts the rows and which is chosen (`13 items · 1.2 MB · 3/13`). Dropping files from a file manager uploads them. A line under the bar says how far a copy has come (`name 42% 1.2 KB / 3.4 MB`) and turns red with the reason when it fails.
+The bar goes up a directory and refreshes, and on a server also uploads into the directory shown. Double-click a directory to list it, or a recognized text file to open the editor; right-clicking a server's file offers `Download…`. Each row carries the time it was written beside its size, and the foot counts the rows and which is chosen (`13 items · 1.2 MB · 3/13`). Dropping files from a file manager uploads them.
 
-The search box walks the directory shown, four levels down and up to three hundred results: a home directory has too much in it to wait for, so the walk gives up on what is unreadable and stops when full.
+The search box walks the directory shown, four levels down and up to three hundred results: a home directory has too much in it to wait for, so the walk gives up on what is unreadable and stops when full. Right-click a result and choose **Show in folder** to open its parent directory and select it. Clearing the search restores the previous listing. Refresh reloads the directory and keeps the selected name if it still exists.
+
+**Search → Search in files** searches file contents. Click a match to open the file at that line. Use **Save** or `Ctrl+S` to write to the session that supplied the file.
+
+Click **Transfers** in the status bar for per-file progress, errors, pause, resume and cancel. The summary includes unfinished copies and their overall progress. If a file's size is unknown, it shows bytes copied. In focus mode the same control appears at the top and returns you to the workspace when clicked.
 
 A server's listing comes over its own connection, not the one the shell runs on: a slow directory delays only the file view, and a session with no files at all (telnet, serial, TCP) says so at once instead of waiting.
 

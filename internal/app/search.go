@@ -7,9 +7,8 @@ import (
 	"io"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
-
-	"github.com/pkg/sftp"
 
 	"sshterm/internal/session"
 	"sshterm/internal/store"
@@ -59,52 +58,53 @@ func (a *App) searchContents(s *session.Session, root, query string, caseSensiti
 	if !caseSensitive {
 		q = strings.ToLower(q)
 	}
-	list, root, err := walkerOf(s, root)
+	cl, err := fileClient(s)
 	if err != nil {
 		return nil, err
 	}
-	var cl *sftp.Client
-	if _, ok := s.Conn.(*sshConn); ok {
-		if cl, err = sftpOf(s); err != nil {
-			return nil, err
-		}
+	list, root, err := walkerOf(cl, root)
+	if err != nil {
+		return nil, err
+	}
+	join := path.Join
+	open := func(p string) (io.ReadCloser, error) { return cl.Open(p) }
+	if cl == nil {
+		join = filepath.Join
+		open = func(p string) (io.ReadCloser, error) { return os.Open(p) }
 	}
 	read := func(p string) (string, error) {
-		if cl != nil {
-			f, err := cl.Open(p)
-			if err != nil {
-				return "", err
-			}
-			defer f.Close()
-			data, err := io.ReadAll(io.LimitReader(f, searchFileMax))
-			return string(data), err
+		f, err := open(p)
+		if err != nil {
+			return "", err
 		}
-		data, err := os.ReadFile(p)
+		defer f.Close()
+		data, err := io.ReadAll(io.LimitReader(f, searchFileMax))
 		return string(data), err
 	}
 	var hits []store.SearchHit
 	visits := 0
-	var walk func(dir string, depth int)
-	walk = func(dir string, depth int) {
+	var walk func(dir string, depth int) error
+	walk = func(dir string, depth int) error {
 		infos, err := list(dir)
 		if err != nil {
-			return
+			return err
 		}
 		for _, info := range infos {
 			if len(hits) >= searchHitsMax || visits >= searchVisit {
-				return
+				return nil
 			}
 			if strings.HasPrefix(info.Name(), ".") && !hidden {
 				continue
 			}
-			p := path.Join(dir, info.Name())
+			p := join(dir, info.Name())
 			if info.IsDir() {
 				if depth < searchDepth {
-					walk(p, depth+1)
+					// An unreadable subfolder does not stop the rest of the search.
+					_ = walk(p, depth+1)
 				}
 				continue
 			}
-			if !filterTypes(info.Name(), types) || info.Size() > searchFileMax {
+			if !info.Mode().IsRegular() || !filterTypes(info.Name(), types) || info.Size() > searchFileMax {
 				continue
 			}
 			visits++
@@ -120,20 +120,28 @@ func (a *App) searchContents(s *session.Session, root, query string, caseSensiti
 				if strings.Contains(hay, q) {
 					hits = append(hits, store.SearchHit{Path: p, Line: i + 1, Text: strings.TrimRight(line, "\r")})
 					if len(hits) >= searchHitsMax {
-						return
+						return nil
 					}
 				}
 			}
 		}
+		return nil
 	}
-	walk(root, 0)
+	if err := walk(root, 0); err != nil {
+		return nil, err
+	}
 	return hits, nil
 }
 
 // OpenSearch shows the card that looks inside the files under the folder the
 // file view lists, which is where a search usually starts.
 func (a *App) OpenSearch() {
-	if a.SearchPath == "" {
+	s := a.Tabs.Active()
+	if !a.SearchRunning && a.searchSession != s {
+		a.SearchPath, a.SearchNote, a.SearchHits = "", "", nil
+		a.searchSession = s
+	}
+	if a.SearchPath == "" && s != nil && a.Files.Key == s.Key() {
 		a.SearchPath = a.Files.Path
 	}
 	a.SearchOpen, a.SearchAt = true, -1
@@ -150,6 +158,11 @@ func (a *App) CloseSearch() {
 // RunSearch starts the walk the card's boxes describe, off the window
 // thread, and puts what it finds back on it.
 func (a *App) RunSearch() {
+	if a.SearchRunning {
+		return
+	}
+	a.SearchHits, a.SearchAt = nil, -1
+	defer a.Invalidate()
 	s := a.Tabs.Active()
 	if s == nil {
 		a.SearchNote = T("Open a session first.")
@@ -160,13 +173,16 @@ func (a *App) RunSearch() {
 		a.SearchNote = T("Type what to look for.")
 		return
 	}
-	a.SearchRunning, a.SearchNote, a.SearchAt = true, "", -1
+	a.searchSession = s
+	a.SearchRunning, a.SearchNote = true, ""
 	root, caseSensitive, hidden, types := a.SearchPath, a.SearchCase, a.SearchHidden, a.SearchTypes
 	go func() {
 		hits, err := a.searchContents(s, root, query, caseSensitive, hidden, types)
 		a.Do(func() {
 			a.SearchRunning = false
-			if err != nil {
+			if a.Tabs.Active() != s {
+				a.SearchNote = T("The session changed. Search again to open a result.")
+			} else if err != nil {
 				a.SearchNote, a.SearchHits = err.Error(), nil
 			} else {
 				a.SearchHits = hits
@@ -177,4 +193,21 @@ func (a *App) RunSearch() {
 			a.Invalidate()
 		})
 	}()
+}
+
+// OpenSearchHit opens the result only in the session that supplied it.
+func (a *App) OpenSearchHit(index int) {
+	if index < 0 || index >= len(a.SearchHits) {
+		return
+	}
+	s := a.Tabs.Active()
+	if s == nil || s != a.searchSession {
+		a.SearchHits, a.SearchAt = nil, -1
+		a.SearchNote = T("The session changed. Search again to open a result.")
+		a.Invalidate()
+		return
+	}
+	hit := a.SearchHits[index]
+	a.SearchAt = index
+	a.openEditor(s, hit.Path, hit.Line)
 }

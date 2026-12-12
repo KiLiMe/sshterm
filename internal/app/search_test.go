@@ -70,3 +70,45 @@ func TestSearchContentsAnswersTheLines(t *testing.T) {
 		t.Fatalf("with hidden files there are three: %+v", all)
 	}
 }
+
+func TestSearchContentsReportsInvalidRoot(t *testing.T) {
+	a := &App{}
+	s := &session.Session{Host: store.Host{Protocol: "shell"}}
+	if _, err := a.searchContents(s, filepath.Join(t.TempDir(), "missing"), "needle", true, false, ""); err == nil {
+		t.Fatal("searching a missing folder should report a directory error")
+	}
+}
+
+func TestRunSearchKeepsAnInFlightSearchAndClearsOldHitsOnRetry(t *testing.T) {
+	a := &App{State: &ui.State{Tabs: session.New(), SearchRunning: true,
+		SearchHits: []store.SearchHit{{Path: "old.txt"}}, SearchAt: 0}}
+	a.RunSearch()
+	if len(a.SearchHits) != 1 || a.SearchNote != "" {
+		t.Fatal("repeat submission changed the running search")
+	}
+	a.SearchRunning = false
+	a.RunSearch()
+	if len(a.SearchHits) != 0 || a.SearchAt != -1 || a.SearchNote == "" {
+		t.Fatal("invalid retry should clear old hits and explain the problem")
+	}
+}
+
+func TestSearchHitUsesItsSourceSessionAndLine(t *testing.T) {
+	a := shellTabs("here")
+	path := filepath.Join(t.TempDir(), "notes.txt")
+	if err := os.WriteFile(path, []byte("first\nmatch\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.searchSession = a.Tabs.Active()
+	a.SearchHits = []store.SearchHit{{Path: path, Line: 2}}
+	a.OpenSearchHit(0)
+	if !a.EditorOpen || a.EditorPath != path || a.EditorJumpLine != 2 {
+		t.Fatalf("editor opened %q at line %d", a.EditorPath, a.EditorJumpLine)
+	}
+	a.CloseEditor()
+	a.Tabs.Add(&session.Session{Host: store.Host{Protocol: "shell", Name: "other"}})
+	a.OpenSearchHit(0)
+	if a.EditorOpen || a.SearchNote == "" {
+		t.Fatal("a hit from the old session can still open after switching tabs")
+	}
+}

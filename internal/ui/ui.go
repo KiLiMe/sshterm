@@ -113,13 +113,14 @@ type State struct {
 
 	// EditorOpen is the file editor card over the panes: the text of the
 	// file at EditorPath, as it was read (EditorSaved) and as it is now.
-	EditorOpen  bool
-	EditorPath  string
-	EditorText  string
-	EditorSaved string
-	EditorErr   string
+	EditorOpen     bool
+	EditorPath     string
+	EditorText     string
+	EditorSaved    string
+	EditorErr      string
+	EditorJumpLine int // pending one-based line to reveal
 	// Transfers are the copies in flight and the last ones that ended,
-	// oldest first: the panel shows the newest few under the file view.
+	// oldest first.
 	Transfers []*Transfer
 
 	// Tunnels are the tunnels of the saved hosts, and TunnelsRunning whether

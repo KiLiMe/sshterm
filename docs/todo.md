@@ -20,22 +20,17 @@
 
 目录只在 `files.open` / 刷新时读一次：远端别人加了文件、本地 `git checkout` 换了树都看不见。可在 `loadDir` 成功后起 5 秒轮询（只在面板可见且 `ViewFiles` 时），或在 `Transfer` 结束时刷新。
 
-### 4. 传输条只在文件视图里看得见
+### 4. 传输并发上限
 
-队列本身做了（`State.Transfers` 留 20 条、在飞每行一个 ✕、`files.cancel`，见 `internal/app/transfer.go` 的 `addTransfer`/`stopOn`），但画在 `filesView` 顶部：别的视图、没开面板时都看不到，也没有总进度与并发上限。下一步：摆到窗口底部（全视图可见）＋并发上限。
+状态栏和专注模式顶栏已有传输摘要，可跳到传输面板。当前仍没有可配置的并发上限。
 
-### 5. 搜索结果点不进去
-
-`files.search` 给的是相对路径（`walk` 拼的 `rel + "/" + name`），双击只 `OpenPath(join(...))`：对文件应当「定位到父目录并选中」，现在点文件会报错。
-
-### 6. 重构时查出来的几处真问题（要改行为，先记着）
+### 5. 重构时查出来的几处真问题（要改行为，先记着）
 
 - **`files.download`/`files.upload` 读未声明的 `id` 参数**：`internal/app/api_files.go` 两处 `argStr(args, "id")`，而各自 schema 只有 `path`/`to`。
-- **改已有片段不重画**：`internal/app/snippets.go` 的同名更新分支保存后漏 `a.Invalidate()`（新增分支有）。
 - **`ResizeDock` 里两次 `ClampDockWidth` 不是冗余**：`w <= 0` 时它答该侧默认宽度，单次夹取在「设置被手改成 0/负数/超上限」时结果不同。
 - **`internal/app/ssh.go` 的 `dial` 里第二遍 `sshConfig` 不是纯重复**：它按 `Host` 当别名再查一次（`Host 1.2.3.4` 这类配置会再改名）。要删先统一 `.ssh/config` 的语义。
 
-### 7. 会话菜单剩下的（ADR-70/71 之后）
+### 6. 会话菜单剩下的（ADR-70/71 之后）
 
 - **打开会话…**：明确不做（ADR-71）——连接本来就在左面板随时点。真要做就是给面板搜索框加个 `Ctrl+Shift+O` 聚焦。
 - **最近打开 ▸**：要新文件（`recent.json`，与 `history.json` 同级，最多 10 条，连上时写），命名别和输入历史混。

@@ -8,32 +8,34 @@ import (
 )
 
 // OpenEditor reads the file at path into the editor card. The file is the
-// server's when the file view of the session in front is a server's, and
-// this machine's otherwise, which is what the file view itself shows.
+// server's for an SSH session or this machine's for a local shell.
 func (a *App) OpenEditor(path string) {
-	s := a.Tabs.Active()
+	a.openEditor(a.Tabs.Active(), path, 0)
+}
+
+func (a *App) openEditor(s *session.Session, path string, line int) {
 	if s == nil || path == "" {
 		return
 	}
 	text, err := a.readFile(s, path)
-	a.EditorOpen, a.EditorPath, a.EditorErr = true, path, ""
+	a.EditorOpen, a.EditorPath, a.EditorErr, a.EditorJumpLine = true, path, "", 0
+	a.editorSession = s
 	if err != nil {
 		a.EditorText, a.EditorSaved, a.EditorErr = "", "", err.Error()
 		a.Invalidate()
 		return
 	}
-	a.EditorText, a.EditorSaved = text, text
+	a.EditorText, a.EditorSaved, a.EditorJumpLine = text, text, line
 	a.Invalidate()
 }
 
 // SaveEditor writes what the editor holds back to the path it came from,
 // and says why it could not when it could not.
 func (a *App) SaveEditor() {
-	s := a.Tabs.Active()
-	if s == nil || !a.EditorOpen {
+	if !a.EditorOpen || a.editorSession == nil {
 		return
 	}
-	if err := a.writeFile(s, a.EditorPath, a.EditorText); err != nil {
+	if err := a.writeFile(a.editorSession, a.EditorPath, a.EditorText); err != nil {
 		a.EditorErr = err.Error()
 	} else {
 		a.EditorErr = ""
@@ -46,19 +48,19 @@ func (a *App) SaveEditor() {
 // kept nowhere once it is gone, which is why the card says Unsaved.
 func (a *App) CloseEditor() {
 	a.EditorOpen, a.EditorPath, a.EditorText, a.EditorSaved, a.EditorErr = false, "", "", "", ""
+	a.editorSession, a.EditorJumpLine = nil, 0
 	a.Invalidate()
 }
 
-// readFile is the file at path as text: from the server when the file view
-// is a server's one, from this machine otherwise.
+// readFile reads from the filesystem belonging to s.
 func (a *App) readFile(s *session.Session, path string) (string, error) {
-	if !a.Files.Remote || a.Files.Key != s.Key() {
-		data, err := os.ReadFile(path)
-		return string(data), err
-	}
-	cl, err := sftpOf(s)
+	cl, err := fileClient(s)
 	if err != nil {
 		return "", err
+	}
+	if cl == nil {
+		data, err := os.ReadFile(path)
+		return string(data), err
 	}
 	f, err := cl.Open(path)
 	if err != nil {
@@ -71,12 +73,12 @@ func (a *App) readFile(s *session.Session, path string) (string, error) {
 
 // writeFile puts text back where readFile took it from.
 func (a *App) writeFile(s *session.Session, path, text string) error {
-	if !a.Files.Remote || a.Files.Key != s.Key() {
-		return os.WriteFile(path, []byte(text), 0o600)
-	}
-	cl, err := sftpOf(s)
+	cl, err := fileClient(s)
 	if err != nil {
 		return err
+	}
+	if cl == nil {
+		return os.WriteFile(path, []byte(text), 0o600)
 	}
 	f, err := cl.Create(path)
 	if err != nil {

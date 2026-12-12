@@ -54,6 +54,10 @@ type App struct {
 	// searchSeq counts the searches of the file view, so that a walk that
 	// comes back late does not paint over a newer one.
 	searchSeq int
+	dirSeq    int
+
+	searchSession *session.Session // source of the content search
+	editorSession *session.Session // source of the open document
 
 	// redialing is the sessions with a dial running, so that a drop that
 	// comes while one is in flight does not start another.

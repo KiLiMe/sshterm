@@ -20,7 +20,16 @@ import (
 // empty path is the session's own directory: the home of a local shell, or
 // the login directory the SSH server starts in.
 func (a *App) OpenPath(path string) {
-	if !a.openPath(path) {
+	a.showDirectory(path, "")
+}
+
+// RevealFile selects a search hit after its containing directory loads.
+func (a *App) RevealFile(dir, name string) { a.showDirectory(dir, name) }
+
+func (a *App) showDirectory(path, selectName string) {
+	a.dirSeq++
+	a.searchSeq++
+	if !a.openPath(path, selectName) {
 		// Nothing is being read, so no listing will hand itself back: the
 		// tool that asked is answered with the view saying why.
 		a.handOffFiles()
@@ -28,7 +37,7 @@ func (a *App) OpenPath(path string) {
 }
 
 // openPath starts a listing, and says whether one is on its way.
-func (a *App) openPath(path string) bool {
+func (a *App) openPath(path, selectName string) bool {
 	s := a.Tabs.Active()
 	if s == nil {
 		a.State.Files = ui.Files{}
@@ -50,18 +59,23 @@ func (a *App) openPath(path string) bool {
 	// session shows too.
 	switch s.Host.Protocol {
 	case "telnet", "tcp", "serial":
-		f.Err, f.Entries, f.Selected, f.Loading = "This session has no files.", nil, -1, false
+		f.Err, f.Entries, f.Selected, f.Loading = T("This session has no files."), nil, -1, false
 		f.Path = ""
 		return false
+	}
+	if selectName == "" && path == f.Path && f.Results == nil && f.Selected >= 0 && f.Selected < len(f.Entries) {
+		selectName = f.Entries[f.Selected].Name
 	}
 	// Opening a directory is how a search ends: the rows are the
 	// directory's again.
 	f.Results, f.Query, f.Searching = nil, "", false
 	// An empty path is the session's own directory, which the listing
 	// answers with once it knows: until then the view says nothing.
+	f.Selected, f.Entries, f.Err, f.Reveal = -1, nil, "", false
+	f.SFTPFailed, f.ShowErrorDetails = false, false
 	f.Path = path
 	f.Loading = true
-	go a.loadDir(s, key, path)
+	go a.loadDir(s, key, path, selectName, a.dirSeq)
 	return true
 }
 
@@ -77,11 +91,11 @@ func (a *App) handOffFiles() {
 
 // loadDir reads a directory off the window thread, since both a local disk
 // and an SFTP server can be slow, and fills the view when it has it.
-func (a *App) loadDir(s *session.Session, key, path string) {
+func (a *App) loadDir(s *session.Session, key, path, selectName string, seq int) {
 	entries, dir, err := listDir(s, path)
 	a.Do(func() {
 		f := &a.State.Files
-		if f.Key != key {
+		if f.Key != key || seq != a.dirSeq {
 			return
 		}
 		f.Loading = false
@@ -97,8 +111,13 @@ func (a *App) loadDir(s *session.Session, key, path string) {
 			f.Err = ""
 			f.Path = dir
 			f.Entries = entries
-			if f.Selected >= len(f.Entries) {
-				f.Selected = -1
+			if selectName != "" && f.Query == "" {
+				for i, e := range entries {
+					if e.Name == selectName {
+						f.Selected, f.Reveal = i, true
+						break
+					}
+				}
 			}
 		}
 		// The control interface has no frame to wait for: hand it the
@@ -110,8 +129,12 @@ func (a *App) loadDir(s *session.Session, key, path string) {
 // listDir is a directory of the session's filesystem: its home when path is
 // empty, directories first.
 func listDir(s *session.Session, path string) ([]ui.FileEntry, string, error) {
-	if c, ok := s.Conn.(*sshConn); ok && c != nil {
-		return remoteDir(c, path)
+	conn, err := fileConnection(s)
+	if err != nil {
+		return nil, path, err
+	}
+	if conn != nil {
+		return remoteDir(conn, path)
 	}
 	return localDir(path)
 }
@@ -121,6 +144,34 @@ func listDir(s *session.Session, path string) ([]ui.FileEntry, string, error) {
 func remoteOf(s *session.Session) bool {
 	c, ok := s.Conn.(*sshConn)
 	return ok && c != nil
+}
+
+// fileConnection returns nil for a local filesystem, an SSH connection for
+// SFTP, or an error for a session with no usable filesystem.
+func fileConnection(s *session.Session) (*sshConn, error) {
+	switch s.Host.Protocol {
+	case "telnet", "tcp", "serial":
+		return nil, errors.New(T("This session has no files."))
+	}
+	if conn, ok := s.Conn.(*sshConn); ok && conn != nil {
+		if s.IsClosed() || s.Detached() {
+			return nil, errors.New(T("Connect the SSH session to access its files."))
+		}
+		return conn, nil
+	}
+	if s.IsLocal() || s.Host.Protocol == "shell" {
+		return nil, nil
+	}
+	return nil, errors.New(T("Connect the SSH session to access its files."))
+}
+
+// fileClient returns the SFTP client, or nil for a local shell.
+func fileClient(s *session.Session) (*sftp.Client, error) {
+	conn, err := fileConnection(s)
+	if err != nil || conn == nil {
+		return nil, err
+	}
+	return conn.sftpClient()
 }
 
 // remoteDir lists a directory over SFTP, at the login directory when path
@@ -218,19 +269,23 @@ func (a *App) SearchFiles(q string) {
 	}
 	key, dir := s.Key(), a.State.Files.Path
 	f := &a.State.Files
+	if f.Key != key {
+		return
+	}
+	f.Query = q
 	q = strings.TrimSpace(q)
 	if q == "" {
-		f.Results = nil
-		f.Searching = false
-		if dir != "" {
+		a.searchSeq++
+		f.Query, f.Results, f.Searching, f.Selected, f.Reveal = "", nil, false, -1, false
+		if f.Err != "" && dir != "" {
 			a.OpenPath(dir)
 		}
 		return
 	}
-	if f.Key != key {
+	if f.SFTPFailed || (dir == "" && f.Err != "") {
 		return
 	}
-
+	f.Results, f.Selected, f.Err, f.Reveal = []ui.FileEntry{}, -1, "", false
 	a.searchSeq++
 	seq := a.searchSeq
 	f.Searching = true
@@ -269,12 +324,17 @@ const (
 // filesystem's, since that is what a search box means.
 func searchTree(s *session.Session, root, q string) ([]ui.FileEntry, error) {
 	q = strings.ToLower(q)
-	list, root, err := walkerOf(s, root)
+	cl, err := fileClient(s)
+	if err != nil {
+		return nil, err
+	}
+	list, root, err := walkerOf(cl, root)
 	if err != nil {
 		return nil, err
 	}
 	out := []ui.FileEntry{}
 	visits := 0
+	var rootErr error
 	var walk func(dir, rel string, depth int)
 	walk = func(dir, rel string, depth int) {
 		if len(out) >= searchMax || visits >= searchVisit {
@@ -282,6 +342,9 @@ func searchTree(s *session.Session, root, q string) ([]ui.FileEntry, error) {
 		}
 		infos, err := list(dir)
 		if err != nil {
+			if depth == 0 {
+				rootErr = err
+			}
 			// A directory the other side will not read is skipped, not an
 			// end: a home directory always has one.
 			return
@@ -305,18 +368,15 @@ func searchTree(s *session.Session, root, q string) ([]ui.FileEntry, error) {
 	}
 	walk(root, "", 0)
 	sortTree(out)
-	return out, nil
+	return out, rootErr
 }
 
 // walkerOf says how to read one directory of a session, and where the walk
 // starts when the view has no path of its own.
-func walkerOf(s *session.Session, root string) (func(string) ([]os.FileInfo, error), string, error) {
-	if c, ok := s.Conn.(*sshConn); ok && c != nil {
-		cl, err := c.sftpClient()
-		if err != nil {
-			return nil, "", err
-		}
+func walkerOf(cl *sftp.Client, root string) (func(string) ([]os.FileInfo, error), string, error) {
+	if cl != nil {
 		if root == "" {
+			var err error
 			if root, err = cl.Getwd(); err != nil {
 				return nil, "", err
 			}

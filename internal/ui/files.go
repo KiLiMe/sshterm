@@ -31,6 +31,7 @@ type Files struct {
 	Err      string
 	Loading  bool
 	Selected int
+	Reveal   bool // Scroll to the selected row once after navigation.
 	// SFTPFailed identifies a subsystem or handshake failure in Err.
 	SFTPFailed       bool
 	ShowErrorDetails bool
@@ -45,22 +46,41 @@ type Files struct {
 	Searching bool
 }
 
-// parent is the directory above path, as far as the view can tell: one
-// separator up, and not past the root.
-func parent(path string) string {
-	for i := len(path) - 1; i > 0; i-- {
-		if path[i] == '/' || path[i] == '\\' {
-			if i == 0 {
-				return path
-			}
-			if i == 2 && len(path) > 1 && path[1] == ':' {
-				return path[:3] // C:\
-			}
-			return path[:i]
-		}
+// SFTP always uses slash paths, including on a Windows client.
+func (f *Files) parent() string {
+	if f.Path == "" {
+		return ""
 	}
-	return path
+	if !f.windowsPath() {
+		return path.Dir(path.Clean(f.Path))
+	}
+	p := strings.TrimRight(f.Path, `\`)
+	if strings.HasPrefix(p, `\\`) && strings.Count(p, `\`) <= 3 {
+		return f.Path
+	}
+	i := strings.LastIndexByte(p, '\\')
+	if i <= 2 {
+		return f.Path[:3]
+	}
+	return p[:i]
 }
+
+func (f *Files) windowsPath() bool {
+	return !f.Remote && (strings.HasPrefix(f.Path, `\\`) || len(f.Path) >= 3 && f.Path[1:3] == `:\`)
+}
+
+func (f *Files) child(name string) string {
+	if !f.windowsPath() {
+		return path.Join(f.Path, name)
+	}
+	name = strings.TrimSuffix(name, "/")
+	if name == "" {
+		return f.Path
+	}
+	return strings.TrimRight(f.Path, `\`) + `\` + strings.ReplaceAll(name, "/", `\`)
+}
+
+func (f *Files) canUpload() bool { return f.Remote && !f.Loading && f.Err == "" && f.Path != "" }
 
 // filesView is the file view of the panel: where it is, then what is there,
 // directories first. Files dragged onto it go to the server the listing is
@@ -73,7 +93,7 @@ func (st *State) filesView(c *myui.Context) {
 	box := myui.Column(c).Key("files").Grow(1).Shrink(1).Children(func() {
 		st.filesBody(c)
 	})
-	if st.Files.Remote && !st.Files.SFTPFailed {
+	if st.Files.canUpload() {
 		if paths := box.DroppedFiles(); len(paths) > 0 {
 			st.Act.Do(func() { st.Act.UploadFiles(paths) })
 		}
@@ -87,31 +107,52 @@ func (st *State) filesBody(c *myui.Context) {
 	f := &st.Files
 	if f.SFTPFailed {
 		st.sftpFailure(c)
-		st.transferBar(c)
 		return
 	}
 	myui.Row(c).Padding(0, 10, 6, 12).Gap(2).Shrink(0).AlignItems(myui.Center).Children(func() {
 		if b := iconButton(c, iconUp, T("Up"), false); b.Clicked() {
-			p := parent(f.Path)
+			p := f.parent()
 			st.Act.Do(func() { st.Act.OpenPath(p) })
 		}
-		myui.Text(c, f.Path).FontSize(11).TextColor(t.TextMuted).Grow(1).SingleLine().
-			Tooltip(f.Path)
+		// Let the ancestors give up space before the current folder.
+		location := myui.Row(c).Grow(1).MinWidth(0).Clip().Tooltip(f.Path)
+		location.Children(func() {
+			sep := "/"
+			if f.windowsPath() {
+				sep = "\\"
+			}
+			i := strings.LastIndex(f.Path, sep)
+			if i <= 0 || i == len(f.Path)-1 {
+				i = 0
+			}
+			if i > 0 {
+				myui.Text(c, f.Path[:i]).FontSize(11).TextColor(t.TextMuted).SingleLine().MinWidth(0)
+			}
+			myui.Text(c, f.Path[i:]).FontSize(11).TextColor(t.Text).SingleLine().Shrink(0).MaxWidth(max(64, location.Bounds().W))
+		})
 		if b := iconButton(c, iconRefresh, T("Refresh"), false); b.Clicked() {
 			st.Act.Do(func() { st.Act.OpenPath(f.Path) })
 		}
-		if f.Remote {
-			if b := iconButton(c, iconDownload, T("Upload here…"), false); b.Clicked() {
+		if f.canUpload() {
+			if b := iconButton(c, iconUpload, T("Upload here…"), false); b.Clicked() {
 				st.Act.Do(st.Act.Upload)
 			}
 		}
 	})
+	if f.Loading {
+		st.panelNote(c, T("Loading…"))
+		return
+	}
+	if f.Path == "" && f.Err != "" {
+		st.panelNote(c, f.Err)
+		return
+	}
 	myui.Row(c).Padding(0, 10, 4, 12).Gap(2).Shrink(0).Children(func() {
 		if box := myui.SearchField(c, &f.Query).Placeholder(T("Search in this directory…")).Grow(1).MinWidth(0); box.Changed() {
-			st.Act.Do(func() { st.Act.SearchFiles(f.Query) })
+			query := f.Query
+			st.Act.Do(func() { st.Act.SearchFiles(query) })
 		}
 	})
-	st.transferBar(c)
 	rows := f.Entries
 	if f.Results != nil {
 		rows = f.Results
@@ -120,7 +161,7 @@ func (st *State) filesBody(c *myui.Context) {
 	case f.Err != "":
 		myui.Text(c, f.Err).FontSize(12).TextColor(t.Danger).Padding(12, 8)
 		return
-	case (f.Loading || f.Searching) && len(rows) == 0:
+	case f.Searching:
 		myui.Text(c, T("Loading…")).FontSize(12).TextColor(t.TextMuted).Padding(12, 8)
 		return
 	case len(rows) == 0 && f.Results != nil:
@@ -189,7 +230,7 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 		i, e := i, e
 		row := listRow(c, "file:"+strconv.Itoa(i), 26, i == f.Selected, func() {
 			myui.Icon(c, pick(e.Dir, iconFolder, iconFile).svg).Size(14, 14).TextColor(t.TextMuted)
-			myui.Text(c, e.Name).FontSize(12).TextColor(t.Text).Grow(1).SingleLine().Clip()
+			myui.Text(c, e.Name).FontSize(12).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine().Clip().Tooltip(e.Name)
 			// The time is what a file manager puts beside the size, and it is
 			// what a person sorting out "which of these did I just write"
 			// reads first (the app fills it from the listing).
@@ -200,7 +241,13 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 				myui.Text(c, humanSize(e.Size)).FontSize(10).TextColor(t.TextMuted)
 			}
 		})
-		path := join(f.Path, e.Name)
+		if f.Reveal && i == f.Selected {
+			row.ScrollIntoView()
+			f.Reveal = false
+		}
+		subdir, base := path.Split(e.Name)
+		location := f.child(subdir)
+		path := f.child(e.Name)
 		canOpen := e.Dir || opensAsText(e.Name)
 		open := func() {
 			if e.Dir {
@@ -209,7 +256,8 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 				st.Act.OpenEditor(path)
 			}
 		}
-		if row.DoubleClicked() && canOpen {
+		double := row.DoubleClicked()
+		if double && canOpen {
 			st.Act.Do(open)
 		}
 		// Every row carries a menu of its own, whether or not the listing is
@@ -218,6 +266,9 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 		row.ContextMenu(func(m *myui.Menu) {
 			if m.Item(T("Open")).Disabled(!canOpen).Chosen() {
 				st.Act.Do(open)
+			}
+			if f.Results != nil && m.Item(T("Show in folder")).Chosen() {
+				st.Act.Do(func() { st.Act.RevealFile(location, base) })
 			}
 			if m.Item(T("Download…")).Disabled(!f.Remote || e.Dir).Chosen() {
 				st.Act.Do(func() { st.Act.Download(path) })
@@ -229,26 +280,10 @@ func (st *State) fileRows(c *myui.Context, entries []FileEntry) {
 				st.Act.Do(func() { st.Act.OpenEditor(path) })
 			}
 		})
-		if row.Clicked() {
+		if row.Clicked() && !double {
 			st.Act.Do(func() { f.Selected = i })
 		}
 	}
-}
-
-// join puts a name under a directory, whichever separator the two sides of
-// the window use.
-func join(dir, name string) string {
-	if dir == "" {
-		return name
-	}
-	last := dir[len(dir)-1]
-	if last == '/' || last == '\\' {
-		return dir + name
-	}
-	if strings.ContainsRune(dir, '\\') && !strings.ContainsRune(dir, '/') {
-		return dir + "\\" + name
-	}
-	return dir + "/" + name
 }
 
 // humanSize is a file size in the units a person reads: 999 B, 1.2 kB,

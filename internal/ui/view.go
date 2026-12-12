@@ -140,7 +140,9 @@ func (st *State) view(c *myui.Context) {
 			st.Act.Quit()
 		})
 	})
-	if st.FindOpen {
+	if st.SearchOpen && !st.EditorOpen && st.MenuOpen < 0 && !st.overlayDialog() && !st.PaletteOpen {
+		c.OnShortcut(0, myui.KeyEscape, func() { st.Act.Do(st.Act.CloseSearch) })
+	} else if st.FindOpen && !st.SearchOpen && !st.EditorOpen {
 		c.OnShortcut(0, myui.KeyEscape, func() {
 			st.Act.Do(func() {
 				if s := st.Active(); s != nil {
