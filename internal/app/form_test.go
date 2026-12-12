@@ -69,6 +69,38 @@ func TestATunnelNobodyFilledIsDropped(t *testing.T) {
 	}
 }
 
+// TestTheFormToolKeepsEveryTunnelToo: `form.fill` is the dialog's fields as a
+// script writes them, so the tunnels it takes have to keep what the dialog's
+// save keeps — the name, the proxy, the direction and the switch.
+func TestTheFormToolKeepsEveryTunnelToo(t *testing.T) {
+	tool := findTool("form.fill")
+	if tool == nil {
+		t.Fatal("no form.fill tool")
+	}
+	a := formApp(t, ui.TabSSH, ui.Form{})
+	if _, err := tool.fn(a, map[string]any{
+		"host": "10.0.0.9",
+		"forwards": []any{
+			map[string]any{"name": "web", "listen": "127.0.0.1:8080", "to": "localhost:80", "auto": false},
+			map[string]any{"name": "proxy", "listen": "127.0.0.1:1080", "socks": true},
+		},
+	}); err != nil {
+		t.Fatalf("form.fill: %v", err)
+	}
+	got, ok := a.hostFromForm()
+	if !ok {
+		t.Fatalf("the form refused the host: %q", a.FormErr)
+	}
+	off := false
+	want := []store.Forward{
+		{Name: "web", Listen: "127.0.0.1:8080", To: "localhost:80", Auto: &off},
+		{Name: "proxy", Listen: "127.0.0.1:1080", SOCKS: true},
+	}
+	if !reflect.DeepEqual(got.Forwards, want) {
+		t.Fatalf("the tunnels came back as %s", tunnelLines(got.Forwards))
+	}
+}
+
 // TestAnEditKeepsWhatTheFormHasNoBoxFor: a save replaces the whole row, so a
 // field the form does not show — that the window discovered this program, that
 // the machine no longer has it, the shell name an old row keeps — was wiped by

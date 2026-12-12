@@ -329,7 +329,7 @@ var apiWindowtools = []tool{
 			"cipher":    prop("string", "The ciphers, comma separated; all when empty."),
 			"host_key":  prop("string", "The host key algorithms, comma separated; all when empty."),
 			"sftp":      prop("boolean", "Whether the host wants a file browser."),
-			"forwards":  prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]; \"socks\": true makes one a proxy, \"remote\": true makes the server listen."),
+			"forwards":  prop("array", "The tunnels, as [{\"listen\":\"127.0.0.1:8080\",\"to\":\"localhost:80\"}]; \"name\" names one, \"socks\": true makes one a proxy, \"remote\": true makes the server listen, \"auto\": false keeps it from opening with the session."),
 			"command":   prop("string", "The program of a shell session."),
 			"args":      prop("string", "What that program is started with."),
 			"dir":       prop("string", "The directory a shell session starts in."),
@@ -385,10 +385,17 @@ var apiWindowtools = []tool{
 					f, _ := item.(map[string]any)
 					listen, _ := f["listen"].(string)
 					to, _ := f["to"].(string)
+					name, _ := f["name"].(string)
 					socks, _ := f["socks"].(bool)
 					remote, _ := f["remote"].(bool)
+					// The switch is kept as a pointer: nil reads as on, so a
+					// tunnel that opens by itself says nothing in the file.
+					var auto *bool
+					if on, said := f["auto"].(bool); said && !on {
+						auto = &on
+					}
 					a.Form.Forwards = append(a.Form.Forwards,
-						store.Forward{Listen: listen, To: to, SOCKS: socks, Remote: remote})
+						store.Forward{Name: name, Listen: listen, To: to, SOCKS: socks, Remote: remote, Auto: auto})
 				}
 			}
 			a.Invalidate()

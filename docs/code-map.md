@@ -28,7 +28,7 @@
 | `internal/app/actions_config.go` | 267 | 主题与配置：`Palette`/`TerminalPalette`/`RememberUI`（`sameChrome` 比过相同就跳过，`dockWeights` 只留非 1 的有限权重）/`SaveSettings`/`applyLook`/`SetLang`/`wantsPassword` |
 | `internal/app/paths.go` | 57 | 设置页「高级」背后的三件事：`OpenSettingsFolder`/`OpenProgramFolder`（`mygo.Shell.OpenPath` 开目录）、`ResetSettings`（删 `settings.json` 后 `mygo.App.Relaunch`，删前置 `App.resetting`） |
 | `internal/app/api.go` | 388 | 控制工具的注册表与调度：`var tools = joinTools(…)`、`findTool`/`call`/`onUI`、`uiState`/`hostView`、`obj`/`argStr` 等辅助 |
-| `internal/app/api_*.go` | 55/175/252/124/245/251/67/59/40/48/436 | 68 个工具按域分文件（上列数字依次是 ui/hosts/sessions/layout/files/tunnel/snippets/triggers/history/vault/windowtools）：layout 里含 workspace 与 panel，windowtools 里含 settings、menu、dialog、form |
+| `internal/app/api_*.go` | 55/175/252/124/245/251/67/59/40/48/469 | 68 个工具按域分文件（上列数字依次是 ui/hosts/sessions/layout/files/tunnel/snippets/triggers/history/vault/windowtools）：layout 里含 workspace 与 panel，windowtools 里含 settings、menu、dialog、form |
 | `internal/app/mcp.go` | 235 | MCP/JSON-RPC over HTTP 与 stdio |
 | `internal/app/version.go` | 6 | 版本号的唯一来源：`Version`（`mygo.json` 是打包副本，测试盯着两者一致） |
 | `internal/app/ssh.go` | 284 | `config`/`sshConn`（记住 `cfg` 与文件视图的 `fileConn`/`fileJump`）与拨号（`dial`/`dialClient`/`ptyTerm`/`algorithmList`/`checkAlgorithms`/`addr`）；`~/.ssh/config` 在 `sshconfig.go`、认证与 host key 在 `sshauth.go` **2026-11-24 拆开**：`term.go` 收 `buildTerm`/`termLook`。 |
@@ -107,7 +107,7 @@
 | `internal/app/importssh_test.go` | 137 | `ImportSSH` 之后窗里有什么（ADR-74）：自造 `~/.ssh/config` 并把 `sshConfigPath` 指向它，值由 `sshAnswers`（`sshFile` 的替身）回答，所以不碰这台机器真正的 `~/.ssh/config`；四条：补进了什么（已存的名字不重复、窗里只列新进来的）、文件读不到时窗里说为什么、第二次导入「没有新的」且列空、关窗把 `Import` 抹掉 |
 | `internal/ui/importwindow_test.go` | 90 | 导入结果窗（ADR-74）：列表里每行是名字与面板上写的那条地址（未填的按名字回退，与 `hostRow` 一致）、一行也没有时写「没有新的」、`Note` 用 `t.Danger` 画、按 `Esc` 只发一次 `CloseSurface(SurfaceImport)`、一颗「完成」也叫 `Actions.CloseSurface` |
 | `internal/app/deps_test.go` | 91 | 依赖方向与纯包的规则：`rules` 表（`TestDeps`）、`pure` 切片（`TestPure` 禁 `os`/`filepath`/注册表），用 `go list` 读真实 import |
-| `internal/app/form_test.go` | 97 | 编辑一条主机不把它改坏（ADR-79）：三条隧道（带名字且关掉自动开 / SOCKS / 远程）`formOfHost`→`hostFromForm` 往返后逐字段相等、没人填的隧道行被丢掉、`saveHost` 之后 `Discovered`/`Hidden`/`Admin`/`Shell` 还在（数据目录由 `t.Setenv` 指到临时目录） |
+| `internal/app/form_test.go` | 129 | 编辑一条主机不把它改坏（ADR-79）：三条隧道（带名字且关掉自动开 / SOCKS / 远程）`formOfHost`→`hostFromForm` 往返后逐字段相等、没人填的隧道行被丢掉、`saveHost` 之后 `Discovered`/`Hidden`/`Admin`/`Shell` 还在（数据目录由 `t.Setenv` 指到临时目录） |
 | `internal/store/dark_windows.go` `dark_other.go` | 61/8 | `SystemDarkMode()`：读系统明暗（advapi32，缓存 2 秒），「跟随系统」的主题靠它；别处恒 false |
 | `internal/store/file.go` | 119 | `DataDir`（exe 旁有 `data` 目录就是便携版，`Portable()` 报给关于卡片，ADR-33）/`portableDir`/`exeDir`（可换，测试用）/`dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 37/44/37 | snippets.json、triggers.json、history.json |
