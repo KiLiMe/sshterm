@@ -445,7 +445,10 @@ func (a *launchpadAct) ConnectNew(h store.Host, _ string) {
 	a.connected = h.ID()
 }
 
-func TestEmptyPaneLaunchpadShowsHostChips(t *testing.T) {
+// TestTheStartPageListsNoHosts: the six chips were a second, shorter place to
+// look for the hosts the panel already lists — and a second way to open one.
+// The start page keeps the two big buttons and the palette's key.
+func TestTheStartPageListsNoHosts(t *testing.T) {
 	act := &launchpadAct{}
 	st := &State{
 		Act:  act,
@@ -456,9 +459,14 @@ func TestEmptyPaneLaunchpadShowsHostChips(t *testing.T) {
 	}
 	tt := myui.NewTester(func(c *myui.Context) { st.emptyPane(c) }, 800, 600)
 	tt.Frame()
-	tt.Click("prod-web")
-	if act.connected != "root@10.0.0.1:22" {
-		t.Fatalf("clicked launchpad host chip connected %q, want root@10.0.0.1:22", act.connected)
+	if tt.HasText("prod-web") || tt.HasText(T("Saved hosts")) {
+		t.Fatalf("the start page still lists hosts: %q", tt.Texts())
+	}
+	if act.connected != "" {
+		t.Fatalf("the start page opened %q", act.connected)
+	}
+	if !tt.HasText(T("Quick start")) || !tt.HasText(T("New connection…")) {
+		t.Fatalf("the quick start's buttons went with the chips: %q", tt.Texts())
 	}
 }
 

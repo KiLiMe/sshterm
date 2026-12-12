@@ -85,6 +85,7 @@
 | ADR-77 | 圆角收成三档、行高收成两档，控件高不跟 Fluent 的 32 | 采纳 |
 | ADR-78 | 存盘原子化并留一份旧文件，读不懂的文件不再被覆盖 | 采纳 |
 | ADR-79 | 连接窗的保存整条替换主机：表单没有的字段从旧行继承，隧道原样留着 | 采纳 |
+| ADR-80 | 启动台不再列已保存的主机 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 - **状态**：采纳（2026-11）。
@@ -402,3 +403,7 @@
 - **状态**：采纳（2026-12-10）。
 - **决定**：编辑一条主机是「`formOfHost` 填表单 → 用户改 → `hostFromForm` 拼一条新的 → `saveHost` 整条替换」，所以**表单没有的字段必须从旧行拿回来**：`internal/app/actions_form.go` 新增 `keepRow(h, old)`，`saveHost` 在 `a.Edit` 指向旧行时先过一遍它，继承 `Admin`/`Discovered`/`Hidden`/`Shell`（前三个是窗口自己的记录，最后一个供 ADR-42 之前那种只写 shell 名的行用）；`internal/app/snippets.go` 的 `hostForwards()` 不再重建 `store.Forward{Listen, To}`，改成 trim 两个地址后原样保留整条（`Name`/`SOCKS`/`Remote`/`Auto` 都留下），判空按 `!SOCKS` 分开——代理本来就没有目标地址。`ui.Form` 不因此加字段：它表达的是「用户能改的那些」，不是主机的一份拷贝。控制接口同一个口子：`form.fill` 的 `forwards` 数组也接受 `name` 与 `auto`，所以脚本填的表单与手填的存出同一条。
 - **后果**：此前编辑任何一条主机都会重写它的隧道：SOCKS 那条因为 `To` 为空被整条丢掉，`Remote: true` 变回本地（监听与去处两头的语义反了），`Auto: false` 变回 `nil`（`Opens()` 读成开，与 ADR-18 相反），隧道名变空；探测来的 shell 行一编辑就丢 `Discovered`，「重新探测」从此不管它，丢 `Hidden` 则让已隐藏的行重新列出来。现在这些由 `keepRow` 与 `hostForwards` 保住，回归测试是 `internal/app/form_test.go` 的三条（三条隧道往返、空行丢掉、`Discovered`/`Hidden`/`Admin`/`Shell` 往返）。仍然会变的是这条边界的另一侧：端口空着的行编辑后显式写 `22`、`Protocol: "ssh"` 写成空串（同义），以及在错的协议页按 OK 仍按 `formKind` 清空不属于该协议的字段（有意的，没有二次确认）。代价：这四个字段是「保存时继承」而不是「表单可见」，将来要让用户改它们得走 `ui.Form`，不能往 `keepRow` 里继续加名单。
+## ADR-80 启动台不再列已保存的主机
+- **状态**：采纳（2026-12-12）。
+- **决定**：`internal/ui/launchpad.go` 的 `emptyPane` 删掉「已保存的主机」那一组 chip 与 `hostChip`（113 → 70 行），启动台只剩「快速开始」两张卡与命令面板的键；i18n 的 `Saved hosts` 键一起删掉，`panel_test.go` 里点 chip 的那条测试换成断言启动台不再列主机。
+- **后果**：主机只剩面板一个入口——那里面是全部主机、带分组与筛选，而启动台原来只放前六条（`len(hosts) == 6` 截断）、按 `hosts.json` 的顺序、与面板的排序无关，同一台机器在两处的位置还不一样；启动台也没有了第二条打开连接的路（`ConnectNew`），要连一台主机就在面板里点它。代价是空窗口时少了「一眼看见常用主机」的那块，习惯了点 chip 的人要多一步去左边面板；主机少于四台时启动台现在比原来空。

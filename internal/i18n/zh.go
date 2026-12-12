@@ -28,8 +28,7 @@ var zh = map[string]string{
 	"Edit…":    "编辑…",
 	"All tabs": "全部标签页",
 
-	"Saved hosts": "已保存的主机",
-	"Delete":      "删除",
+	"Delete": "删除",
 
 	"Focus mode":         "专注模式",
 	"Exit focus mode":    "退出专注模式",

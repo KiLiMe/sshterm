@@ -71,7 +71,7 @@ Go 一次编一个包，没有运行时动态加载，所以**包是编译/链�
 
 - **窗格最多 4 个**（`session.MaxPanes`），排布是 `layout.Node` 树：叶子是窗格 id（`p1`、`p2`…），折分带方向（`Row` 左右 / `Col` 上下）与第一侧的百分比（`layout.MinRatio 10`–`MaxRatio 90`，默认 50）。`Set.Panes` 的顺序就是树的叶子顺序，`Set.Layout` 是唯一排布来源；分割、关闭窗格都同时改两者。
 
-- **分屏才画 1px 外框，无标签时隐藏标签栏**（`internal/ui/view.go` 的 `paneView`）：单窗格时无多余外框，无会话时隐藏空 `tabStrip` 并展示带快捷动作卡片与主机直连芯片的 Launchpad 启动台；多于一个窗格时各窗格画 1px 边框，聚焦的那格用 `t.Accent`，否则两格并排看着像一格宽的终端。
+- **分屏才画 1px 外框，无标签时隐藏标签栏**（`internal/ui/view.go` 的 `paneView`）：单窗格时无多余外框，无会话时隐藏空 `tabStrip` 并展示 Launchpad 启动台（两张快捷动作卡 + 命令面板的键，不列主机：主机只在面板里）；多于一个窗格时各窗格画 1px 边框，聚焦的那格用 `t.Accent`，否则两格并排看着像一格宽的终端。
 
 - 窗格矩形由 `SplitPercent(&node.Ratio, …)` 画（`internal/ui/view.go` 的 `nodeView`），**比率指针就是存盘值**：拖动分隔线等于改工作区。
 
