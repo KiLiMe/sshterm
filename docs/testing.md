@@ -25,6 +25,7 @@
 - 文案断言的测试要先 `i18n.Set("en")`，`t.Cleanup` 里还原，否则翻译过的文案跟断言对不上。
 - 像素级断言只能用 `tt.Image()` 取图比对（如 `TestOneRowStandsAtATime`：边走边填会留下两条都高亮的一帧，肉眼在真窗口里才看得见，`Tester` 一重建就没了）。
 - 只在非 Windows 存在的名字（`secret.key`、`keyLen`）不能出现在**无 build tag** 的测试里，否则 Windows 的 `go vet` 直接不过（CI 2026-11-30 就是这么红的）。非 Windows 的测试放 `//go:build !windows` 的文件。
+- 要写盘的测试必须把数据目录指到临时目录：`t.Setenv("AppData", dir)`（Windows）、`t.Setenv("XDG_CONFIG_HOME", dir)`（Linux）、`t.Setenv("HOME", dir)`（macOS）三行一起写，`dir := t.TempDir()`。漏了就直接写**真实**的 `~/.config/sshterm`：`TestEditingATunnelOpensTheBoxOnIt` 就这样 `CloseTunnelForm()` → `saveTunnel` → `saveHosts`，把一条 `box 10.0.0.2 root` 盖在用户的 `hosts.json` 上（2026-12-12 在 132 个测试里扫出来只有它）。
 - 没有窗口时 `Do` 会把回调就地跑在拨号的 goroutine 上，链接字段被两个 goroutine 同时读写会让 `go test -race` 红：这类测试用 `uiThread(a)`（`internal/app/uithread_test.go`）排队，用测试自己的 goroutine 当窗口线程。
 - `docs/api-tools.md` 不是手写的：`internal/app/docs_test.go` 拿它和 `app.ToolsMarkdown()` 逐字比，改了工具跑 `go run ./cmd/toolsmd -write docs/api-tools.md`。
 

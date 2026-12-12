@@ -164,6 +164,10 @@ func TestAnAddressSplitsAtItsLastColon(t *testing.T) {
 // The row a tunnel came from goes when it is edited, and the box may name
 // another host: the tunnel is the same one, kept elsewhere.
 func TestEditingATunnelOpensTheBoxOnIt(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("AppData", dir)         // Windows
+	t.Setenv("XDG_CONFIG_HOME", dir) // Linux
+	t.Setenv("HOME", dir)            // macOS and Linux fallback
 	a := &App{State: &ui.State{Tabs: session.New()}}
 	a.Hosts = []store.Host{{
 		Name: "box", Host: "10.0.0.2", User: "root",
