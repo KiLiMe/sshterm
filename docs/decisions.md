@@ -247,7 +247,7 @@
 ## ADR-40 发现来的行记 `discovered`/`hidden`：换路径就改写，壳没了就收起来
 - **状态**：采纳（2026-11-23）。
 - **决定**：`store.Host` 加 `Discovered bool` 与 `Hidden bool`，以及 `func (h Host) Gone() bool { return h.Discovered && h.Hidden }`（「壳没了的行」全仓只此一个定义）；播种给壳行 `Discovered: true`；`adoptShells` 返回 `shellAdopt{Added, Moved, Hidden, Unhidden}`：`discovered` 的行跟随机器（程序名对得上就取探到的路径、原本藏着的放回来、探不到就藏起来但**不删**），不是 `discovered` 的行**一个字节都不动**；面板不列 `Hidden` 的行（`hostsOnQuery` 的第一条就是跳过）；「壳」卡片第二行由 `goneShells` 算出有几个、叫什么，按钮「删掉这些行」调 `App.ForgetGoneShells() (dropped int)`（只删 `Gone()` 的行，`dropped == 0` 不写文件）。
-- **后果**：与 wt-go 一致的三件事（换路径改写、壳没了收起来、装回来放回去），不一致的一件（wt-go 把隐藏项留在「配置文件」页逐行删，sshterm 一次删掉全部 `Gone()` 的行）；用户自己建的行（含改过名的壳行）永远不会被自动藏起来或改写；手改 JSON 写 `"hidden": true` 的面板照样不列，但 `Gone()` 为假，所以「删掉这些行」不会碰它；`RediscoverShells` 按 `shellAdopt.changed()` 写盘并 `InvalidateHosts()`，因为 `HostsIn` 的缓存键只看 `len(Hosts)` 与 `hostsSeq`。
+- **后果**：`panel.query` 与面板共用筛选结果，隐藏项不计入 `shown`。与 wt-go 一致的三件事（换路径改写、壳没了收起来、装回来放回去），不一致的一件（wt-go 把隐藏项留在「配置文件」页逐行删，sshterm 一次删掉全部 `Gone()` 的行）；用户自己建的行（含改过名的壳行）永远不会被自动藏起来或改写；手改 JSON 写 `"hidden": true` 的面板照样不列，但 `Gone()` 为假，所以「删掉这些行」不会碰它；`RediscoverShells` 按 `shellAdopt.changed()` 写盘并 `InvalidateHosts()`，因为 `HostsIn` 的缓存键只看 `len(Hosts)` 与 `hostsSeq`。
 ## ADR-41 便携版连 mygo 自己的 locale 与窗口位置一起带走
 - **状态**：采纳（2026-11-23）。
 - **决定**：`internal/app/run.go` 的 `setMygoPaths(dir, set)` 把 mygo 的两处指到便携数据目录：`PathUserData` → `DataDir()` 本身、`PathLogs` → `DataDir()/logs`，`dir == ""` 表示不是便携版、一个都不动；`Run` 的第一件事判 `store.Portable()` 再调它，位置在 `mygo.App.RequestSingleInstanceLock()` **之前**（单实例锁的文件也落在 `PathUserData` 里）；两个构建脚本在构建前把 `data/` 移到临时目录、`trap … EXIT` 里挪回，否则 `go tool mygo build` 清空 `build/<os>-<arch>/` 时会把本地档案删掉。

@@ -19,7 +19,7 @@ import (
 
 // Reconnect dials the session in front again, in its own tab.
 func (a *App) Reconnect() {
-	if s := a.active(); s != nil {
+	if s := a.Active(); s != nil {
 		a.reconnect(s)
 	}
 }

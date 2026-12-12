@@ -37,7 +37,7 @@ func TestDisconnectKeepsTheTab(t *testing.T) {
 	if !c.closed {
 		t.Fatal("the connection is still open")
 	}
-	if a.active() != s {
+	if a.Active() != s {
 		t.Fatal("the tab went with the connection")
 	}
 	if !s.Dead() || !s.EndingShown() {

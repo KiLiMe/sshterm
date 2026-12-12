@@ -120,7 +120,7 @@ func (a *App) sessionOnUI(id string) (*session.Session, error) {
 // id is empty.
 func (a *App) sessionByID(id string) (*session.Session, error) {
 	if id == "" {
-		if s := a.active(); s != nil {
+		if s := a.Active(); s != nil {
 			return s, nil
 		}
 		return nil, errors.New("sessions: no session in front")

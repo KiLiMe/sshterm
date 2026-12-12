@@ -16,7 +16,7 @@ var apiSessions = []tool{
 		desc:   "The tabs open, pane by pane, with what each is doing.",
 		schema: obj(nil),
 		fn: func(a *App, _ map[string]any) (any, error) {
-			out := make([]any, 0, len(a.all()))
+			out := make([]any, 0, len(a.All()))
 			for i, p := range a.Tabs.Panes {
 				for j, s := range p.Tabs {
 					cols, rows := 0, 0

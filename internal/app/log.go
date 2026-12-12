@@ -117,14 +117,14 @@ func (a *App) startLog(s *session.Session) bool {
 // StopLog closes the one it was keeping: a session goes on reading either way,
 // which is what 日志 → 开始记录/停止记录 are for (ADR-71).
 func (a *App) StartLog() {
-	if s := a.active(); a.startLog(s) {
+	if s := a.Active(); a.startLog(s) {
 		a.Invalidate()
 	}
 }
 
 // StopLog closes the file the session in front is kept in, if it has one.
 func (a *App) StopLog() {
-	if s := a.active(); s != nil && s.Log.Writing() {
+	if s := a.Active(); s != nil && s.Log.Writing() {
 		s.Log.Stop()
 		a.Invalidate()
 	}

@@ -16,7 +16,7 @@ import (
 // link to try again. A local shell has no connection to close, only a program,
 // so there is nothing here to do for one.
 func (a *App) Disconnect() {
-	s := a.active()
+	s := a.Active()
 	if s == nil || s.IsClosed() || s.Conn == nil || s.Dead() {
 		return
 	}

@@ -149,3 +149,15 @@ func TestOpeningASessionLeavesThePage(t *testing.T) {
 		t.Fatalf("settings %v, session form %v: a page is still in front of the tab", a.SettingsOpen, a.SessionOpen)
 	}
 }
+
+func TestPanelQueryCountsVisibleTagMatches(t *testing.T) {
+	a := shellTabs()
+	a.Hosts = []store.Host{{Name: "web", Tags: []string{"prod"}}, {Name: "prod-shell", Hidden: true}, {Name: "prod-db", Hidden: true}}
+	result, err := findTool("panel.query").fn(a, map[string]any{"text": "prod"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.(map[string]any)["shown"]; got != 1 {
+		t.Fatalf("shown = %v, want 1", got)
+	}
+}

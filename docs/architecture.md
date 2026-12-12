@@ -196,6 +196,7 @@ mygo 的 `ContextMenu` 是**原生弹出菜单**，`ui.capture` 截不到（要 
   校验失败走 `failForm`，它会把对话框切到字段所在的页（`sectionOf`），否则错误写在没人看的页上（踩过）。`hosts.add`/`form.fill`/`settings` 工具与 `hostView` 都认 `kex`/`mac`/`cipher`/`host_key`。
 
 - **本地终端由平台文件回答，不写死**（ADR-37）：`discoverShells()`（`internal/app/shells.go`）只有一份签名，POSIX 在 `shells_other.go`（`//go:build !windows`，读 `$SHELL` 与 `/etc/shells`、滤掉 `git-shell`/`rbash` 这类、`/bin/sh` 兜底），Windows 在 `shells_windows.go`（`//go:build windows`，候选表 `pwsh.exe` → `powershell.exe` → `cmd.exe` 逐个 `exec.LookPath`，查不到的不写行，行名去掉 `.exe`、`Command` 存绝对路径，ADR-63）。`seedShellHosts` 只把探测到的壳写进 `hosts.json`（ADR-42：不再播 `Local shell` 那一行，本地终端 tab 由 `Act.OpenLocal` 自己开、程序取会话设置），`shellCommand(name)` 也不再认得某个系统的文件名，先 `exec.LookPath` 再原样交给终端插件。同一层还有 `textcolor_{linux,other}.go` 的 `fixTextColor()`（ADR-38，Linux 上关掉 fontconfig 的亚像素）。写进去以后不再回头看机器，所以后装的壳靠设置页「高级 → 重新探测」（ADR-39）：`App.RediscoverShells()` 调 `adoptShells`，补缺的行、改发现来的行的路径、把壳没了的行藏起来（ADR-40：`store.Host` 的 `discovered`/`hidden`，`Host.Gone()`）；用户自己建的行一个字节都不动，藏起来的行由同一张卡片的「删掉这些行」删（`App.ForgetGoneShells()`）。
+- `panel.query` 的 `shown` 复用连接面板的 `HostsIn()`，匹配标签并排除隐藏项。
 
 ### 端口转发（ADR-15）
 

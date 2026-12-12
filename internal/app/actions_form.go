@@ -17,7 +17,7 @@ func (a *App) CloseForm() {
 // its own: 保存 puts it in the panel beside the others, which is how a
 // connection dialed once becomes one the panel keeps.
 func (a *App) SaveSessionAs() {
-	s := a.active()
+	s := a.Active()
 	if s == nil {
 		return
 	}

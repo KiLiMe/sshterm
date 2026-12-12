@@ -423,7 +423,7 @@ var apiWindowtools = []tool{
 			a.Submit()
 			out := map[string]any{"error": a.FormErr, "dialog": a.DialogName()}
 			if a.FormErr == "" {
-				out["sessions"] = len(a.all())
+				out["sessions"] = len(a.All())
 			}
 			a.Invalidate()
 			return out, nil

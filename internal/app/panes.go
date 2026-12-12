@@ -3,16 +3,9 @@
 package app
 
 import (
-	"sort"
-	"strings"
-
 	"sshterm/internal/session"
 	"sshterm/internal/store"
 )
-
-func (a *App) active() *session.Session { return a.Tabs.Active() }
-
-func (a *App) all() []*session.Session { return a.Tabs.All() }
 
 func (a *App) Show(id string) bool {
 	if !a.Tabs.Show(id) {
@@ -231,9 +224,7 @@ func (a *App) CloseOthers(pi, keep int) {
 			a.Tabs.CloseTab(pi, i)
 		}
 	}
-	if p = a.PaneAt(pi); p != nil {
-		p.Current = 0
-	}
+	p.Current = 0
 	a.afterClose()
 }
 
@@ -249,15 +240,12 @@ func (a *App) CloseRight(pi, from int) {
 			a.Tabs.CloseTab(pi, i)
 		}
 	}
-	if p = a.PaneAt(pi); p != nil && p.Current >= len(p.Tabs) {
-		p.Current = len(p.Tabs) - 1
-	}
 	a.afterClose()
 }
 
 // clearScreen wipes the focused terminal's screen.
 func (a *App) ClearScreen() {
-	if s := a.active(); s != nil && s.Term != nil {
+	if s := a.Active(); s != nil && s.Term != nil {
 		s.Term.ClearScreen()
 	}
 }
@@ -276,25 +264,4 @@ func (a *App) TrackSize(s *session.Session) {
 	if s.SetSize(cols, rows) {
 		a.Invalidate()
 	}
-}
-
-// hostsIn returns the saved hosts filtered by the panel's query, in the
-// panel's order.
-func (a *App) HostsIn() []host {
-	q := strings.ToLower(strings.TrimSpace(a.Query))
-	out := make([]host, 0, len(a.Hosts))
-	for _, h := range a.Hosts {
-		if q == "" || strings.Contains(strings.ToLower(h.Label()), q) ||
-			strings.Contains(strings.ToLower(h.ID()), q) ||
-			strings.Contains(strings.ToLower(h.Group), q) {
-			out = append(out, h)
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if a.SortBy == "name" {
-			return strings.ToLower(out[i].Label()) < strings.ToLower(out[j].Label())
-		}
-		return strings.ToLower(out[i].ID()) < strings.ToLower(out[j].ID())
-	})
-	return out
 }
