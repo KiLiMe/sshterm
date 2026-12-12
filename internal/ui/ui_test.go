@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"sshterm/internal/i18n"
@@ -20,29 +21,17 @@ func labels(list []host) []string {
 	return out
 }
 
-func equal(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 func TestHostsInSortsByName(t *testing.T) {
 	st := state(
 		store.Host{Name: "web", Host: "10.0.0.3"},
 		store.Host{Name: "build", Host: "10.0.0.1"},
 		store.Host{Name: "db", Host: "10.0.0.2"},
 	)
-	if got, want := labels(st.HostsIn()), []string{"build", "db", "web"}; !equal(got, want) {
+	if got, want := labels(st.HostsIn()), []string{"build", "db", "web"}; !slices.Equal(got, want) {
 		t.Fatalf("order is %v, want %v", got, want)
 	}
 	st.SortBy = "address"
-	if got, want := labels(st.HostsIn()), []string{"build", "db", "web"}; !equal(got, want) {
+	if got, want := labels(st.HostsIn()), []string{"build", "db", "web"}; !slices.Equal(got, want) {
 		t.Fatalf("by address: %v, want %v", got, want)
 	}
 }
@@ -54,7 +43,7 @@ func TestHostsInSortsByAddress(t *testing.T) {
 		store.Host{Name: "same", Host: "10.0.0.3", User: "ci", Port: 2222},
 	)
 	st.SortBy = "address"
-	if got, want := labels(st.HostsIn()), []string{"web", "same", "aaa"}; !equal(got, want) {
+	if got, want := labels(st.HostsIn()), []string{"web", "same", "aaa"}; !slices.Equal(got, want) {
 		t.Fatalf("order is %v, want %v", got, want)
 	}
 }
@@ -78,7 +67,7 @@ func TestHostsInFilters(t *testing.T) {
 	}
 	for _, c := range cases {
 		st.Query = c.query
-		if got := labels(st.HostsIn()); !equal(got, c.want) {
+		if got := labels(st.HostsIn()); !slices.Equal(got, c.want) {
 			t.Errorf("query %q gave %v, want %v", c.query, got, c.want)
 		}
 	}
@@ -104,7 +93,7 @@ func TestHostsInFiltersByTag(t *testing.T) {
 	}
 	for _, c := range cases {
 		st.Query = c.query
-		if got := labels(st.HostsIn()); !equal(got, c.want) {
+		if got := labels(st.HostsIn()); !slices.Equal(got, c.want) {
 			t.Errorf("query %q gave %v, want %v", c.query, got, c.want)
 		}
 	}
@@ -171,7 +160,7 @@ func TestGroupPath(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := GroupPath(c.group)
-		if !equal(got, c.want) {
+		if !slices.Equal(got, c.want) {
 			t.Errorf("group %q became %v, want %v", c.group, got, c.want)
 		}
 	}
@@ -224,7 +213,7 @@ func TestGroupChoices(t *testing.T) {
 	}
 	got := GroupChoices(list)
 	want := []string{"lab", "prod", "prod>db", "prod>web"}
-	if !equal(got, want) {
+	if !slices.Equal(got, want) {
 		t.Fatalf("choices are %v, want %v", got, want)
 	}
 	if got := GroupChoices([]host{{Host: "x"}}); len(got) != 0 {

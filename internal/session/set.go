@@ -72,7 +72,7 @@ func (s *Set) Active() *Session {
 // All is every open tab, pane by pane in layout order.
 func (s *Set) All() []*Session {
 	var out []*Session
-	for _, id := range s.order() {
+	for _, id := range s.Layout.Leaves() {
 		p := s.PaneByID(id)
 		if p == nil {
 			continue
@@ -80,15 +80,6 @@ func (s *Set) All() []*Session {
 		out = append(out, p.Tabs...)
 	}
 	return out
-}
-
-// order is the panes left to right and top to bottom as the layout has
-// them, so a strip, a menu and a saved workspace all agree on the order.
-func (s *Set) order() []string {
-	if s.Layout == nil {
-		return nil
-	}
-	return s.Layout.Leaves()
 }
 
 // nextID is the first pane id not in use.
@@ -169,7 +160,7 @@ func (s *Set) ShowKey(key string) bool { return s.show(s.locateKey(key)) }
 // locate is the first tab the match picks, pane by pane in layout order,
 // with the pane it is in.
 func (s *Set) locate(match func(*Session) bool) (*Session, *Pane) {
-	for _, id := range s.order() {
+	for _, id := range s.Layout.Leaves() {
 		p := s.PaneByID(id)
 		if p == nil {
 			continue

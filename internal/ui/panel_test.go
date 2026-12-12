@@ -27,7 +27,7 @@ func TestHostRowsAreNotDoubled(t *testing.T) {
 			{Name: "web01", Host: "10.0.0.1", Group: "prod>web"},
 		},
 	}
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock, false) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
 	tt.Frame()
 	rows := map[string]int{}
 	for _, s := range tt.Texts() {
@@ -144,7 +144,7 @@ func (i *indexed) HostIndex(id string) int { return 0 }
 
 // NewPanelTesterFor draws the panel of st in a window of its own.
 func NewPanelTesterFor(st *State) *myui.Tester {
-	return myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock, false) }, 400, 600)
+	return myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
 }
 
 // TestTheLeftAndTheRightShowAPanelEach: the two sides are separate, so the
@@ -479,4 +479,13 @@ func TestTheStartPageHasNoImportOfItsOwn(t *testing.T) {
 	if tt.HasText(T("Import SSH config…")) || tt.HasText(T("Import from ~/.ssh/config")) {
 		t.Fatalf("the start page still offers an import: %q", tt.Texts())
 	}
+}
+
+// panel renders a single view without setting up a dock.
+func (st *State) panel(c *myui.Context, view int, side string) {
+	myui.Column(c).Key("panel-" + side + "-" + ViewName(view)).FillHeight().MinHeight(48).
+		Background(c.Theme().Surface).Children(func() {
+		st.paneHeader(c, side, pane{Views: []int{view}}, -1)
+		st.paneContent(c, view)
+	})
 }

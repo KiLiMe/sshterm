@@ -35,17 +35,15 @@ func (st *State) hostTree(c *myui.Context) {
 	if len(loose) == 0 {
 		return
 	}
+	depth := 0
 	if len(tree.Kids) > 0 {
+		depth = 1
 		st.groupRow(c, "", T("Ungrouped"), len(loose), 0)
 		if st.Collapsed[""] {
 			return
 		}
 	}
 	for _, h := range loose {
-		depth := 0
-		if len(tree.Kids) > 0 {
-			depth = 1
-		}
 		st.hostRow(c, h, depth)
 	}
 }

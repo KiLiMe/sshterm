@@ -51,7 +51,6 @@ var (
 	iconUpload    = loadIcon("upload-cloud-2-line")
 	iconCode      = loadIcon("code-s-slash-line")
 	iconSettings  = loadIcon("settings-3-line")
-	iconGearOn    = loadIcon("settings-3-fill")
 	iconLock      = loadIcon("lock-line")
 	iconAdd       = loadIcon("add-line")
 	iconSearch    = loadIcon("search-line")

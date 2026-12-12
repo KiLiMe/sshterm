@@ -135,7 +135,7 @@ func (a *App) EditTunnel(host, listen string) {
 // tunnel can be written and then started from the same line. A form nobody has
 // changed has nothing to write, and says nothing about it.
 func (a *App) ApplyTunnel() {
-	if a.TunnelFrom == nil || !a.tunnelFormChanged() {
+	if !a.tunnelFormChanged() {
 		return
 	}
 	if err := a.saveTunnel(); err != nil {
@@ -181,7 +181,7 @@ func (a *App) CancelTunnel() {
 // charge of writing, a row switch neither saves behind the user's back nor
 // throws away what was typed without a word.
 func (a *App) tunnelBusy() bool {
-	if a.TunnelFrom == nil || !a.tunnelFormChanged() {
+	if !a.tunnelFormChanged() {
 		return false
 	}
 	a.showTunnelErr(i18n.T("Apply the change, or cancel it, before picking another tunnel."))

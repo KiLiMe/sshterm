@@ -51,24 +51,6 @@ func panelLabel(view int) string {
 	return T(panelLabels[view])
 }
 
-// panel is one view of a dock: its heading, what it lists, and the line of
-// counts under it. The carry says whether the view is stacked under another
-// one, which is what the 1px line above it parts it from. It is a pane of one
-// tab seen on its own, which is what tests and the tools that show a single
-// view read; a dock draws its panes (ADR-28).
-func (st *State) panel(c *myui.Context, view int, side string, stacked bool) {
-	t := c.Theme()
-	box := myui.Column(c).Key("panel-" + side + "-" + ViewName(view)).FillHeight().MinHeight(48).
-		Background(t.Surface)
-	if stacked {
-		box.BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
-	}
-	box.Children(func() {
-		st.paneHeader(c, side, pane{Views: []int{view}}, -1)
-		st.paneContent(c, view)
-	})
-}
-
 // pane is one box of a dock: the heading with the tabs it holds, then the
 // view in front, or the note a split leaves for the menu to fill (ADR-28).
 func (st *State) pane(c *myui.Context, side string, at int) {

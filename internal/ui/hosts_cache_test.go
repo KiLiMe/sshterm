@@ -1,6 +1,9 @@
 package ui
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestTheHostListIsKeptUntilTheHostsChange(t *testing.T) {
 	st := &State{}
@@ -45,12 +48,12 @@ func TestThePanelSkipsAShellThisMachineNoLongerHas(t *testing.T) {
 		{Name: "zsh", Host: "", Protocol: "shell", Command: "/bin/zsh", Discovered: true, Hidden: true},
 		{Name: "web", Host: "10.0.0.1"},
 	}
-	if got := labels(st.HostsIn()); !equal(got, []string{"bash", "web"}) {
+	if got := labels(st.HostsIn()); !slices.Equal(got, []string{"bash", "web"}) {
 		t.Fatalf("the panel lists %v, want the hidden shell left out", got)
 	}
 	st.Hosts[1].Hidden = false
 	st.InvalidateHosts()
-	if got := labels(st.HostsIn()); !equal(got, []string{"bash", "zsh", "web"}) {
+	if got := labels(st.HostsIn()); !slices.Equal(got, []string{"bash", "zsh", "web"}) {
 		t.Fatalf("the panel lists %v, want the shell back", got)
 	}
 }

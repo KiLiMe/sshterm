@@ -16,7 +16,7 @@ import (
 // split, and MaxPanes is the limit.
 func (s *Set) Split(sideBySide bool) bool {
 	cur := s.Focused()
-	if cur == nil || cur.At() == nil || len(s.Panes) >= MaxPanes {
+	if cur.At() == nil || len(s.Panes) >= MaxPanes {
 		return false
 	}
 	dir := layout.Col

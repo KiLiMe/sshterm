@@ -37,9 +37,7 @@ func (a *App) NewHostInGroup(group string) {
 func (a *App) ImportSSH() {
 	run := a.importSSH()
 	r := ui.ImportReport{File: sshConfigPath(), Note: run.note()}
-	for _, h := range run.Adds {
-		r.Hosts = append(r.Hosts, h)
-	}
+	r.Hosts = append(r.Hosts, run.Adds...)
 	a.Import = &r
 	a.openForm(formImport)
 	a.Invalidate()

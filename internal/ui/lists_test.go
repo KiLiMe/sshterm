@@ -25,7 +25,7 @@ func baseList(act Actions) *State {
 // with mygo's line for a submenu's name and its own "-".
 func menuOf(t *testing.T, st *State, name string) []string {
 	t.Helper()
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock, false) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, st.PanelView, st.PanelDock) }, 400, 600)
 	if err := tt.RightClick(name); err != nil {
 		t.Fatalf("right clicking %q: %v", name, err)
 	}
@@ -97,7 +97,7 @@ func TestOpenRemoteTextUsesEditor(t *testing.T) {
 	st.PanelView = ViewFiles
 	st.Tabs.Add(&session.Session{Host: store.Host{Host: "example.test"}})
 	st.Files = Files{Path: "/home", Remote: true, Entries: []FileEntry{{Name: "notes.txt"}}}
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left", false) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left") }, 400, 600)
 	if err := tt.RightClick("notes.txt"); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestFilesWithoutAnActiveSessionHideThePreviousListing(t *testing.T) {
 	english(t)
 	st := baseList(&idle{})
 	st.Files = Files{Path: "/home/me", Entries: []FileEntry{{Name: "previous.txt"}}}
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left", false) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left") }, 400, 600)
 	if !tt.HasText("Open a session first.") || tt.HasText("previous.txt") || tt.HasText("1 entry") {
 		t.Fatalf("unexpected file panel without an active session: %v", tt.Texts())
 	}
@@ -171,7 +171,7 @@ func TestSFTPFailureOffersRetryAndDetails(t *testing.T) {
 	st.Tabs.Add(&session.Session{Host: store.Host{Host: "example.test"}})
 	const detail = "error receiving version packet from server: unexpected EOF"
 	st.Files = Files{Path: "/home/me", Remote: true, SFTPFailed: true, Err: detail}
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left", false) }, 240, 450)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left") }, 240, 450)
 	if !tt.HasText("SFTP unavailable") || tt.HasText(detail) || tt.HasText("0 items") || tt.HasText("Upload here…") {
 		t.Fatalf("unexpected SFTP failure panel: %v", tt.Texts())
 	}
@@ -202,7 +202,7 @@ func TestTheFileListSaysHowManyAndWhich(t *testing.T) {
 		{Name: "notes.txt", Size: 10, When: "2026-11-20 09:41"},
 		{Name: "shot.png", Size: 2048, When: "2026-11-24 16:05"},
 	}}
-	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left", false) }, 400, 600)
+	tt := myui.NewTester(func(c *myui.Context) { st.panel(c, ViewFiles, "left") }, 400, 600)
 	if !tt.HasText(fmt.Sprintf(i18n.T("%d items"), 3)) {
 		t.Fatalf("the list does not count three: %v", tt.Texts())
 	}

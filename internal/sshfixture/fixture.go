@@ -97,12 +97,7 @@ func Start(o Options) (*Server, error) {
 func (s *Server) Addr() string { return s.ln.Addr().String() }
 
 // Port is the port it listens on.
-func (s *Server) Port() int {
-	if a, ok := s.ln.Addr().(*net.TCPAddr); ok {
-		return a.Port
-	}
-	return 0
-}
+func (s *Server) Port() int { return s.ln.Addr().(*net.TCPAddr).Port }
 
 // HostKey is the key it signs with, for a known_hosts that has to know it.
 func (s *Server) HostKey() ssh.PublicKey { return s.sign.PublicKey() }
