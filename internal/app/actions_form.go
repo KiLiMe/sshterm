@@ -174,7 +174,8 @@ func (a *App) formAddress(h *host) bool {
 	}
 	addr, err := parseAddress(a.Form.Host)
 	if err != nil {
-		a.failForm("host", T(err.Error()))
+		msg := err.Error()
+		a.failForm("host", T(strings.ToUpper(msg[:1])+msg[1:]+"."))
 		return false
 	}
 	port := 0

@@ -28,12 +28,12 @@ func parseAddress(s string) (address, error) {
 	a := address{}
 	rest := strings.TrimSpace(s)
 	if strings.Count(rest, "@") > 1 {
-		return address{}, errors.New("An address is user@host: one @, with a name on both sides.")
+		return address{}, errors.New("an address is user@host: one @, with a name on both sides")
 	}
 	if i := strings.Index(rest, "@"); i >= 0 {
 		a.User, rest = strings.TrimSpace(rest[:i]), rest[i+1:]
 		if a.User == "" {
-			return address{}, errors.New("An address is user@host: one @, with a name on both sides.")
+			return address{}, errors.New("an address is user@host: one @, with a name on both sides")
 		}
 	}
 	host, port, named, err := splitPort(rest)
@@ -41,13 +41,13 @@ func parseAddress(s string) (address, error) {
 		return address{}, err
 	}
 	if host == "" {
-		return address{}, errors.New("Host is required.")
+		return address{}, errors.New("host is required")
 	}
 	a.Host = host
 	if named {
 		n, err := strconv.Atoi(port)
 		if err != nil || n < 1 || n > 65535 {
-			return address{}, errors.New("Port must be a number from 1 to 65535.")
+			return address{}, errors.New("port must be a number from 1 to 65535")
 		}
 		a.Port = n
 	}
@@ -66,10 +66,10 @@ func splitPort(s string) (host, port string, named bool, err error) {
 	case strings.HasPrefix(s, "["):
 		end := strings.Index(s, "]")
 		if end < 0 {
-			return "", "", false, errors.New("A bracketed host closes its bracket, as [::1]:22.")
+			return "", "", false, errors.New("a bracketed host closes its bracket, as [::1]:22")
 		}
 		if end != len(s)-1 {
-			return "", "", false, errors.New("A bracketed host takes the port after it, as [::1]:22.")
+			return "", "", false, errors.New("a bracketed host takes the port after it, as [::1]:22")
 		}
 		return s[1:end], "", false, nil
 	case strings.Count(s, ":") == 1:

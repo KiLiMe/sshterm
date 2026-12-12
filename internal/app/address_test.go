@@ -24,15 +24,15 @@ func TestAnAddressTakesWhatSshTakes(t *testing.T) {
 		{in: "[::1]", want: address{Host: "::1"}},
 		{in: "::1", want: address{Host: "::1"}},
 
-		{in: "", fail: "Host is required."},
-		{in: "user@", fail: "Host is required."},
-		{in: "@host", fail: "An address is user@host: one @, with a name on both sides."},
-		{in: "a@b@c", fail: "An address is user@host: one @, with a name on both sides."},
-		{in: "host:abc", fail: "Port must be a number from 1 to 65535."},
-		{in: "host:0", fail: "Port must be a number from 1 to 65535."},
-		{in: "host:70000", fail: "Port must be a number from 1 to 65535."},
-		{in: "[::1", fail: "A bracketed host closes its bracket, as [::1]:22."},
-		{in: "[::1]x", fail: "A bracketed host takes the port after it, as [::1]:22."},
+		{in: "", fail: "host is required"},
+		{in: "user@", fail: "host is required"},
+		{in: "@host", fail: "an address is user@host: one @, with a name on both sides"},
+		{in: "a@b@c", fail: "an address is user@host: one @, with a name on both sides"},
+		{in: "host:abc", fail: "port must be a number from 1 to 65535"},
+		{in: "host:0", fail: "port must be a number from 1 to 65535"},
+		{in: "host:70000", fail: "port must be a number from 1 to 65535"},
+		{in: "[::1", fail: "a bracketed host closes its bracket, as [::1]:22"},
+		{in: "[::1]x", fail: "a bracketed host takes the port after it, as [::1]:22"},
 	}
 	for _, c := range cases {
 		got, err := parseAddress(c.in)
