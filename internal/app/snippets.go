@@ -36,6 +36,7 @@ func (a *App) AddSnippet(name, text string) int {
 		if a.Snippets[i].Name == name {
 			a.Snippets[i].Text = text
 			a.saveSnippets()
+			a.Invalidate()
 			return i
 		}
 	}
