@@ -213,8 +213,8 @@
 - **后果**：「关于」的信息只有一处，少一份要跟着改的界面；`settings.open` 的 `section` 不再认识 `about`（`docs/api-tools.md` 由 `go run ./cmd/toolsmd -write` 重新生成，`docs_test.go` 盯着它）；`settingsIcons` 与 `settingsSections` 必须等长。
 ## ADR-32 mygo 换成 KiLiMe 的 fork：终端可以跑在 Windows Terminal 的 ConPTY 上
 - **状态**：采纳（2026-11-23）。
-- **决定**：`go.mod` 加 `replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261123021119-82236d8a91f1`（`require` 那一行照 wt-go 的写法留着）；终端那一行改由 mygo 报（`internal/app/console_windows.go` 的 `terminalConsole()` 读 `terminal.ConPTY()`）；发行包带 `resources/windows-amd64/conpty/` 下的 `conpty.dll`、`OpenConsole.exe`、`ConPTY-LICENSE.txt`，`useBundledConPTY()` 在 `Run` 的第一句把 `MYGO_CONPTY` 指向那个目录（环境里已有 `system` 或别的目录时一概不碰）。
-- **后果**：`mygo.Version` 变成 `0.10.0`，二进制 16.67 MB（v0.8.3 时 16.01 MB），fork 与上游 API 兼容、源码一行没改；删掉那个目录就退回系统的 ConPTY，卡片跟着改口；CI 的 `portable (windows)` 断言 zip 里有这三个文件，少一个也照样能跑、只是跑在系统 ConPTY 上；出问题时第一条要问的是 `MYGO_CONPTY`。
+- **决定**：`go.mod` 加 `replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261204082120-680cb128acef`（分支 `my-go-custom-gtk3`，2026-12-12 从 2026-11-23 的 `82236d8a91f1` 升上来；`require` 那一行照 wt-go 的写法留着）；终端那一行改由 mygo 报（`internal/app/console_windows.go` 的 `terminalConsole()` 读 `terminal.ConPTY()`）；发行包带 `resources/windows-amd64/conpty/` 下的 `conpty.dll`、`OpenConsole.exe`、`ConPTY-LICENSE.txt`，`useBundledConPTY()` 在 `Run` 的第一句把 `MYGO_CONPTY` 指向那个目录（环境里已有 `system` 或别的目录时一概不碰）。
+- **后果**：`mygo.Version` 变成 `0.11.1`（升级前 `0.10.0`），Linux 二进制 15.8 MB（升级前 15.7 MB；16.67 MB 是 2026-11-23 的 Windows 包），deb 的 `Depends` 不变、`Installed-Size` 18556→18664；fork 与上游 API 兼容、源码一行没改；删掉那个目录就退回系统的 ConPTY，卡片跟着改口；CI 的 `portable (windows)` 断言 zip 里有这三个文件，少一个也照样能跑、只是跑在系统 ConPTY 上；出问题时第一条要问的是 `MYGO_CONPTY`。
 ## ADR-33 便携版就是 exe 旁边有个 data 目录
 - **状态**：采纳（2026-11-23）。
 - **决定**：`DataDir()` 先看 `portableDir()`：exe 所在目录（`os.Executable()` 再 `EvalSymlinks`）里有 `data` 目录就返回它，否则仍是 `UserConfigDir()/sshterm`（「那个目录在、而且是个目录」就是全部判断，叫 `data` 的**文件**不算）；`store.Portable()` 给界面用（关于卡片多一行「运行方式：便携版／安装版」）；`scripts/build.ps1` 本地构建完在 exe 旁建一个空的 `data\`，发布 zip 不加。

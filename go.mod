@@ -29,4 +29,4 @@ tool github.com/egoist/mygo/cmd/mygo
 
 // Our fork of mygo: its terminals can be made in the ConPTY of Windows Terminal,
 // the one that hands a program what the terminal writes into its input.
-replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261123021119-82236d8a91f1
+replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261204082120-680cb128acef // my-go-custom-gtk3

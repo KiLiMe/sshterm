@@ -40,6 +40,6 @@ The parts it is built on keep their own licenses:
 
 | Part | What it is | License |
 | --- | --- | --- |
-| mygo v0.8.3 | the window, the UI toolkit and the terminal plugin | MIT |
+| mygo v0.11.1 (KiLiMe fork) | the window, the UI toolkit and the terminal plugin | MIT |
 | libghostty-vt (Ghostty) | the terminal core inside mygo's terminal plugin | MIT |
 | Remix Icon v4.8.0 | the SVGs in `internal/ui/icons/svg` | Apache 2.0, in `internal/ui/icons/LICENSE` and `NOTICE` |
