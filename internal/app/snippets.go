@@ -85,16 +85,20 @@ func (a *App) snippetState() []map[string]any {
 
 var _ ui.Actions = (*App)(nil)
 
-// hostForwards is the form's tunnels, both addresses filled in: an empty
-// row is one the user added and left alone, and it says nothing.
+// hostForwards is the form's tunnels as the host keeps them: the addresses
+// trimmed, and the rest of each tunnel taken as the row has it — its name,
+// whether it is a proxy, which side listens and whether it opens with the
+// session. Only the addresses are the form's to check: a row the user added
+// and left alone says nothing and is dropped, and a proxy names no target, so
+// only the side that listens has to be filled in.
 func (a *App) hostForwards() []store.Forward {
 	var out []store.Forward
 	for _, f := range a.Form.Forwards {
-		listen, to := strings.TrimSpace(f.Listen), strings.TrimSpace(f.To)
-		if listen == "" || to == "" {
+		f.Listen, f.To = strings.TrimSpace(f.Listen), strings.TrimSpace(f.To)
+		if f.Listen == "" || (f.To == "" && !f.SOCKS) {
 			continue
 		}
-		out = append(out, store.Forward{Listen: listen, To: to})
+		out = append(out, f)
 	}
 	return out
 }

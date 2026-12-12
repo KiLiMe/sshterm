@@ -22,7 +22,7 @@
 | `internal/app/app.go` | 165 | App：UI 线程调度（`Do`；无窗口时可选 `uiQueue` 代替窗口线程，ADR-36）、标题同步（`SyncTitle` 读 `State.TitleText()` 写窗口标题）、`forms`（开着的窗）、各功能的锁、`resetting`（删过设置的窗口不回写） |
 | `internal/app/actions.go` | 352 | `ui.Actions` 的实现（打开/关闭/分割/重连/挑路径…）；表单在 `actions_form.go`、主题与设置在 `actions_config.go` |
 | `internal/app/about.go` | 117 | 「关于」卡里填什么：`about()`（版本、提交、mygo、Go、平台、便携与否（`store.Portable()`）、设置文件、会话日志）、`revision()`（`debug.ReadBuildInfo` 的 `vcs.revision` 前 7 位，`vcs.modified` 加 `-dirty`；构建走 `go tool mygo build`，没有 ldflags 注入）、`OpenAbout`/`OpenProjectPage`（打不开时把原因写进 `ui.About.Note`；`openPage` 钉 `mygo.Shell.OpenExternal`）；终端那一行在 `console_windows.go`（51 行，读 `terminal.ConPTY()` 的 `Path`，`useBundledConPTY()` 把 `MYGO_CONPTY` 指向 exe 旁的 `conpty\`）/`console_other.go`（18 行，空实现）（ADR-30、ADR-32） |
-| `internal/app/actions_form.go` | 236 | 表单那一半：`CloseForm`/`clearFormErr`/`failForm`（失败时切到字段所在的页）、`Submit`/`hostFromForm`/`formBasics`/`formKind`/`formAddress`（读地址与用户/端口框，交给 `address.go`）、`keepSecret`/`saveHost` |
+| `internal/app/actions_form.go` | 259 | 表单那一半：`CloseForm`/`clearFormErr`/`failForm`（失败时切到字段所在的页）、`Submit`/`hostFromForm`/`formBasics`/`formKind`/`formAddress`（读地址与用户/端口框，交给 `address.go`）、`keepSecret`/`saveHost`/`keepRow`（表单没有的 `Admin`/`Discovered`/`Hidden`/`Shell` 从旧行继承，ADR-79） |
 | `internal/app/forms.go` | 292 | 程序自己开的窗（ADR-67/68）：`form`（`formConnect`/`formSettings`/`formTunnels`/`formAbout`/`formSession`）、`SaveSessionAs`（菜单「保存会话」，预填新建连接窗，ADR-71）与 `formSpec`（`title` 是 `func(a *App) string`、尺寸与最小尺寸、`StateKey` 记位置、内容、`closed` 抹 flag）；`openForm`（已开就 `SetTitle` 后 `Focus`，新开时按主题 `tintCaption`）、`closeFormWindow`（先抹 flag 再 `Close`）、`hasForm`、`Windows`+`formNames`（给控制接口，固定顺序）、`invalidateForms`、`CloseSurface`；窗口用系统标题条（ADR-73）+ `Parent` 但不模态 |
 | `internal/app/address.go` | 147 | 一种地址写法，四个入口：`parseAddress`/`splitPort`（`host`、`user@host`、`host:port`、`user@host:port`、`[::1]:22`）、`mergeAddress` 与 `conflict`（串里与框里给了两个不同答案就报错）、`healed`（旧 `hosts.json` 里整条躺在 `host` 上的地址载入时拆开） |
 | `internal/app/actions_config.go` | 267 | 主题与配置：`Palette`/`TerminalPalette`/`RememberUI`（`sameChrome` 比过相同就跳过，`dockWeights` 只留非 1 的有限权重）/`SaveSettings`/`applyLook`/`SetLang`/`wantsPassword` |
@@ -49,7 +49,7 @@
 | `internal/app/triggers.go` | 200 | 输出模式 → 自动输入：切行、去色、800ms 冷却、`trigMu`/`lineMu` |
 | `internal/app/vault.go` | 174 | 主密码：`secretOf`/`sealSecret`/`SetVault`（读旧密码再换新）/`UnlockVault` |
 | `internal/app/history.go` | 177 | 每会话的输入行：`recordInput`、`HistoryView`、`SendLine`、`historyState` |
-| `internal/app/snippets.go` | 100 | 片段：增删、`RunSnippet`、`hostForwards` |
+| `internal/app/snippets.go` | 104 | 片段：增删、`RunSnippet`、`hostForwards`（表单里的隧道：只 trim 两个地址、整条保留 `Name`/`SOCKS`/`Remote`/`Auto`，ADR-79） |
 | `internal/app/link.go` | 183 | 隧道借来的连接（ADR-34、ADR-49）：`link` 只当连接本体（`host`/`client`/`jump`/`dialing`/`why`/`code`（失败按码区分，ADR-66）/`secret`（这次拨号专用的 password）/`waiting`）、`linkTo`/`linkOf`、`borrowLinkWith`（已起来就地答复，否则排队后拨号；带这次拨号专用的 password）、`dialLink`（`dialClient` 拨一条不占标签的连接，回来 `answer` 所有 `waiting`）、`answer`、`closeLink`/`closeLinks` |
 | `internal/app/tunnelrun.go` | 201 | 隧道这边、连接之外的一切（ADR-49）：`running`（`forwards`/`wanted`）以 host id 存在 `a.runs`、`runOf`/`runOfOrNil`、`startTunnelOn`（借链接，没起来就先记 `wanted`）、`openWanted`、`openOn`、`stopTunnelOn`（最后一条停掉时删条目并 `closeLink`）、`closeTunnels`/`closeRuns`、`openAutoTunnels`、`usableForward`/`containsForward` |
 | `internal/app/forward.go` | 251 | 端口转发：`forwarder`（配置 `store.Forward` + 事实 `ln`/`since`/`code`/`err`/`failed`）、`at()`（实际监听地址，端口 0 时就是系统给的那个）、`openOn`（在一条链接上开一个，失败留带码的 forwarder）、`openForward` 按 `Remote` 选 `client.Listen` 还是 `net.Listen`、`listenCode` 归码（`E_PORT_IN_USE`/`E_FORWARD_DENIED`/`E_LISTEN_DENIED`），链接拨不上另有 `E_NO_LINK` 与「没有凭据」的 `E_NO_CREDS`（ADR-66）、`serve` 分流 `direct`/`socks`/`toLocal`、`carry` 双向拷贝 |
@@ -107,6 +107,7 @@
 | `internal/app/importssh_test.go` | 137 | `ImportSSH` 之后窗里有什么（ADR-74）：自造 `~/.ssh/config` 并把 `sshConfigPath` 指向它，值由 `sshAnswers`（`sshFile` 的替身）回答，所以不碰这台机器真正的 `~/.ssh/config`；四条：补进了什么（已存的名字不重复、窗里只列新进来的）、文件读不到时窗里说为什么、第二次导入「没有新的」且列空、关窗把 `Import` 抹掉 |
 | `internal/ui/importwindow_test.go` | 90 | 导入结果窗（ADR-74）：列表里每行是名字与面板上写的那条地址（未填的按名字回退，与 `hostRow` 一致）、一行也没有时写「没有新的」、`Note` 用 `t.Danger` 画、按 `Esc` 只发一次 `CloseSurface(SurfaceImport)`、一颗「完成」也叫 `Actions.CloseSurface` |
 | `internal/app/deps_test.go` | 91 | 依赖方向与纯包的规则：`rules` 表（`TestDeps`）、`pure` 切片（`TestPure` 禁 `os`/`filepath`/注册表），用 `go list` 读真实 import |
+| `internal/app/form_test.go` | 97 | 编辑一条主机不把它改坏（ADR-79）：三条隧道（带名字且关掉自动开 / SOCKS / 远程）`formOfHost`→`hostFromForm` 往返后逐字段相等、没人填的隧道行被丢掉、`saveHost` 之后 `Discovered`/`Hidden`/`Admin`/`Shell` 还在（数据目录由 `t.Setenv` 指到临时目录） |
 | `internal/store/dark_windows.go` `dark_other.go` | 61/8 | `SystemDarkMode()`：读系统明暗（advapi32，缓存 2 秒），「跟随系统」的主题靠它；别处恒 false |
 | `internal/store/file.go` | 119 | `DataDir`（exe 旁有 `data` 目录就是便携版，`Portable()` 报给关于卡片，ADR-33）/`portableDir`/`exeDir`（可换，测试用）/`dataPath`/`readJSON`/`writeJSON`：路径、缺文件不算错、缩进与 0600 |
 | `internal/store/snippets.go` `triggers.go` `history.go` | 37/44/37 | snippets.json、triggers.json、history.json |

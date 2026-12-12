@@ -227,7 +227,9 @@ func (a *App) keepSecret(h *host) {
 func (a *App) saveHost(h host) {
 	oldID := ""
 	if a.Edit >= 0 && a.Edit < len(a.Hosts) {
-		oldID = a.Hosts[a.Edit].ID()
+		old := a.Hosts[a.Edit]
+		oldID = old.ID()
+		h = keepRow(h, old)
 	}
 	if i := a.HostIndex(h.ID()); i >= 0 {
 		a.Hosts[i] = h
@@ -242,4 +244,16 @@ func (a *App) saveHost(h host) {
 		// The address changed: the tab for the old one is not this host.
 		a.CloseID(oldID)
 	}
+}
+
+// keepRow fills in what the form does not show, and so says nothing about: the
+// window's own record of a row it made — a program this machine had and where,
+// whether it is still there, whether the shell runs elevated — and the shell
+// name a row written before the program box existed keeps. A save replaces the
+// whole row, so anything left out of it is a field wiped: dropping Discovered
+// alone turns a discovered shell into one the user made, which the probe then
+// leaves alone for good.
+func keepRow(h, old host) host {
+	h.Admin, h.Discovered, h.Hidden, h.Shell = old.Admin, old.Discovered, old.Hidden, old.Shell
+	return h
 }

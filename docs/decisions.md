@@ -84,6 +84,7 @@
 | ADR-76 | 主题菜单加一组 Fluent 2 配色，只换颜色 | 采纳 |
 | ADR-77 | 圆角收成三档、行高收成两档，控件高不跟 Fluent 的 32 | 采纳 |
 | ADR-78 | 存盘原子化并留一份旧文件，读不懂的文件不再被覆盖 | 采纳 |
+| ADR-79 | 连接窗的保存整条替换主机：表单没有的字段从旧行继承，隧道原样留着 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 - **状态**：采纳（2026-11）。
@@ -397,3 +398,7 @@
 - **状态**：采纳（2026-12-09）。
 - **决定**：`internal/store/file.go` 的 `writeJSON` 改为先写 `X.tmp`（新增 `writeSynced`：`OpenFile` → `Write` → `Sync` → `Close`），把旧文件 `os.Rename` 成 `X.bak`，再把 `X.tmp` `os.Rename` 成 `X`；`readJSON` 遇到 `json.Unmarshal` 失败**原样保留文件**并返回错误，不改名、不删除。`internal/app/startup.go` 抽出 `loadHosts()`：`store.LoadHosts()` 出错时返回 `nil, err`，**不**补种 shell 行也**不**写回；`internal/app/run.go` 的 `newApp` 只 `log.Printf("hosts: %v", err)`，面板按读到的空列表起步。
 - **后果**：进程在保存中途被杀（关窗口、注销、断电、`kill`）只会留下旧的 `X` 或新的 `X`，不会有半截 JSON——这正是"主机配置老是丢"的入口：`writeJSON` 原先用 `os.WriteFile` 原地截断写，半截文件读出来是 `json.Unmarshal` 错误，而 `newApp` 把它当成首次运行、`seedShellHosts` 补三行 shell、`saveHosts` 立刻写回，用户的主机就只剩那三行；现在这条路被 `loadHosts` 的提前返回切断。每次保存多留一份 `X.bak`（`hosts.json`/`settings.json`/`workspace.json`/`window-state.json`/`history.json` 都有，各几 KB），坏文件时面板显示空列表、恢复靠手工改名或修 `.bak`，`.bak` 只有一步历史。ADR-13 的单实例锁仍是"多进程同写一份文件"的唯一防线，本决定不替代它。
+## ADR-79 连接窗的保存整条替换主机：表单没有的字段从旧行继承，隧道原样留着
+- **状态**：采纳（2026-12-10）。
+- **决定**：编辑一条主机是「`formOfHost` 填表单 → 用户改 → `hostFromForm` 拼一条新的 → `saveHost` 整条替换」，所以**表单没有的字段必须从旧行拿回来**：`internal/app/actions_form.go` 新增 `keepRow(h, old)`，`saveHost` 在 `a.Edit` 指向旧行时先过一遍它，继承 `Admin`/`Discovered`/`Hidden`/`Shell`（前三个是窗口自己的记录，最后一个供 ADR-42 之前那种只写 shell 名的行用）；`internal/app/snippets.go` 的 `hostForwards()` 不再重建 `store.Forward{Listen, To}`，改成 trim 两个地址后原样保留整条（`Name`/`SOCKS`/`Remote`/`Auto` 都留下），判空按 `!SOCKS` 分开——代理本来就没有目标地址。`ui.Form` 不因此加字段：它表达的是「用户能改的那些」，不是主机的一份拷贝。
+- **后果**：此前编辑任何一条主机都会重写它的隧道：SOCKS 那条因为 `To` 为空被整条丢掉，`Remote: true` 变回本地（监听与去处两头的语义反了），`Auto: false` 变回 `nil`（`Opens()` 读成开，与 ADR-18 相反），隧道名变空；探测来的 shell 行一编辑就丢 `Discovered`，「重新探测」从此不管它，丢 `Hidden` 则让已隐藏的行重新列出来。现在这些由 `keepRow` 与 `hostForwards` 保住，回归测试是 `internal/app/form_test.go` 的三条（三条隧道往返、空行丢掉、`Discovered`/`Hidden`/`Admin`/`Shell` 往返）。仍然会变的是这条边界的另一侧：端口空着的行编辑后显式写 `22`、`Protocol: "ssh"` 写成空串（同义），以及在错的协议页按 OK 仍按 `formKind` 清空不属于该协议的字段（有意的，没有二次确认）。代价：这四个字段是「保存时继承」而不是「表单可见」，将来要让用户改它们得走 `ui.Form`，不能往 `keepRow` 里继续加名单。
