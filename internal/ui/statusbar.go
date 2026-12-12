@@ -31,6 +31,7 @@ func (st *State) statusBar(c *myui.Context) {
 		if s == nil {
 			myui.Text(c, T("No session")).FontSize(12).TextColor(t.TextMuted)
 			myui.Row(c).Grow(1)
+			st.transferStatus(c)
 			st.statusFacts(c, 0, 0, false)
 			return
 		}
@@ -43,6 +44,7 @@ func (st *State) statusBar(c *myui.Context) {
 		// gives way: the state and the protocol are what a glance needs.
 		myui.Text(c, s.Addr()).FontSize(12).TextColor(t.TextMuted).Shrink(1).Clip()
 		myui.Row(c).Grow(1)
+		st.transferStatus(c)
 		cols, rows := 0, 0
 		if s.Term != nil {
 			cols, rows = s.Term.Size()

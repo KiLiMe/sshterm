@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strconv"
 
 	myui "github.com/egoist/mygo/ui"
 )
@@ -43,54 +42,58 @@ func (t *Transfer) Percent() int {
 	return p
 }
 
-// transferBar is the lines under the file view's path: the copies in flight
-// and the last few that ended, newest first, each with a ✕ while it goes.
-func (st *State) transferBar(c *myui.Context) {
+// transferStatus gives every workspace a way to see and manage running copies.
+func (st *State) transferStatus(c *myui.Context) {
 	if len(st.Transfers) == 0 {
 		return
 	}
-	t := c.Theme()
-	shown := 0
-	for i := len(st.Transfers) - 1; i >= 0 && shown < transferRows; i-- {
-		tr := st.Transfers[i]
-		shown++
-		arrow := "↑"
-		if tr.Local {
-			arrow = "↓"
-		}
-		text, color := tr.Name, t.TextMuted
-		switch {
-		case tr.Err != "":
-			text, color = tr.Name+" — "+tr.Err, t.Danger
-		case tr.Cancelled:
-			text, color = tr.Name+" — "+T("cancelled"), t.TextMuted
-		case tr.Ended:
-			text = tr.Name + " — " + T("done")
-		default:
-			text = tr.Name + " " + strconv.Itoa(tr.Percent()) + "%"
-			if tr.Total > 0 {
-				text += "  " + humanSize(tr.Done) + " / " + humanSize(tr.Total)
+	if barButton(c, transferSummary(st.Transfers), false).Clicked() {
+		st.Act.Do(func() {
+			st.FocusMode = false
+			if side, pane, tab := st.findView(ViewTransfers); side != "" {
+				st.showFront(side, pane, tab)
+				return
 			}
-		}
-		myui.Row(c).Padding(0, 10, 2, 12).Gap(6).Shrink(0).AlignItems(myui.Center).Children(func() {
-			myui.Text(c, arrow).FontSize(11).TextColor(color)
-			myui.Text(c, text).FontSize(11).TextColor(color).Grow(1).SingleLine().Tooltip(text)
-			if !tr.Ended {
-				myui.Text(c, "✕").FontSize(11).TextColor(t.TextMuted).
-					Cursor(myui.CursorPointer).
-					OnClick(func() { st.Act.Do(func() { st.Act.CancelTransfer(tr.ID) }) })
-			}
+			st.opensView(ViewTransfers)
 		})
-	}
-	if len(st.Transfers) > transferRows {
-		myui.Text(c, fmt.Sprintf(T("%d more"), len(st.Transfers)-transferRows)).
-			FontSize(11).TextColor(t.TextMuted).Padding(0, 10, 4, 30)
 	}
 }
 
-// transferRows is how many transfers the bar shows before it counts the
-// rest: the panel is a column, not a list of its own.
-const transferRows = 4
+func transferSummary(list []*Transfer) string {
+	label := T("Transfers")
+	var active, paused int
+	var unknownTotal bool
+	var done, total float64
+	for _, tr := range list {
+		if tr.Ended {
+			continue
+		}
+		if tr.Paused {
+			paused++
+		} else {
+			active++
+		}
+		done += float64(tr.Done)
+		if tr.Total <= 0 {
+			unknownTotal = true
+		} else {
+			total += float64(tr.Total)
+		}
+	}
+	if active+paused == 0 {
+		return label
+	}
+	if active > 0 {
+		label += " · " + fmt.Sprintf(T("%d active"), active)
+	}
+	if paused > 0 {
+		label += " · " + fmt.Sprintf(T("%d paused"), paused)
+	}
+	if unknownTotal {
+		return label + " · " + humanSize(int64(done))
+	}
+	return label + fmt.Sprintf(" · %d%%", int(min(100, done/total*100)))
+}
 
 // transferView is the dock's transfers view: every copy the app remembers,
 // newest first, each with how far it has come and the buttons to hold it or
@@ -130,31 +133,29 @@ func (st *State) transferRow(c *myui.Context, tr *Transfer) {
 		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
 		myui.Row(c).Gap(6).AlignItems(myui.Center).Children(func() {
 			myui.Text(c, arrow).FontSize(11).TextColor(color)
-			myui.Text(c, tr.Name).FontSize(12).TextColor(color).Grow(1).SingleLine().Tooltip(tr.Name)
-			myui.Text(c, transferMeta(tr)).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			myui.Text(c, tr.Name).FontSize(12).TextColor(color).Grow(1).MinWidth(0).SingleLine().Tooltip(tr.Name)
 			if !tr.Ended {
 				label := T("Pause")
 				if tr.Paused {
 					label = T("Resume")
 				}
-				myui.Text(c, label).FontSize(11).TextColor(t.TextMuted).Cursor(myui.CursorPointer).
-					OnClick(func() {
-						id, paused := tr.ID, tr.Paused
-						st.Act.Do(func() {
-							if paused {
-								st.Act.ResumeTransfer(id)
-								return
-							}
-							st.Act.PauseTransfer(id)
-						})
+				barButton(c, label, false).OnClick(func() {
+					id, paused := tr.ID, tr.Paused
+					st.Act.Do(func() {
+						if paused {
+							st.Act.ResumeTransfer(id)
+							return
+						}
+						st.Act.PauseTransfer(id)
 					})
-				myui.Text(c, "✕").FontSize(11).TextColor(t.TextMuted).Cursor(myui.CursorPointer).
-					OnClick(func() {
-						id := tr.ID
-						st.Act.Do(func() { st.Act.CancelTransfer(id) })
-					})
+				})
+				iconButton(c, iconClose, T("Cancel transfer"), false).OnClick(func() {
+					st.Act.Do(func() { st.Act.CancelTransfer(tr.ID) })
+				})
 			}
 		})
+		meta := transferMeta(tr)
+		myui.Text(c, meta).FontSize(11).TextColor(color).SingleLine().Tooltip(meta)
 		st.transferProgress(c, tr, color)
 	})
 }

@@ -23,6 +23,7 @@ func (st *State) focusStrip(c *myui.Context) {
 		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
 		myui.Text(c, T("Focus mode")).FontSize(11).TextColor(t.TextMuted)
 		myui.Row(c).Grow(1)
+		st.transferStatus(c)
 		myui.Text(c, scFocus.label).FontSize(11).TextColor(t.TextMuted)
 		if barButton(c, T("Exit focus mode"), false).Clicked() {
 			st.Act.Do(func() { st.FocusMode = false })

@@ -248,10 +248,6 @@ func (a *App) startTransfer(name string, local bool, total int64) (*ui.Transfer,
 	a.trMu.Unlock()
 	a.Do(func() {
 		a.Transfers = addTransfer(a.Transfers, tr)
-		// The view comes up with the first copy, the way a terminal that owns
-		// a transfers panel does: a copy nobody can see is a copy nobody can
-		// stop. Stacking twice is harmless, the view shows once.
-		a.ShowPanel(a.DockOf(ui.ViewTransfers), ui.ViewTransfers)
 	})
 	return tr, ctx, g
 }

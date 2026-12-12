@@ -164,7 +164,7 @@ func (st *State) view(c *myui.Context) {
 // docksAndBody lays the window out: a dock on each side, the page with the
 // dock under it in what is left. A dock without a view takes no room at all.
 func (st *State) docksAndBody(c *myui.Context) {
-	myui.Row(c).Fill().AlignItems(myui.Stretch).Children(func() {
+	myui.Row(c).FillWidth().Grow(1).Shrink(1).MinHeight(0).AlignItems(myui.Stretch).Children(func() {
 		st.dockColumn(c, "left")
 		st.pageAndBottom(c)
 		st.dockColumn(c, "right")
