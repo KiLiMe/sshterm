@@ -72,7 +72,7 @@ Linux / macOS 用同一个脚本的 shell 版（`--test`、`--clean`、`--full`�
 
 默认只留这台机器跑得起来、并且能当桌面应用认领的那一份，与 wt-go 的 `build/<os>-<arch>/` 同形：可执行文件、`libghostty-vt.so`、`LICENSE`、`icon.png`、`<name>.png`、`<name>.desktop` 与 `.mygo-files`（19 MB）；mygo 在 Linux 上必写的 `.deb`/`.rpm`/`PKGBUILD`/`install.sh`/`tar.gz` 与高分辨率图标编完就删（mygo 没有跳过的开关，`cmd/mygo/build.go` 的 `writeLinuxPackages` 必调）。CI 的 `build` job 直接调 `go tool mygo build -o dist`，不经过这个脚本，发版产物不受影响。
 
-`mygo.json` 里有 name/identifier/version，`resources` 决定哪些额外文件（`LICENSE`）被拷到 exe 旁边；`resources/` 目录本身总是随包走，其下 `windows-amd64/`、`linux-amd64/` 这类平台子目录只随对应平台——Windows Terminal 的 ConPTY（`conpty.dll`、`OpenConsole.exe`、`ConPTY-LICENSE.txt`）就放在 `resources/windows-amd64/conpty/`（ADR-32）。版本号两处必须一致（`internal/app/version.go` 的 `Version` 与 `mygo.json` 的 `version`）：脚本断言两者相等，打包后还会读回 exe 的 `VersionInfo.FileVersion` 对账。`go build` 只用来快速验证编译：它带不了图标、manifest 与版本资源，产物不能发。
+`mygo.json` 里有 name/identifier/version，`resources` 决定哪些额外文件（`LICENSE`）被拷到 exe 旁边；`linux` 段是桌面条目与 `.deb`/`.rpm` 描述的唯一来源——`comment` 写进 `Comment=`（启动器在名字下面显示的那行说明，不填就整行不写），`categories` 写进 `Categories=`（默认只有 `Utility`，终端类要补 `TerminalEmulator`；`utility`/`system` 都算主分类，同时写会警告「应用可能重复出现」）。两者都由 mygo 的 `linuxDesktopEntry`（`cmd/mygo/build.go`）生成，`scripts/build.sh` 不再二次补写；`resources/` 目录本身总是随包走，其下 `windows-amd64/`、`linux-amd64/` 这类平台子目录只随对应平台——Windows Terminal 的 ConPTY（`conpty.dll`、`OpenConsole.exe`、`ConPTY-LICENSE.txt`）就放在 `resources/windows-amd64/conpty/`（ADR-32）。版本号两处必须一致（`internal/app/version.go` 的 `Version` 与 `mygo.json` 的 `version`）：脚本断言两者相等，打包后还会读回 exe 的 `VersionInfo.FileVersion` 对账。`go build` 只用来快速验证编译：它带不了图标、manifest 与版本资源，产物不能发。
 
 ### CI 与发版
 

@@ -4,5 +4,9 @@
   "version": "0.1.0",
   "out": "build",
   "main": "./cmd/sshterm",
-  "resources": ["LICENSE"]
+  "resources": ["LICENSE"],
+  "linux": {
+    "comment": "SSH 与本地终端的标签式终端",
+    "categories": ["Utility", "TerminalEmulator"]
+  }
 }
