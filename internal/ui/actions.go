@@ -148,6 +148,11 @@ type Actions interface {
 	// opened (ADR-66).
 	StartTunnelWith(host, listen, password string)
 	StopTunnel(host, listen string)
+	// StartAllTunnels and StopAllTunnels are the window's own switch, under
+	// the form's: every tunnel that has what it takes, and every one that
+	// listens (ADR-83).
+	StartAllTunnels()
+	StopAllTunnels()
 	DeleteTunnel(host, listen string)
 	// SetTunnelAuto says whether a tunnel opens when the program starts,
 	// which is what the switch at the end of the tunnel form records.

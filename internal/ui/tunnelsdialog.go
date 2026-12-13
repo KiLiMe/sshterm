@@ -59,7 +59,26 @@ func TunnelsView(c *myui.Context, st *State) {
 			myui.Text(c, hint).FontSize(10).TextColor(color).Shrink(0)
 			tn, picked := st.pickedTunnel()
 			locked := picked && tn.Running
-			myui.Row(c).Gap(8).Justify(myui.End).Shrink(0).Children(func() {
+			// The window's own switch, on the far side from the form's three
+			// buttons: every tunnel at once, where Start and Stop are one
+			// tunnel's (ADR-83).
+			running, startable := st.tunnelsAll()
+			myui.Row(c).Gap(8).Shrink(0).AlignItems(myui.Center).Children(func() {
+				if running {
+					myui.Button(c, T("Stop all")).OnClick(func() {
+						st.Act.Do(func() { st.Act.StopAllTunnels() })
+					})
+				} else {
+					all := myui.Button(c, T("Start all"))
+					if !startable {
+						all.Disabled(true).Tooltip(T("No tunnel has what it takes to listen yet."))
+					} else {
+						all.OnClick(func() {
+							st.Act.Do(func() { st.Act.StartAllTunnels() })
+						})
+					}
+				}
+				myui.Row(c).Grow(1)
 				apply := myui.Button(c, T("Apply"))
 				apply.OnClick(func() { st.Act.Do(func() { st.Act.ApplyTunnel() }) })
 				// Nothing to keep, or nothing that may be written while it
@@ -76,6 +95,21 @@ func TunnelsView(c *myui.Context, st *State) {
 			})
 		})
 	})
+}
+
+// tunnelsAll is what the window's own switch works with: whether any tunnel
+// listens now, and whether any that does not has what it takes to. Stopping
+// wins when both are true, since stopping is the smaller loss (ADR-83).
+func (st *State) tunnelsAll() (running, startable bool) {
+	for _, tn := range st.Tunnels {
+		switch {
+		case tn.Running:
+			running = true
+		case tn.Ready:
+			startable = true
+		}
+	}
+	return running, startable
 }
 
 func (st *State) tunnelFields(c *myui.Context) {

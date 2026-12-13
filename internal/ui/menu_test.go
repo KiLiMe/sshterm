@@ -46,6 +46,8 @@ type idle struct {
 	editing       string
 	started       string
 	stopped       string
+	startedAll    bool
+	stoppedAll    bool
 	duplicated    bool
 	tunnels       bool
 	created       bool
@@ -180,6 +182,11 @@ func (i *idle) StartTunnelWith(host, listen, password string) {
 	i.started, i.tunnelPW = host+" "+listen, password
 }
 func (i *idle) StopTunnel(host, listen string) { i.stopped = host + " " + listen }
+
+// StartAllTunnels and StopAllTunnels record the button under the form, which
+// turns every tunnel on and off at once (ADR-83).
+func (i *idle) StartAllTunnels() { i.startedAll = true }
+func (i *idle) StopAllTunnels()  { i.stoppedAll = true }
 
 // SetTunnelAuto records the chip of a row, which says whether a tunnel opens
 // with its host's session.

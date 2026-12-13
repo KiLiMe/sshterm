@@ -67,10 +67,17 @@ type tunnelAsk struct {
 // that link when it is not up. The forwarder it returns says why when the port
 // could not be taken; while the dial is in flight the tunnel is only asked for,
 // and it opens when the client arrives.
+//
+// A tunnel that failed to take its port left a forwarder with no listener: it
+// is not one that runs, so it is dropped and the try happens again — the row's
+// Start and the window's Start all both mean "try now", not "try once".
 func (a *App) startTunnelOn(id string, spec store.Forward, ask tunnelAsk) *forwarder {
 	r := a.runOf(id)
 	if f := r.forwardOn(spec.Listen); f != nil {
-		return f
+		if f.ln != nil {
+			return f
+		}
+		r.forwards = dropForwarder(r.forwards, spec.Listen)
 	}
 	if l := a.linkOf(id); l != nil && l.client != nil {
 		return a.openOn(r, l, spec)
@@ -115,7 +122,10 @@ func (a *App) openWanted(r *running, l *link) {
 // openOn starts a tunnel on a link that is up, and reports the one it made.
 func (a *App) openOn(r *running, l *link, spec store.Forward) *forwarder {
 	if f := r.forwardOn(spec.Listen); f != nil {
-		return f
+		if f.ln != nil {
+			return f
+		}
+		r.forwards = dropForwarder(r.forwards, spec.Listen)
 	}
 	f := &forwarder{spec: spec, since: time.Now()}
 	r.forwards = append(r.forwards, f)
@@ -199,6 +209,19 @@ func (a *App) openAutoTunnels() {
 // address and something to reach, or the proxy that reaches whatever asks.
 func usableForward(spec store.Forward) bool {
 	return spec.Listen != "" && (spec.SOCKS || spec.To != "")
+}
+
+// dropForwarder is the tunnels that run without the one on an address: a
+// tunnel that failed to take its port is not one that runs, and the next try
+// starts from nothing rather than from its failure.
+func dropForwarder(list []*forwarder, listen string) []*forwarder {
+	kept := make([]*forwarder, 0, len(list))
+	for _, f := range list {
+		if f.spec.Listen != listen {
+			kept = append(kept, f)
+		}
+	}
+	return kept
 }
 
 // containsForward says whether a listen address is among the tunnels waiting

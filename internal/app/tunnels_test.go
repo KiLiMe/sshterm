@@ -1007,3 +1007,130 @@ func TestCancelDropsWhatWasTyped(t *testing.T) {
 		t.Fatalf("the form came back as %+v", a.TunnelForm)
 	}
 }
+
+// TestAllTunnelsStartAndStopTogether: the window's own switch starts every
+// tunnel that has what it takes and stops every one that listens, link and all
+// (ADR-83). One that is still being made is left alone.
+func TestAllTunnelsStartAndStopTogether(t *testing.T) {
+	echo := echoServer(t)
+	srv := startFixture(t, sshfixture.Options{})
+	dir := t.TempDir()
+	configIn(t, dir)
+	secret, err := store.Protect("test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{State: &ui.State{Tabs: session.New()}}
+	pump := uiThread(a)
+	a.Insecure = true
+	to := echo.Addr().String()
+	// Two addresses that are free now: a host names its tunnels by their
+	// listen address, so two on port 0 would be one tunnel to the app.
+	freePort := func() string {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := ln.Addr().String()
+		_ = ln.Close()
+		return addr
+	}
+	web, db := freePort(), freePort()
+	a.Hosts = []store.Host{{
+		Name: "box", Host: "127.0.0.1", Port: srv.Port(), User: "test", Secret: secret,
+		Forwards: []store.Forward{
+			{Name: "web", Listen: web, To: to},
+			{Name: "db", Listen: db, To: to},
+			{Name: "half", Listen: "127.0.0.1:0"},
+		},
+	}}
+	id := a.Hosts[0].ID()
+	a.TunnelsOpen = true
+	a.StartAllTunnels()
+
+	deadline := time.Now().Add(20 * time.Second)
+	for listening := 0; listening < 2; {
+		pump()
+		listening = 0
+		if r := a.runOfOrNil(id); r != nil {
+			for _, f := range r.forwards {
+				if f.ln != nil {
+					listening++
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Start all left %d tunnels listening, want 2", listening)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if r := a.runOfOrNil(id); len(r.wanted) != 0 {
+		t.Fatalf("a tunnel that cannot listen was asked for: %+v", r.wanted)
+	}
+
+	a.StopAllTunnels()
+	pump()
+	if r := a.runOfOrNil(id); r != nil {
+		t.Fatalf("Stop all left a tunnel behind: %+v", r.forwards)
+	}
+	if l := a.linkOf(id); l != nil {
+		t.Fatalf("Stop all left the link up: %+v", l)
+	}
+}
+
+// TestATunnelThatFailedTriesAgain: a tunnel that could not take its port keeps
+// a forwarder that is not running; pressing Start again has to try again, not
+// hand back the failure (ADR-83's button depends on it).
+func TestATunnelThatFailedTriesAgain(t *testing.T) {
+	srv := startFixture(t, sshfixture.Options{})
+	dir := t.TempDir()
+	configIn(t, dir)
+	secret, err := store.Protect("test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Hold the port so the first try fails with the address in use.
+	hold, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := hold.Addr().String()
+	a := &App{State: &ui.State{Tabs: session.New()}}
+	pump := uiThread(a)
+	a.Insecure = true
+	a.Hosts = []store.Host{{
+		Name: "box", Host: "127.0.0.1", Port: srv.Port(), User: "test", Secret: secret,
+		Forwards: []store.Forward{{Name: "web", Listen: held, To: "localhost:80"}},
+	}}
+	id := a.Hosts[0].ID()
+	a.TunnelsOpen = true
+	a.StartTunnel(id, held)
+
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		pump()
+		if f := a.runOfOrNil(id).forwardOn(held); f != nil && f.code != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the tunnel never reported the port already taken")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := hold.Close(); err != nil {
+		t.Fatal(err)
+	}
+	a.StartTunnel(id, held)
+	deadline = time.Now().Add(10 * time.Second)
+	for {
+		pump()
+		if f := a.runOfOrNil(id).forwardOn(held); f != nil && f.ln != nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			f := a.runOfOrNil(id).forwardOn(held)
+			t.Fatalf("Start did not try again: code=%q ln=%v", f.code, f.ln)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

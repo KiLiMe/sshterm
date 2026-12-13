@@ -135,6 +135,46 @@ func (a *App) StopTunnel(host, listen string) {
 	a.Invalidate()
 }
 
+// StartAllTunnels starts every tunnel of every saved host that has what it
+// takes to listen, and leaves the rest alone: a tunnel that is still being made
+// has no address to take. It asks no question — a host with nothing to log in
+// with says so on its rows, and its own Start is where the password is asked
+// (ADR-66/83).
+func (a *App) StartAllTunnels() {
+	for i := range a.Hosts {
+		id := a.Hosts[i].ID()
+		for _, spec := range a.Hosts[i].Forwards {
+			if !readyForward(spec) {
+				continue
+			}
+			a.startTunnelOn(id, spec, tunnelAsk{})
+		}
+	}
+	a.Invalidate()
+}
+
+// StopAllTunnels stops every tunnel that listens or waits for its link, and
+// gives each host's link back with its last tunnel (ADR-83).
+func (a *App) StopAllTunnels() {
+	for host := range a.runs {
+		r := a.runOfOrNil(host)
+		if r == nil {
+			continue
+		}
+		listen := make([]string, 0, len(r.forwards)+len(r.wanted))
+		for _, f := range r.forwards {
+			listen = append(listen, f.spec.Listen)
+		}
+		for _, spec := range r.wanted {
+			listen = append(listen, spec.Listen)
+		}
+		for _, l := range listen {
+			a.stopTunnelOn(host, l)
+		}
+	}
+	a.Invalidate()
+}
+
 // forwardAt is the tunnel a host keeps on an address, which is how the list and
 // the app name one: the pointer is into the host's own list, so writing to it
 // changes what is saved.

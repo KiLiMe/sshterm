@@ -494,6 +494,9 @@ var zh = map[string]string{
 	"Command palette":               "命令面板",
 	"Find in terminal":              "终端内查找",
 
-	"Open it when sshterm starts":                   "随 sshterm 启动时打开",
+	"Open it when sshterm starts": "随 sshterm 启动时打开",
+	"Start all":                   "全部启动",
+	"Stop all":                    "全部停止",
+	"No tunnel has what it takes to listen yet.":    "还没有可以启动的隧道。",
 	"Saving only records this: Start opens it now.": "保存只记下这个选择，现在要开请按 Start。",
 }

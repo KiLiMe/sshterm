@@ -88,6 +88,7 @@
 | ADR-80 | 启动台不再列已保存的主机 | 采纳 |
 | ADR-81 | 窗口状态栏汇总传输，传输面板提供操作 | 采纳 |
 | ADR-82 | 保存隧道只写配置，不启动它 | 采纳 |
+| ADR-83 | 隧道窗口底部一颗「全部启动/全部停止」，不做标题栏总开关 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 - **状态**：采纳（2026-11）。
@@ -421,3 +422,9 @@
 - **状态**：采纳（2026-12-13），恢复 ADR-54 的后果。
 - **决定**：`internal/app/tunnelform.go` 的 `saveTunnel` 不再调 `a.startIfAsked(host, spec)`，`internal/app/tunnelstart.go` 的 `startIfAsked` 整个删掉；`forwards.add`（`internal/app/api_tunnel.go`）同样只往 `hosts.json` 里写一条，`forwards.auto` 只写 `auto` 字段、不再顺手 `StartTunnel`/`StopTunnel`，启停各自的工具是 `forwards.start`/`forwards.stop`；表单里那颗勾选框改名为 `Open it when sshterm starts`（中文「随 sshterm 启动时打开」），下面一行写「保存只记下这个选择，现在要开请按 Start」。`Auto` 的含义固定为 `openAutoTunnels()` 在 `up()` 里读的那一次。
 - **后果**：勾着 chip 按 `OK` 不再拨号、不再借链接，也不会在保存动作里弹出密码卡（ADR-66 的 `ui.Ask` 只由显式 `Start` 触发）；按 OK 之后隧道仍显示 `Stopped`，要它现在听就按行上的 `▶` 或状态行的 `Start`。`SetTunnelAuto(host, listen, true)` 不再立即启动，脚本要显式再调 `forwards.start`；`forwards.add` 带 `auto: true` 只影响下一次程序启动。ADR-54 的「起停只剩两个入口」因此才真正成立：`▶`/`■` 与状态行按钮管这一次，`Auto` 管下一次启动。
+
+## ADR-83 隧道窗口底部一颗「全部启动/全部停止」，不做标题栏总开关
+
+- **状态**：采纳（2026-12-13）。
+- **决定**：`internal/ui/tunnelsdialog.go` 的 `TunnelsView` 在底部 `Apply`/`Cancel`/`OK` 这一行的最左加一颗切换按钮：有隧道在听时写 `Stop all`，否则写 `Start all`（没有 `Ready` 的隧道时灰着并说「还没有可以启动的隧道」）；`tunnelsAll()` 算这两个状态，`internal/ui/actions.go` 新增 `StartAllTunnels`/`StopAllTunnels`，实现在 `internal/app/tunnelstart.go`：前者遍历每台主机的隧道、跳过 `!readyForward` 的，用 `tunnelAsk{}`（不弹密码卡）借链接；后者把每台 `a.runs` 里 `forwards` 与 `wanted` 的地址逐个 `stopTunnelOn`，最后一条停掉即 `closeLink`。标题栏那颗「隧道」按钮仍是直接开这扇窗，不改成带开关的菜单：mygo 的菜单项只有 `Checked`/`Radio`，做不出截图里「行内右侧 switch」的样子，自绘弹层不值得。
+- **后果**：全开只按配置启动，缺凭据的主机在行上显示 `E_NO_CREDS`，要输密码得按那一行的 `▶`（一次一条，`ui.Ask` 只有一张卡）；全关会连 `wanted` 一起清掉，所以拨号中按「全部停止」不会留下一条偷偷开起来的隧道。为了让「全部启动」真的能重来，`internal/app/tunnelrun.go` 的 `startTunnelOn`/`openOn` 不再把「有 forwarder」当成「在跑」：`f.ln == nil` 的失败态先被 `dropForwarder` 摘掉再试，这也修掉了「端口被占之后按多少次 Start 都没反应」的老毛病。`Stop all` 优先于 `Start all`：两者同时成立时按钮只说停。

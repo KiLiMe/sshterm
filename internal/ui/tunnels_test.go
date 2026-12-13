@@ -500,6 +500,60 @@ func tunnelFormBox(st *State, tn Tunnel) {
 	st.TunnelsOpen = true
 }
 
+// TestTheWindowStartsAndStopsEveryTunnel: the button under the form is the
+// window's own switch — every tunnel at once, where Start and Stop are one
+// tunnel's — and it reads as what pressing it would do (ADR-83).
+func TestTheWindowStartsAndStopsEveryTunnel(t *testing.T) {
+	english(t)
+	act := &idle{}
+	st := baseList(act)
+	st.Hosts = []store.Host{aCarryingHost()}
+	tn := aTunnel(false, true)
+	tn.Host = st.Hosts[0].ID()
+	tunnelFormBox(st, tn)
+
+	tt := myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, 900, 700)
+	if err := tt.Click(i18n.T("Start all")); err != nil {
+		t.Fatalf("clicking Start all: %v", err)
+	}
+	if !act.startedAll {
+		t.Fatal("Start all did not ask for every tunnel")
+	}
+
+	tn.Running = true
+	tunnelFormBox(st, tn)
+	tt = myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, 900, 700)
+	if !tt.HasText(i18n.T("Stop all")) {
+		t.Fatalf("a listening tunnel does not turn the switch into Stop all: %v", tt.Texts())
+	}
+	if err := tt.Click(i18n.T("Stop all")); err != nil {
+		t.Fatalf("clicking Stop all: %v", err)
+	}
+	if !act.stoppedAll {
+		t.Fatal("Stop all did not ask for every tunnel")
+	}
+}
+
+// TestTheWindowSwitchIsOutOfReachWithNothingToStart: a tunnel that is still
+// being made is not something Start all can do anything with, so the button is
+// there, out of reach, and says why.
+func TestTheWindowSwitchIsOutOfReachWithNothingToStart(t *testing.T) {
+	english(t)
+	act := &idle{}
+	st := baseList(act)
+	st.Hosts = []store.Host{aCarryingHost()}
+	tn := aHalfTunnel()
+	tn.Host = st.Hosts[0].ID()
+	tunnelFormBox(st, tn)
+	st.TunnelForm.ToHost, st.TunnelForm.ToPort = "", ""
+
+	tt := myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, 900, 700)
+	_ = tt.Click(i18n.T("Start all"))
+	if act.startedAll {
+		t.Fatal("Start all asked for a tunnel that cannot listen")
+	}
+}
+
 // TestTheStatusLineStartsAndStopsTheTunnel: the form says whether the tunnel
 // listens and gives the one button that changes it, so the row's 11px glyph is
 // no longer the only way — and a tunnel that listens says why it cannot change.
