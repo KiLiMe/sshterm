@@ -83,7 +83,7 @@ var apiTunnel = []tool{
 			"to":     prop("string", "The address the connection is carried to. Left out for a SOCKS proxy."),
 			"socks":  prop("boolean", "Make the listen address a SOCKS5 proxy instead of one tunnel to one place."),
 			"remote": prop("boolean", "Have the server listen, and carry each connection back to this machine."),
-			"auto":   prop("boolean", "Open it when the host connects; false when left out."),
+			"auto":   prop("boolean", "Open it when the program starts; false when left out."),
 		}, "host", "listen"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			host, listen, to := argStr(args, "host"), argStr(args, "listen"), argStr(args, "to")
@@ -106,8 +106,8 @@ var apiTunnel = []tool{
 				return nil, fmt.Errorf("forwards: %v", err)
 			}
 			// A tool asks for a tunnel to be kept, not for it to listen now:
-			// the auto switch it may carry is what opens one.
-			a.startIfAsked(host, spec)
+			// the auto switch it may carry is read when the program starts
+			// (ADR-82), and forwards.start is how one listens before that.
 			a.Invalidate()
 			return map[string]any{
 				"host": host, "name": spec.Name, "listen": listen, "to": to, "socks": socks, "remote": remote,
@@ -200,11 +200,11 @@ var apiTunnel = []tool{
 	},
 	{
 		name: "forwards.auto",
-		desc: "Says whether a tunnel opens along with its host's session, and makes it so now.",
+		desc: "Says whether a tunnel opens when the program starts. It does not start or stop it now.",
 		schema: obj(map[string]any{
 			"host":   prop("string", "The host id."),
 			"listen": prop("string", "The listen address of the tunnel, as forwards.add saved it."),
-			"auto":   prop("boolean", "Open it when the host connects: on opens it now, off closes it."),
+			"auto":   prop("boolean", "Open it when the program starts: forwards.start opens it now, forwards.stop closes it."),
 		}, "host", "listen", "auto"),
 		fn: func(a *App, args map[string]any) (any, error) {
 			host, listen, auto := argStr(args, "host"), argStr(args, "listen"), argBool(args, "auto")

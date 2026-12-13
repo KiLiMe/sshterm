@@ -180,8 +180,11 @@ func (st *State) tunnelFields(c *myui.Context) {
 				}
 				// Opening is the status line's own button: a tunnel is made
 				// stopped, and that button starts it. What is left here is
-				// whether it comes up along with its host.
-				myui.Checkbox(c, &f.Auto, T("Open it when the host connects")).Disabled(locked)
+				// whether it comes up along with the program, and nothing else
+				// — saving writes the choice without taking a port (ADR-82).
+				myui.Checkbox(c, &f.Auto, T("Open it when sshterm starts")).Disabled(locked)
+				myui.Text(c, T("Saving only records this: Start opens it now.")).
+					FontSize(9).TextColor(t.TextMuted).Shrink(0)
 				// One line, so the form still fits the switches above it on a
 				// short window: the preview is the last thing read anyway.
 				myui.Row(c).Gap(8).AlignItems(myui.Center).Padding(6, 8).Radius(RadiusControl).

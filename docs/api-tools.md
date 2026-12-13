@@ -65,7 +65,7 @@
 | `forwards.delete` | ui | Forgets a host's tunnel, and closes it when it runs. |
 | `forwards.stop` | ui | Closes a tunnel that runs now and keeps it on the host: starting again is forwards.start. |
 | `forwards.start` | ui | Opens a tunnel the host asks for but which does not run now, on the connection it has. |
-| `forwards.auto` | ui | Says whether a tunnel opens along with its host's session, and makes it so now. |
+| `forwards.auto` | ui | Says whether a tunnel opens when the program starts. It does not start or stop it now. |
 | `snippets.list` | ui | Answers the snippets kept, in the order the panel shows them. |
 | `snippets.add` | ui | Keeps a snippet, or replaces the text of one with the same name. |
 | `snippets.delete` | ui | Forgets a snippet, by name or by index. |

@@ -6,8 +6,9 @@ package app
 // is what writes it; formOf turns a stored tunnel into its fields, tunnelSpec
 // turns the fields back with the ports read as numbers, and splitAddr, port,
 // listenPort and portFrom are those reads.
-// Save goes through keepTunnel into the store; whether the tunnel then listens is
-// startIfAsked's question, in tunnelstart.go.
+// Save only writes the store: starting a tunnel is the buttons' doing
+// (tunnelstart.go), and a tunnel that opens by itself does so when the program
+// starts (openAutoTunnels, ADR-34/54/82).
 
 import (
 	"errors"
@@ -188,9 +189,10 @@ func (a *App) tunnelBusy() bool {
 	return true
 }
 
-// saveTunnel keeps what the form says on the host it names, and opens it when
-// the tunnel opens along with its host. It says why it could not, in the words
-// the window shows under the form.
+// saveTunnel keeps what the form says on the host it names. It does not open
+// anything: the switch at the end of the form is read when the program starts,
+// and Start is what takes a port now (ADR-82). It says why it could not, in the
+// words the window shows under the form.
 func (a *App) saveTunnel() error {
 	host, spec, err := tunnelSpec(a.TunnelForm)
 	if err != nil {
@@ -248,8 +250,8 @@ func (a *App) saveTunnel() error {
 	}
 	// The form now edits the tunnel it just wrote, wherever that is: a save
 	// before picking another row leaves the window naming the row it changed.
+	// Nothing is started here: taking a port is a button's doing (ADR-82).
 	a.TunnelFrom = &ui.TunnelOrig{Host: host, Listen: spec.Listen}
-	a.startIfAsked(host, spec)
 	return nil
 }
 

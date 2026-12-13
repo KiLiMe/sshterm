@@ -143,7 +143,8 @@ func ForwardOf(f TunnelForm) store.Forward {
 		spec.Remote = true
 	}
 	// A checked box is the stored default: nil reads as on, so a tunnel that
-	// opens with its host writes nothing and an untouched form compares equal.
+	// opens when the program starts writes nothing and an untouched form
+	// compares equal.
 	if !f.Auto {
 		auto := false
 		spec.Auto = &auto

@@ -181,10 +181,9 @@ func (a *App) MoveTunnel(host, listen string, delta int) {
 	a.Invalidate()
 }
 
-// SetTunnelAuto says whether a tunnel opens along with its host's session. The
-// switch on its row turns it on and off, and it takes effect at once: on opens
-// the tunnel on the connection the host has, off closes it. A tunnel that is
-// closed this way stays on the host, to be started by hand later.
+// SetTunnelAuto says whether a tunnel opens when the program starts. It only
+// writes the choice: starting and stopping are their own tools (forwards.start,
+// forwards.stop), so that a save never takes a port (ADR-82).
 func (a *App) SetTunnelAuto(host, listen string, auto bool) {
 	i, err := a.hostAt(host)
 	if err != nil {
@@ -199,11 +198,6 @@ func (a *App) SetTunnelAuto(host, listen string, auto bool) {
 	if err := saveHosts(hostsFile{Hosts: a.Hosts}); err != nil {
 		log.Printf("tunnel %s: %v", listen, err)
 		return
-	}
-	if auto {
-		a.StartTunnel(host, listen)
-	} else {
-		a.StopTunnel(host, listen)
 	}
 	a.Invalidate()
 }

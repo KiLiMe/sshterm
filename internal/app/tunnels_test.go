@@ -215,20 +215,20 @@ func TestANewTunnelDoesNotOpenWithTheSession(t *testing.T) {
 	}
 }
 
-// TestATunnelTheBoxKeepsOpensOnlyByItself: the chip that opens a tunnel along
-// with its host is the only thing that starts one, so a tunnel kept without it
-// stays quiet until the list starts it.
-func TestATunnelTheBoxKeepsOpensOnlyByItself(t *testing.T) {
+// TestATunnelTheBoxKeepsIsNotStarted: OK writes the form and nothing else. The
+// "open it when sshterm starts" chip is one thing, and taking a port now is
+// another, pressed on the row — saving with the chip on dials nothing
+// (ADR-54/82).
+func TestATunnelTheBoxKeepsIsNotStarted(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("AppData", dir)         // Windows
 	t.Setenv("XDG_CONFIG_HOME", dir) // Linux
 	t.Setenv("HOME", dir)            // macOS and Linux fallback
 	a := &App{State: &ui.State{Tabs: session.New()}}
-	// Port 9 is nobody's: the dial fails at once, without a server to run.
+	// Port 9 is nobody's: a dial would fail at once, without a server to run,
+	// and the link it failed on would be there to see.
 	a.Hosts = []store.Host{{Name: "box", Host: "127.0.0.1", Port: 9, User: "test"}}
 	id := a.Hosts[0].ID()
-	// The window makes the tunnel first; what is typed after that is a change
-	// of a tunnel the host already keeps.
 	a.NewTunnel()
 	a.TunnelForm.Name, a.TunnelForm.Port = "web", "8080"
 	a.TunnelForm.ToHost, a.TunnelForm.ToPort = "127.0.0.1", "80"
@@ -240,9 +240,24 @@ func TestATunnelTheBoxKeepsOpensOnlyByItself(t *testing.T) {
 	a.TunnelForm.Name, a.TunnelForm.Port, a.TunnelForm.Auto = "app", "0", true
 	a.TunnelForm.ToHost, a.TunnelForm.ToPort = "127.0.0.1", "80"
 	a.CloseTunnelForm()
-	r := a.runOfOrNil(id)
-	if r == nil || len(r.wanted) != 1 || r.wanted[0].Listen != "127.0.0.1:0" {
-		t.Fatalf("a tunnel kept with the chip on was not started: %+v", r)
+	if r := a.runOfOrNil(id); r != nil {
+		t.Fatalf("a tunnel kept with the chip on was started: %+v", r)
+	}
+	if a.linkOf(id) != nil {
+		t.Fatal("saving a tunnel dialed its host")
+	}
+	if a.Ask != nil {
+		t.Fatalf("saving a tunnel asked for a password: %+v", a.Ask)
+	}
+	// The chip is still what the store keeps: the next start reads it again.
+	var opens bool
+	for _, f := range a.Hosts[0].Forwards {
+		if f.Name == "app" {
+			opens = f.Opens()
+		}
+	}
+	if !opens {
+		t.Fatal("the chip was not written to the store")
 	}
 }
 
@@ -430,8 +445,10 @@ func TestMovingATunnelMovesItAmongItsHostsOwn(t *testing.T) {
 	}
 }
 
-// The chip of a row is a decision the host keeps: turning it off says the tunnel
-// no longer opens with the session, and that is what hosts.json says next start.
+// The chip at the end of the form is a decision the host keeps: turning it off
+// says the tunnel no longer opens when the program starts, and that is what
+// hosts.json says next start. Turning it on writes the choice without opening
+// the tunnel (ADR-82).
 func TestTurningATunnelOffIsSaved(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("AppData", dir)         // Windows
@@ -446,7 +463,12 @@ func TestTurningATunnelOffIsSaved(t *testing.T) {
 	if !a.Hosts[0].Forwards[0].Opens() {
 		t.Fatal("a tunnel with no auto field does not open with the session")
 	}
-	a.SetTunnelAuto(a.Hosts[0].ID(), "127.0.0.1:8080", false)
+	id := a.Hosts[0].ID()
+	a.SetTunnelAuto(id, "127.0.0.1:8080", true)
+	if r := a.runOfOrNil(id); r != nil {
+		t.Fatalf("turning the chip on started the tunnel: %+v", r)
+	}
+	a.SetTunnelAuto(id, "127.0.0.1:8080", false)
 	if a.Hosts[0].Forwards[0].Opens() {
 		t.Fatal("the tunnel still opens with the session")
 	}
@@ -789,8 +811,9 @@ func TestATunnelThatIsNotFinishedIsKeptAsItIs(t *testing.T) {
 	}
 }
 
-// TestATunnelThatIsNotFinishedIsNotOpened: the switch that opens a tunnel along
-// with its host leaves one that is still being made alone.
+// TestATunnelThatIsNotFinishedIsNotOpened: a tunnel that is still being made is
+// kept all the same, and nothing asks for it to listen — not the chip, which is
+// read at the program's start, and not the save (ADR-57/82).
 func TestATunnelThatIsNotFinishedIsNotOpened(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("AppData", dir)         // Windows

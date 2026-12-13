@@ -373,7 +373,7 @@ func TestTheTunnelDialogSaysWhatItWillDo(t *testing.T) {
 		i18n.T("Name"), i18n.T("Kind"), i18n.T("Host"),
 		i18n.T("Listen port"), i18n.T("Target port"), i18n.T("Target address"),
 		i18n.T("This machine only"), i18n.T("Every interface"), i18n.T("Start"),
-		i18n.T("Open it when the host connects"), i18n.T("Preview"),
+		i18n.T("Open it when sshterm starts"), i18n.T("Preview"),
 		"Local 127.0.0.1:8080 → 127.0.0.1:80",
 	} {
 		if !tt.HasText(want) {

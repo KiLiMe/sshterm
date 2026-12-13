@@ -149,8 +149,8 @@ type Actions interface {
 	StartTunnelWith(host, listen, password string)
 	StopTunnel(host, listen string)
 	DeleteTunnel(host, listen string)
-	// SetTunnelAuto says whether a tunnel opens along with its host's
-	// session, which is what the switch on a network view row changes.
+	// SetTunnelAuto says whether a tunnel opens when the program starts,
+	// which is what the switch at the end of the tunnel form records.
 	SetTunnelAuto(host, listen string, auto bool)
 	// RunSnippet types a snippet into the terminal in front, and DeleteSnippet
 	// forgets it.

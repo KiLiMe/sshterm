@@ -3,7 +3,9 @@ package app
 // tunnelstart.go: starting and stopping one tunnel.
 // StartTunnel borrows a link of the host's own when it has no tab open, StopTunnel
 // gives the address back, freeListen finds the next address that is not taken, and
-// readyForward and startIfAsked say whether a tunnel has what it takes to listen.
+// readyForward says whether a tunnel has what it takes to listen. Nothing here
+// starts a tunnel that was merely saved: that was the "open now" switch ADR-54
+// deleted, and starting is only ever a button (ADR-82).
 // tunnelrun.go is what a running tunnel is (the forwarder and what it holds
 // open); this file is the pair of buttons that begin and end one.
 
@@ -35,15 +37,6 @@ func (a *App) freeListen(i int, bind string, port int) string {
 		}
 	}
 	return fmt.Sprintf("%s:%d", bind, port)
-}
-
-// startIfAsked opens a tunnel that was just saved when it is one that opens by
-// itself: Auto says the user wants it listening at every connection, and
-// anything else is a tunnel kept for later until the list starts it.
-func (a *App) startIfAsked(host string, spec store.Forward) {
-	if spec.Opens() && readyForward(spec) {
-		a.StartTunnel(host, spec.Listen)
-	}
 }
 
 // readyForward says whether a tunnel has what it takes to listen: an address to

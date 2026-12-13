@@ -87,6 +87,7 @@
 | ADR-79 | 连接窗的保存整条替换主机：表单没有的字段从旧行继承，隧道原样留着 | 采纳 |
 | ADR-80 | 启动台不再列已保存的主机 | 采纳 |
 | ADR-81 | 窗口状态栏汇总传输，传输面板提供操作 | 采纳 |
+| ADR-82 | 保存隧道只写配置，不启动它 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 - **状态**：采纳（2026-11）。
@@ -414,3 +415,9 @@
 - **状态** 采纳（2026-12-12）。
 - **决定** 传输队列有记录后，状态栏和专注模式顶栏显示可点击的摘要。摘要对未结束的传输按字节汇总，任何一项大小未知时显示已复制的字节数。完整队列和暂停、恢复、取消操作放在现有的传输面板。
 - **后果** 开始复制时当前面板保持原位。收起传输面板后仍可用摘要打开，点击时会激活传输面板所在的格子。专注模式中的摘要会返回普通工作区，以便显示该面板。
+
+## ADR-82 保存隧道只写配置，不启动它
+
+- **状态**：采纳（2026-12-13），恢复 ADR-54 的后果。
+- **决定**：`internal/app/tunnelform.go` 的 `saveTunnel` 不再调 `a.startIfAsked(host, spec)`，`internal/app/tunnelstart.go` 的 `startIfAsked` 整个删掉；`forwards.add`（`internal/app/api_tunnel.go`）同样只往 `hosts.json` 里写一条，`forwards.auto` 只写 `auto` 字段、不再顺手 `StartTunnel`/`StopTunnel`，启停各自的工具是 `forwards.start`/`forwards.stop`；表单里那颗勾选框改名为 `Open it when sshterm starts`（中文「随 sshterm 启动时打开」），下面一行写「保存只记下这个选择，现在要开请按 Start」。`Auto` 的含义固定为 `openAutoTunnels()` 在 `up()` 里读的那一次。
+- **后果**：勾着 chip 按 `OK` 不再拨号、不再借链接，也不会在保存动作里弹出密码卡（ADR-66 的 `ui.Ask` 只由显式 `Start` 触发）；按 OK 之后隧道仍显示 `Stopped`，要它现在听就按行上的 `▶` 或状态行的 `Start`。`SetTunnelAuto(host, listen, true)` 不再立即启动，脚本要显式再调 `forwards.start`；`forwards.add` 带 `auto: true` 只影响下一次程序启动。ADR-54 的「起停只剩两个入口」因此才真正成立：`▶`/`■` 与状态行按钮管这一次，`Auto` 管下一次启动。
