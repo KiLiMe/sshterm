@@ -123,7 +123,9 @@ func (a *App) tunnelHost() (string, bool) {
 // a host keeps one tunnel per address, and the address of the tunnel that was
 // copied is its own, so the copy takes the next one that is free.
 func (a *App) DuplicateTunnel() {
-	if a.tunnelBusy() {
+	if err := a.saveTunnelIfChanged(); err != nil {
+		a.TunnelErr = err.Error()
+		a.showTunnels()
 		return
 	}
 	from := a.TunnelFrom
@@ -206,11 +208,14 @@ func (a *App) SetTunnelAuto(host, listen string, auto bool) {
 // window stays open: the "-" under the list forgets the tunnel in front of the
 // form, and the form then shows a new one.
 func (a *App) DeleteTunnel(host, listen string) {
-	// Forgetting the tunnel the form is on, with something typed into it that
-	// nothing has written, is the one delete that throws work away: it waits
-	// for the buttons, like picking another row does (ADR-62).
-	if from := a.TunnelFrom; from != nil && from.Host == host && from.Listen == listen && a.tunnelBusy() {
-		return
+	// What the form says is written before the list changes under it, unless
+	// the tunnel going away is the one it is on (ADR-84).
+	if from := a.TunnelFrom; from == nil || from.Host != host || from.Listen != listen {
+		if err := a.saveTunnelIfChanged(); err != nil {
+			a.TunnelErr = err.Error()
+			a.showTunnels()
+			return
+		}
 	}
 	i, err := a.hostAt(host)
 	if err != nil {

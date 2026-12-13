@@ -319,3 +319,16 @@ func TestAFirstDialStillOpensATabWhenThePasswordIsAnswered(t *testing.T) {
 		t.Fatal("a first dial dialed a tab that was already there")
 	}
 }
+
+// TestTheFormKeepsAndConnectsAsTwoPresses: keeping a connection and opening it
+// are two buttons, so a save never dials by itself (ADR-85).
+func TestTheFormKeepsAndConnectsAsTwoPresses(t *testing.T) {
+	english(t)
+	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH}
+	tt := ui.NewTester(func(c *ui.Context) { ConnectView(c, st) }, 720, 540)
+	for _, want := range []string{i18n.T("Save only"), i18n.T("Save and connect"), i18n.T("Cancel")} {
+		if !tt.HasText(want) {
+			t.Fatalf("the form does not say %q: %v", want, tt.Texts())
+		}
+	}
+}

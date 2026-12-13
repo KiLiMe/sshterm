@@ -5,6 +5,8 @@
 package app
 
 import (
+	"log"
+
 	mygo "github.com/egoist/mygo"
 	myui "github.com/egoist/mygo/ui"
 
@@ -92,9 +94,16 @@ func (a *App) specOf(f form) formSpec {
 			minH:     440,
 			stateKey: "form-tunnels",
 			content:  ui.TunnelsView,
-			// Closing the window is cancelling the form: what is typed is a
-			// copy of what is stored, and the copy goes with it (ADR-62).
-			closed: func(a *App) { a.dropTunnels() },
+			// The window's ✕ is the same door as its one button: what the form
+			// says is written first (ADR-84). A write that fails can only be
+			// logged here, the window being gone already; the button is where
+			// the reason keeps it open.
+			closed: func(a *App) {
+				if err := a.saveTunnelIfChanged(); err != nil {
+					log.Printf("tunnels: %v", err)
+				}
+				a.dropTunnels()
+			},
 		}
 	case formSettings:
 		return formSpec{

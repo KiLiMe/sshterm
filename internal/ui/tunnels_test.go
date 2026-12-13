@@ -416,7 +416,7 @@ func TestTheTunnelBoxFitsAShortWindow(t *testing.T) {
 	st.WindowW, st.WindowH = w, h
 
 	tt := myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, w, h)
-	for _, label := range []string{i18n.T("OK"), i18n.T("Apply"), i18n.T("Cancel")} {
+	for _, label := range []string{i18n.T("Close")} {
 		r, ok := tt.Find(label)
 		if !ok {
 			t.Fatalf("the box does not show %q; it says %q", label, tt.Texts())
@@ -669,23 +669,19 @@ func TestEveryInterfaceSaysWhatItOpens(t *testing.T) {
 	}
 }
 
-// closing is an Actions whose Do runs at once and whose two ways out are
-// recorded: the box goes out through the same door however it is dismissed.
+// closing is an Actions whose Do runs at once and whose door is recorded: the
+// window has one button, and Escape is the same door (ADR-84).
 type closing struct {
 	*idle
-	cancelled bool
-	saved     bool
+	saved bool
 }
 
 func (c *closing) Do(fn func())     { fn() }
-func (c *closing) CancelTunnel()    { c.cancelled = true }
 func (c *closing) CloseTunnelForm() { c.saved = true }
 
-// TestDismissingTheBoxDropsWhatWasTyped: Escape and a press on the shade leave
-// the box without going past its buttons, so the box cancels by itself instead
-// of leaving the typed words in a form nobody sees — and instead of writing
-// them, which is what only OK and Apply do (ADR-62).
-func TestDismissingTheBoxDropsWhatWasTyped(t *testing.T) {
+// TestDismissingTheBoxKeepsWhatWasTyped: Escape leaves the box through its one
+// button, so it writes what the form says instead of dropping it (ADR-84).
+func TestDismissingTheBoxKeepsWhatWasTyped(t *testing.T) {
 	english(t)
 	act := &closing{idle: &idle{}}
 	st := baseList(act)
@@ -695,18 +691,15 @@ func TestDismissingTheBoxDropsWhatWasTyped(t *testing.T) {
 	tunnelFormBox(st, tn)
 
 	tt := myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, 900, 700)
-	if act.cancelled {
+	if act.saved {
 		t.Fatal("the box was closed while it was still open")
 	}
-	// Escape is the modal's own way out: it takes the card down without
-	// touching Act, so the box has to notice and cancel by itself.
+	// Escape is the window's own way out: it asks for the same close the button
+	// does, which keeps the form.
 	tt.Key(0, myui.KeyEscape)
 	tt.Frame()
-	if !act.cancelled {
-		t.Fatal("dismissing the box skipped the cancel")
-	}
-	if act.saved {
-		t.Fatal("dismissing the box wrote what was typed")
+	if !act.saved {
+		t.Fatal("dismissing the box skipped the close")
 	}
 }
 
@@ -743,44 +736,3 @@ func TestForgettingATunnelAsksTwice(t *testing.T) {
 		t.Fatalf("the second press forgot %q, want %q", act.forgot, want)
 	}
 }
-
-// TestTheFooterSaysWhatThereIsToWrite: the box writes only through its
-// buttons, so the one sentence at the bottom says what state the form is in,
-// and Apply is out of reach until there is something for it to keep.
-func TestTheFooterSaysWhatThereIsToWrite(t *testing.T) {
-	english(t)
-	act := &applying{idle: &idle{}}
-	st := baseList(act)
-	st.Hosts = []store.Host{aCarryingHost()}
-	tn := aTunnel(false, true)
-	tn.Host = st.Hosts[0].ID()
-	tunnelFormBox(st, tn)
-
-	tt := myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, 900, 700)
-	if !tt.HasText(i18n.T("Nothing changed yet.")) {
-		t.Fatalf("a form with nothing typed does not say so: %v", tt.Texts())
-	}
-	tt.Click(i18n.T("Apply"))
-	if act.applied {
-		t.Fatal("Apply kept a form with nothing typed in it")
-	}
-
-	st.TunnelForm.Name = "web2"
-	tt = myui.NewTester(func(c *myui.Context) { (func(c *myui.Context) { TunnelsView(c, st) })(c) }, 900, 700)
-	if !tt.HasText(i18n.T("Changed: Apply keeps it, OK keeps it and closes, Cancel drops it.")) {
-		t.Fatalf("a changed form does not say what the buttons would do: %v", tt.Texts())
-	}
-	tt.Click(i18n.T("Apply"))
-	if !act.applied {
-		t.Fatal("Apply did nothing with a change waiting to be kept")
-	}
-}
-
-// applying is an Actions that records the Apply button.
-type applying struct {
-	*idle
-	applied bool
-}
-
-func (ap *applying) Do(fn func()) { fn() }
-func (ap *applying) ApplyTunnel() { ap.applied = true }

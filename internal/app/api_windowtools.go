@@ -415,8 +415,19 @@ var apiWindowtools = []tool{
 		},
 	},
 	{
+		name:   "form.save",
+		desc:   "Presses Save only: keeps the connection form's host and closes it, without dialing.",
+		schema: obj(nil),
+		fn: func(a *App, _ map[string]any) (any, error) {
+			a.FormErr = ""
+			a.SaveForm()
+			a.Invalidate()
+			return map[string]any{"error": a.FormErr, "dialog": a.DialogName()}, nil
+		},
+	},
+	{
 		name:   "form.submit",
-		desc:   "Presses Connect on the connection form, saving and opening the host.",
+		desc:   "Presses Save and connect: keeps the connection form's host and dials it.",
 		schema: obj(nil),
 		fn: func(a *App, _ map[string]any) (any, error) {
 			a.FormErr = ""

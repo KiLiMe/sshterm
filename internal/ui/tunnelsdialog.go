@@ -24,9 +24,6 @@ const (
 	tunnelPad     = 16
 	tunnelGap     = 8
 	tunnelFooterH = 28
-	// tunnelHintH is the line above the buttons, which says when a change
-	// takes effect: the card around the window keeps it too.
-	tunnelHintH = 18
 	// tunnelPickWide is the list's share of that width.
 	tunnelPickWide = 220
 	// tunnelPickBarH is the row of "+" and "-" under the list.
@@ -35,12 +32,11 @@ const (
 
 // TunnelsView draws the window the tunnels have (ADR-61, ADR-67): the list on
 // the left that picks what the form on the right edits, the line above the
-// buttons that says what closing will do, and the buttons that are the only way
-// to keep what is typed (ADR-62).
+// button that closes it, and what pressing it will do (ADR-84).
 func TunnelsView(c *myui.Context, st *State) {
-	// Escape is the window's ✕: a form nobody wrote is a copy, and putting it
-	// away drops it (ADR-62).
-	st.formWindow(c, func() { st.Act.CancelTunnel() }, func() {
+	// Escape is the window's ✕: both write what the form says and close, and a
+	// write that cannot be made keeps the window open on the reason (ADR-84).
+	st.formWindow(c, func() { st.Act.CloseTunnelForm() }, func() {
 		t := c.Theme()
 		myui.Column(c).Gap(tunnelGap).Padding(tunnelPad).Grow(1).Shrink(1).FillWidth().Children(func() {
 			myui.Row(c).Gap(12).Grow(1).Shrink(1).AlignItems(myui.Stretch).Children(func() {
@@ -48,20 +44,8 @@ func TunnelsView(c *myui.Context, st *State) {
 				myui.Column(c).Width(1).FillHeight().Shrink(0).Background(t.Border)
 				st.tunnelFields(c)
 			})
-			// Three ways out of the form: keep what is typed and stay, keep it and
-			// go, or go without it. Nothing else writes the form, so the line
-			// above says what there is to keep (ADR-62).
-			hint, dirty := st.tunnelFooterHint()
-			color := t.TextMuted
-			if dirty {
-				color = t.Accent
-			}
-			myui.Text(c, hint).FontSize(10).TextColor(color).Shrink(0)
-			tn, picked := st.pickedTunnel()
-			locked := picked && tn.Running
-			// The window's own switch, on the far side from the form's three
-			// buttons: every tunnel at once, where Start and Stop are one
-			// tunnel's (ADR-83).
+			// One button closes the window and keeps what the form says; the
+			// switch beside it turns every tunnel on or off at once (ADR-83/84).
 			running, startable := st.tunnelsAll()
 			myui.Row(c).Gap(8).Shrink(0).AlignItems(myui.Center).Children(func() {
 				if running {
@@ -79,17 +63,7 @@ func TunnelsView(c *myui.Context, st *State) {
 					}
 				}
 				myui.Row(c).Grow(1)
-				apply := myui.Button(c, T("Apply"))
-				apply.OnClick(func() { st.Act.Do(func() { st.Act.ApplyTunnel() }) })
-				// Nothing to keep, or nothing that may be written while it
-				// listens: the button says that by being out of reach.
-				if !picked || locked || !dirty {
-					apply.Disabled(true)
-				}
-				myui.Button(c, T("Cancel")).OnClick(func() {
-					st.Act.Do(func() { st.Act.CancelTunnel() })
-				})
-				myui.PrimaryButton(c, T("OK")).OnClick(func() {
+				myui.PrimaryButton(c, T("Close")).OnClick(func() {
 					st.Act.Do(func() { st.Act.CloseTunnelForm() })
 				})
 			})
@@ -269,6 +243,13 @@ func (st *State) tunnelStatus(c *myui.Context, tn Tunnel, locked bool) {
 				})
 			}
 		})
+		// Why the form cannot be typed into, under the line that says what the
+		// tunnel is doing: the window has one button now, and stopping the
+		// tunnel is what makes the form writable again (ADR-54/84).
+		if locked && !bad {
+			myui.Text(c, T("It is listening: stop it before you change it.")).
+				FontSize(9).TextColor(t.TextMuted).Shrink(0)
+		}
 		// What went wrong, in the words the app gave, under the line that says
 		// something did: a tooltip is not where a failure belongs when it is
 		// the reason the button has to be pressed again (ADR-66).
@@ -296,22 +277,6 @@ func tunnelStatusTip(tn Tunnel, note string, locked bool) string {
 	return note
 }
 
-// tunnelFooterHint is what the form has that the buttons would write, in the
-// one line above them: the buttons themselves are the answer.
-func (st *State) tunnelFooterHint() (string, bool) {
-	tn, picked := st.pickedTunnel()
-	if !picked {
-		return T("Nothing picked: OK or Cancel closes this box, and + makes a tunnel."), false
-	}
-	if tn.Running {
-		return T("It is listening: stop it before you change it."), false
-	}
-	if !tn.Spec.Same(ForwardOf(st.TunnelForm)) {
-		return T("Changed: Apply keeps it, OK keeps it and closes, Cancel drops it."), true
-	}
-	return T("Nothing changed yet."), false
-}
-
 // tunnelFormHint is the line above the form with no tunnel picked: how one is
 // made, or — when no host can carry one — that none can, which is the whole of
 // why the "+" beside the list is out of reach.
@@ -328,7 +293,7 @@ func tunnelFormHint(carrier bool) string {
 // title bar is the desktop's and takes nothing from the page, ADR-73).
 func (st *State) tunnelFieldsRoom(c *myui.Context) float32 {
 	_, h := c.Size()
-	chrome := float32(2*tunnelPad + 3*tunnelGap + tunnelHintH + tunnelFooterH)
+	chrome := float32(2*tunnelPad + tunnelGap + tunnelFooterH)
 	if room := h - chrome; room > 120 {
 		return room
 	}

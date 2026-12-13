@@ -61,7 +61,11 @@ type Actions interface {
 	// comes back to its own tab, not to a new one.
 	ReconnectWith(s *session.Session, password string)
 	ClearScreen()
+	// Submit saves the connection form and dials the host; SaveForm saves it
+	// and closes the window without dialing, since a connection is kept
+	// whether or not it is reached now (ADR-85).
 	Submit()
+	SaveForm()
 	CloseForm()
 	// CloseSurface closes one of the app's own windows: the ✕ in its bar and
 	// the Escape key both come here, so a window closes itself and nothing
@@ -121,19 +125,18 @@ type Actions interface {
 	PauseTransfer(id int)
 	ResumeTransfer(id int)
 	// OpenTunnelForm shows the window that keeps the tunnels with nothing
-	// picked. The three buttons under it are the only ways to write what its
-	// form says: ApplyTunnel writes it and stays, CloseTunnelForm writes it and
-	// closes, CancelTunnel closes and drops what was typed (ADR-62).
+	// picked. CloseTunnelForm is its one button: it writes what the form says
+	// and closes, and a write that fails keeps the window open on the reason
+	// (ADR-84).
 	// NewTunnel puts a new tunnel on its host at once and picks it, which is
 	// what the window's "+" asks for: the row it makes is the thing the form
 	// then edits. EditTunnel opens the same window on a tunnel the host
 	// already keeps, whose form is read-only while it listens, and
-	// DuplicateTunnel puts a copy of that one on the host beside it.
+	// DuplicateTunnel puts a copy of that one on the host beside it. A form
+	// with a change in it is written before any of them takes it away.
 	OpenTunnelForm()
 	NewTunnel()
-	ApplyTunnel()
 	CloseTunnelForm()
-	CancelTunnel()
 	EditTunnel(host, listen string)
 	DuplicateTunnel()
 	// MoveTunnel puts a tunnel one place up or down among its host's own,

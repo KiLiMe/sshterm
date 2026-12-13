@@ -89,6 +89,8 @@
 | ADR-81 | 窗口状态栏汇总传输，传输面板提供操作 | 采纳 |
 | ADR-82 | 保存隧道只写配置，不启动它 | 采纳 |
 | ADR-83 | 隧道窗口底部一颗「全部启动/全部停止」，不做标题栏总开关 | 采纳 |
+| ADR-84 | 隧道窗口只剩一颗「关闭」，关闭即保存，换行先保存 | 采纳 |
+| ADR-85 | 连接窗的保存与连接拆成两颗按钮 | 采纳 |
 
 ## ADR-1 窗口用 mygo 的原生窗口，不用 webview
 - **状态**：采纳（2026-11）。
@@ -428,3 +430,15 @@
 - **状态**：采纳（2026-12-13）。
 - **决定**：`internal/ui/tunnelsdialog.go` 的 `TunnelsView` 在底部 `Apply`/`Cancel`/`OK` 这一行的最左加一颗切换按钮：有隧道在听时写 `Stop all`，否则写 `Start all`（没有 `Ready` 的隧道时灰着并说「还没有可以启动的隧道」）；`tunnelsAll()` 算这两个状态，`internal/ui/actions.go` 新增 `StartAllTunnels`/`StopAllTunnels`，实现在 `internal/app/tunnelstart.go`：前者遍历每台主机的隧道、跳过 `!readyForward` 的，用 `tunnelAsk{}`（不弹密码卡）借链接；后者把每台 `a.runs` 里 `forwards` 与 `wanted` 的地址逐个 `stopTunnelOn`，最后一条停掉即 `closeLink`。标题栏那颗「隧道」按钮仍是直接开这扇窗，不改成带开关的菜单：mygo 的菜单项只有 `Checked`/`Radio`，做不出截图里「行内右侧 switch」的样子，自绘弹层不值得。
 - **后果**：全开只按配置启动，缺凭据的主机在行上显示 `E_NO_CREDS`，要输密码得按那一行的 `▶`（一次一条，`ui.Ask` 只有一张卡）；全关会连 `wanted` 一起清掉，所以拨号中按「全部停止」不会留下一条偷偷开起来的隧道。为了让「全部启动」真的能重来，`internal/app/tunnelrun.go` 的 `startTunnelOn`/`openOn` 不再把「有 forwarder」当成「在跑」：`f.ln == nil` 的失败态先被 `dropForwarder` 摘掉再试，这也修掉了「端口被占之后按多少次 Start 都没反应」的老毛病。`Stop all` 优先于 `Start all`：两者同时成立时按钮只说停。
+
+## ADR-84 隧道窗口只剩一颗「关闭」，关闭即保存，换行先保存
+
+- **状态**：采纳（2026-12-13），取代 ADR-62。
+- **决定**：隧道窗口底部只留一颗主按钮 `Close`（`CloseTunnelForm`），`Apply`/`Cancel`/`OK` 与那行「已改动 / 还没有改动」的提示一起删掉（`tunnelFooterHint`、`tunnelHintH` 没了，`tunnelFieldsRoom` 的 chrome 从「2×padding + 3×gap + 提示 + 按钮行」改成「2×padding + 1×gap + 按钮行」）；`Close`、`Esc`（`formWindow` 的 close）与桌面标题条的 ✕（`formSpec.closed`）走同一条门：先 `saveTunnelIfChanged()` 再关，按钮这一步写不进去就把窗口留着说原因，✕ 那一步窗已经没了，只能 `log.Printf`。`ApplyTunnel`/`CancelTunnel`/`tunnelBusy` 删除；`EditTunnel`/`NewTunnel`/`DuplicateTunnel`/`DeleteTunnel` 先 `saveTunnelIfChanged()`，失败就把原因写进 `TunnelErr` 并留下窗，不再有「先应用或取消」那句拦人的话。
+- **后果**：没有「放弃改动」的出口——改错了只能改回去再关窗，这是删掉 `Cancel` 换来的；点另一行、`+`、复制、删别的行都会先把当前表单写下去，所以「看一眼别的隧道」不再是一次可能丢字的动作。正在听的隧道仍只读，状态行下面那行「先停止，再改」还在（原来由底部提示说，现在挪到状态行下面）。ADR-62 的「表单是缓冲区、按钮才写」只剩「关窗才写」这一半。
+
+## ADR-85 连接窗的保存与连接拆成两颗按钮
+
+- **状态**：采纳（2026-12-13）。
+- **决定**：连接窗底部从 `[取消] [保存]` 改成 `[取消] [仅保存] [保存并连接]`（`internal/ui/dialogs.go` 的 `dialogFooter`）；`internal/app/actions_form.go` 的 `Submit` 拆成 `SaveForm`（只 `saveFormHost`：写 `hosts.json`、清错误、关窗）与 `Submit`（`saveFormHost` 之后 `Connect`），两者共用 `saveFormHost`，`Connect` 用的 password 在关窗前取出；主按钮跟着表单是什么走——`st.Edit >= 0` 时「仅保存」是 `PrimaryButton`，新建时「保存并连接」是；协议不支持提交时两颗一起灰着。控制接口新增 `form.save`，`form.submit` 的描述改成「保存并连接」，两者都保留。
+- **后果**：编辑一台已保存的主机按「仅保存」不再顺手重连（原来 `saveHost` 还会先 `CloseID` 关掉它原来的标签），新建时想先存下来稍后再连也有了按钮；「保存」这个名字不再意味着「保存并连接」，`form.submit` 的脚本行为不变。代价是多一颗按钮，和 WindTerm 的单按钮不同。 同一提交里修掉了 `keepSecret` 的老毛病：`sealSecret` 失败（保管库锁着）不再把 `h.Secret` 写成空串，主机保留原来的密码，`saveFormHost` 把原因写进 `FormErr`（`failForm("password", …)`，落在 SSH 页）并**不保存、不关窗**；未勾「记住密码」时输入的新密码同样不写，行里原来的密码留着（原来编辑一次就会把它清掉）。

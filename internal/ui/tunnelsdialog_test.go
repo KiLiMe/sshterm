@@ -46,7 +46,7 @@ func TestTheCardListsTheTunnels(t *testing.T) {
 	// every group heading in the app is written.
 	// The list picks what the form edits, so with nothing picked the right
 	// side is the one sentence and the button that makes a tunnel.
-	for _, want := range []string{"web", "db", "OTHER", i18n.T("New tunnel"), i18n.T("OK")} {
+	for _, want := range []string{"web", "db", "OTHER", i18n.T("New tunnel"), i18n.T("Close")} {
 		if !tt.HasText(want) {
 			t.Fatalf("the card does not say %q: %v", want, tt.Texts())
 		}
@@ -71,7 +71,7 @@ func TestTheFormHasRoomInATightWindow(t *testing.T) {
 	// fields of the form have to be on screen too: a scroll that ends after the
 	// first three fields is a form half of which is never seen.
 	for _, want := range []string{
-		"web", "127.0.0.1:8080", i18n.T("Start"), i18n.T("Name"), i18n.T("OK"),
+		"web", "127.0.0.1:8080", i18n.T("Start"), i18n.T("Name"), i18n.T("Close"),
 		i18n.T("Listen port"), i18n.T("Target port"), i18n.T("Listen on"), i18n.T("Preview"),
 	} {
 		if !tt.HasText(want) {
@@ -127,10 +127,10 @@ func TestTheListFillsTheWindowBesideTheForm(t *testing.T) {
 	}
 }
 
-// TestTheTunnelWindowClosesOnEscape: the title bar is the desktop's now, ✕
-// included (ADR-73), so Escape puts the window away — the same as Cancel, since
-// a form nobody wrote is a copy.
-func TestTheTunnelWindowClosesOnEscape(t *testing.T) {
+// TestTheTunnelWindowSavesOnEscape: the title bar is the desktop's, ✕ included
+// (ADR-73), so Escape leaves the window through its one button, which writes
+// what the form says (ADR-84).
+func TestTheTunnelWindowSavesOnEscape(t *testing.T) {
 	english(t)
 	act := &closing{idle: &idle{}}
 	st := baseList(act)
@@ -140,11 +140,8 @@ func TestTheTunnelWindowClosesOnEscape(t *testing.T) {
 	tt := myui.NewTester(func(c *myui.Context) { TunnelsView(c, st) }, 900, 700)
 	tt.Key(0, myui.KeyEscape)
 	tt.Frame()
-	if !act.cancelled {
-		t.Fatal("Escape did not put the window away")
-	}
-	if act.saved {
-		t.Fatal("Escape wrote what was typed")
+	if !act.saved {
+		t.Fatal("Escape did not close the window through its button")
 	}
 }
 

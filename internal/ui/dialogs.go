@@ -294,12 +294,23 @@ func (st *State) dialogFooter(c *myui.Context) {
 		myui.Button(c, T("Edit default settings… (E)")).Disabled(true)
 		myui.Spacer(c)
 		myui.Button(c, T("Cancel")).OnClick(func() { st.Act.Do(st.Act.CloseForm) })
-		save := myui.PrimaryButton(c, T("Save"))
+		// Keeping a connection and opening it are two presses: a new one is
+		// usually dialed at once, an edited one usually is not (ADR-85).
+		save := myui.Button(c, T("Save only"))
+		connect := myui.Button(c, T("Save and connect"))
+		if st.Edit >= 0 {
+			save = myui.PrimaryButton(c, T("Save only"))
+			connect = myui.Button(c, T("Save and connect"))
+		} else {
+			connect = myui.PrimaryButton(c, T("Save and connect"))
+		}
 		if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial &&
 			st.NewTab != TabTCP && st.NewTab != TabShell {
 			save.Disabled(true)
+			connect.Disabled(true)
 		}
-		save.OnClick(func() { st.Act.Do(st.Act.Submit) })
+		save.OnClick(func() { st.Act.Do(st.Act.SaveForm) })
+		connect.OnClick(func() { st.Act.Do(st.Act.Submit) })
 	})
 }
 

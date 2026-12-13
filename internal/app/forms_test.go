@@ -98,3 +98,117 @@ func TestEveryWindowHasATitleOfItsOwn(t *testing.T) {
 		t.Fatalf("the form for a host that exists is titled %q, want %q", got, want)
 	}
 }
+
+// TestSavingAConnectionDoesNotDialIt: the form's Save only keeps the host and
+// closes the window, whether or not the host can be reached (ADR-85).
+func TestSavingAConnectionDoesNotDialIt(t *testing.T) {
+	dir := t.TempDir()
+	configIn(t, dir)
+	a := &App{State: &ui.State{Tabs: session.New()}}
+	a.Tabs.Add(&session.Session{Host: store.Host{
+		Name: "box", Host: "box.example", User: "user", Port: 2222, Protocol: "telnet",
+	}})
+	a.SaveSessionAs()
+	if !a.Adding {
+		t.Fatal("the form is not up")
+	}
+	a.SaveForm()
+	if a.Adding || a.Edit != -1 {
+		t.Fatalf("the form is still up: adding=%v edit=%d", a.Adding, a.Edit)
+	}
+	if got := len(a.Hosts); got != 1 {
+		t.Fatalf("%d hosts were kept, want the one the form held", got)
+	}
+	if got, want := len(a.All()), 1; got != want {
+		t.Fatalf("%d sessions after Save only, want the %d that were there: saving dialed the host", got, want)
+	}
+}
+
+// TestSaveAndConnectKeepsTheHost: the other press keeps the same host and
+// closes the form; what it does past that is dialing, which needs a terminal
+// and is not what this test is about (ADR-85).
+func TestSaveAndConnectKeepsTheHost(t *testing.T) {
+	dir := t.TempDir()
+	configIn(t, dir)
+	a := &App{State: &ui.State{Tabs: session.New()}}
+	a.Adding, a.Edit, a.NewTab = true, -1, ui.TabTCP
+	a.Form.Name, a.Form.Host, a.Form.Port = "box", "127.0.0.1", "9"
+	a.Submit()
+	if a.Adding || a.Edit != -1 {
+		t.Fatalf("the form is still up: adding=%v edit=%d", a.Adding, a.Edit)
+	}
+	if got := len(a.Hosts); got != 1 {
+		t.Fatalf("%d hosts were kept, want one", got)
+	}
+}
+
+// TestAPasswordThatCannotBeSealedKeepsTheOldOne: a locked vault is a reason to
+// ask, not a reason to forget — the save stops and says so, and the row keeps
+// the secret it had (ADR-85).
+func TestAPasswordThatCannotBeSealedKeepsTheOldOne(t *testing.T) {
+	dir := t.TempDir()
+	configIn(t, dir)
+	a := &App{State: &ui.State{Tabs: session.New()}}
+	a.Settings.Vault, a.Settings.SavePasswords = true, true
+	a.Hosts = []store.Host{{
+		Name: "box", Host: "box.example", User: "user", Protocol: "ssh", Secret: "loc1:kept",
+	}}
+	a.Adding, a.Edit, a.NewTab = true, 0, ui.TabSSH
+	a.Form = formOfHost(a.Hosts[0])
+	a.Form.Password = "new-password"
+	a.SaveForm()
+	if !a.Adding {
+		t.Fatal("the form closed on a password it could not keep")
+	}
+	if a.FormErr == "" {
+		t.Fatal("the form said nothing about the locked vault")
+	}
+	if got := a.Hosts[0].Secret; got != "loc1:kept" {
+		t.Fatalf("the row's secret is %q, want the one it had", got)
+	}
+}
+
+// TestAPasswordIsNotKeptWhenTheSettingSaysNo: the box that keeps passwords off
+// leaves the row's own secret alone, typed or not.
+func TestAPasswordIsNotKeptWhenTheSettingSaysNo(t *testing.T) {
+	dir := t.TempDir()
+	configIn(t, dir)
+	a := &App{State: &ui.State{Tabs: session.New()}}
+	a.Settings.SavePasswords = false
+	a.Hosts = []store.Host{{
+		Name: "box", Host: "box.example", User: "user", Protocol: "ssh", Secret: "loc1:kept",
+	}}
+	a.Adding, a.Edit, a.NewTab = true, 0, ui.TabSSH
+	a.Form = formOfHost(a.Hosts[0])
+	a.Form.Password = "new-password"
+	a.SaveForm()
+	if a.Adding {
+		t.Fatalf("the form did not close: %q", a.FormErr)
+	}
+	if got := a.Hosts[0].Secret; got != "loc1:kept" {
+		t.Fatalf("the row's secret is %q, want the one it had", got)
+	}
+}
+
+// TestAPasswordTypedIsSealed: with the setting on and no vault, the typed
+// password replaces what the row had, sealed.
+func TestAPasswordTypedIsSealed(t *testing.T) {
+	dir := t.TempDir()
+	configIn(t, dir)
+	a := &App{State: &ui.State{Tabs: session.New()}}
+	a.Settings.SavePasswords = true
+	a.Hosts = []store.Host{{
+		Name: "box", Host: "box.example", User: "user", Protocol: "ssh", Secret: "loc1:kept",
+	}}
+	a.Adding, a.Edit, a.NewTab = true, 0, ui.TabSSH
+	a.Form = formOfHost(a.Hosts[0])
+	a.Form.Password = "new-password"
+	a.SaveForm()
+	if a.Adding {
+		t.Fatalf("the form did not close: %q", a.FormErr)
+	}
+	got := a.Hosts[0].Secret
+	if got == "" || got == "loc1:kept" || got == "new-password" {
+		t.Fatalf("the row's secret is %q, want the typed password sealed", got)
+	}
+}

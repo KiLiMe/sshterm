@@ -19,7 +19,7 @@
 > `internal/app/docs_test.go` 会对不上就失败。
 
 <!-- tools:start -->
-共 68 个工具；`offThread: true` 的 6 个：`ui.capture`、`files.open`、`files.search`、`files.grep`、`files.download`、`files.upload`——它们要等窗口线程，所以跑在窗口线程外（`a.Do` 把请求交过去再等）。
+共 69 个工具；`offThread: true` 的 6 个：`ui.capture`、`files.open`、`files.search`、`files.grep`、`files.download`、`files.upload`——它们要等窗口线程，所以跑在窗口线程外（`a.Do` 把请求交过去再等）。
 
 | 工具 | 线程 | 做什么 |
 | --- | --- | --- |
@@ -90,5 +90,6 @@
 | `dialog.open` | ui | Opens a dialog, as its menu item does. Each is a window of its own, so more than one can be open, and one already open comes to the front. |
 | `dialog.close` | ui | Closes every dialog the app has open, if any. |
 | `form.fill` | ui | Fills the connection form's fields, as typing into it does. |
-| `form.submit` | ui | Presses Connect on the connection form, saving and opening the host. |
+| `form.save` | ui | Presses Save only: keeps the connection form's host and closes it, without dialing. |
+| `form.submit` | ui | Presses Save and connect: keeps the connection form's host and dials it. |
 <!-- tools:end -->

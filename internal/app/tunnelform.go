@@ -1,11 +1,11 @@
 package app
 
 // tunnelform.go: the form that makes and edits a tunnel.
-// OpenTunnelForm, NewTunnel, EditTunnel and the form's three buttons —
-// ApplyTunnel, CloseTunnelForm and CancelTunnel — are its doors, and saveTunnel
-// is what writes it; formOf turns a stored tunnel into its fields, tunnelSpec
-// turns the fields back with the ports read as numbers, and splitAddr, port,
-// listenPort and portFrom are those reads.
+// OpenTunnelForm, NewTunnel, EditTunnel and the window's one button —
+// CloseTunnelForm — are its doors, and saveTunnel is what writes it; formOf
+// turns a stored tunnel into its fields, tunnelSpec turns the fields back with
+// the ports read as numbers, and splitAddr, port, listenPort and portFrom are
+// those reads.
 // Save only writes the store: starting a tunnel is the buttons' doing
 // (tunnelstart.go), and a tunnel that opens by itself does so when the program
 // starts (openAutoTunnels, ADR-34/54/82).
@@ -41,7 +41,12 @@ func (a *App) OpenTunnelForm() {
 // closed — that one was invisible, and vanishing with the window was the only
 // thing it could do.
 func (a *App) NewTunnel() {
-	if a.tunnelBusy() {
+	// The form in front goes to the store before another one takes its place:
+	// one button closes the window, so a row switch is where a change is kept
+	// (ADR-84).
+	if err := a.saveTunnelIfChanged(); err != nil {
+		a.TunnelErr = err.Error()
+		a.showTunnels()
 		return
 	}
 	host, ok := a.tunnelHost()
@@ -107,11 +112,12 @@ func (a *App) showTunnelErr(msg string) {
 // listens is shown as it is and cannot be written back: the form is read-only
 // while it runs, since the port it holds is its own until it is stopped.
 func (a *App) EditTunnel(host, listen string) {
-	// Another row is another tunnel to edit, and the form is the only copy of
-	// what was typed: it is not written for the user, and it is not dropped
-	// without a word either, so picking another row waits for the buttons
-	// (ADR-62).
-	if a.tunnelBusy() {
+	// Another row is another tunnel to edit, and what the form says is written
+	// first: the window has one button, so the row switch is where a change is
+	// kept, not a press that throws it away (ADR-84).
+	if err := a.saveTunnelIfChanged(); err != nil {
+		a.TunnelErr = err.Error()
+		a.showTunnels()
 		return
 	}
 	i, err := a.hostAt(host)
@@ -132,61 +138,32 @@ func (a *App) EditTunnel(host, listen string) {
 	}
 }
 
-// ApplyTunnel keeps what the form says and leaves the window where it is, so a
-// tunnel can be written and then started from the same line. A form nobody has
-// changed has nothing to write, and says nothing about it.
-func (a *App) ApplyTunnel() {
-	if !a.tunnelFormChanged() {
-		return
-	}
-	if err := a.saveTunnel(); err != nil {
-		a.TunnelErr = err.Error()
-	} else {
-		// A write that went through retires whatever the last one said: the
-		// window is still up, and the old refusal is not news any more.
-		a.TunnelErr = ""
-	}
-	a.showTunnels()
-}
-
-// CloseTunnelForm is the window's OK: it keeps what the form says, then puts the
-// window away, since the form only ever holds a tunnel the list has.
+// CloseTunnelForm is the window's one button: it keeps what the form says, then
+// puts the window away, since the form only ever holds a tunnel the list has.
 //
 // A tunnel that is listening cannot be written — the port it holds is its own
 // until it stops — and one that cannot be written keeps the window open on the
-// reason, so a change is never lost without a word. Escape and a press outside
-// the card do not come here: they cancel (ADR-62).
+// reason, so a change is never lost without a word (ADR-84).
 func (a *App) CloseTunnelForm() {
-	if a.TunnelFrom != nil {
-		if err := a.saveTunnel(); err != nil {
-			// The window is raised as well as kept: the close may have come
-			// from a menu or a button that shut it already.
-			a.TunnelErr = err.Error()
-			a.showTunnels()
-			return
-		}
+	if err := a.saveTunnelIfChanged(); err != nil {
+		// The window is raised as well as kept: the close may have come from a
+		// menu or a button that shut it already.
+		a.TunnelErr = err.Error()
+		a.showTunnels()
+		return
 	}
 	a.hideTunnels()
 }
 
-// CancelTunnel puts the window away without writing: what the form says is a
-// copy of what is stored, and the copy is dropped. The tunnel it was showing is
-// left exactly as it was written the last time, and the next opening of the
-// window reads it back out of the store.
-func (a *App) CancelTunnel() {
-	a.hideTunnels()
-}
-
-// tunnelBusy says whether the form holds something nothing has written yet, and
-// stops whatever asked to put another tunnel under it: with the buttons in
-// charge of writing, a row switch neither saves behind the user's back nor
-// throws away what was typed without a word.
-func (a *App) tunnelBusy() bool {
+// saveTunnelIfChanged writes what the form says when it says something the
+// store does not, and reports why it could not. A row switch, a copy, a delete
+// and the window's one button all ask it first: the form is written, not
+// thrown away (ADR-84).
+func (a *App) saveTunnelIfChanged() error {
 	if !a.tunnelFormChanged() {
-		return false
+		return nil
 	}
-	a.showTunnelErr(i18n.T("Apply the change, or cancel it, before picking another tunnel."))
-	return true
+	return a.saveTunnel()
 }
 
 // saveTunnel keeps what the form says on the host it names. It does not open

@@ -2,9 +2,11 @@ package app
 
 import (
 	"log"
-	"sshterm/internal/ui"
 	"strconv"
 	"strings"
+
+	"sshterm/internal/i18n"
+	"sshterm/internal/ui"
 )
 
 // closeForm drops the form.
@@ -42,7 +44,7 @@ func (a *App) failForm(field, msg string) {
 // sectionOf is the dialog page a field is on.
 func sectionOf(field string) string {
 	switch field {
-	case "kex", "mac", "cipher", "host_key":
+	case "password", "kex", "mac", "cipher", "host_key":
 		return "ssh"
 	case "terminal":
 		return "terminal"
@@ -53,17 +55,39 @@ func sectionOf(field string) string {
 // submit saves the form's host and connects to it, keeping the dialog up
 // while it is not valid.
 func (a *App) Submit() {
-	h, ok := a.hostFromForm()
+	password := a.Form.Password
+	h, ok := a.saveFormHost()
 	if !ok {
 		return
 	}
-	a.keepSecret(&h)
+	a.Connect(h, password)
+}
+
+// SaveForm keeps what the form says and closes the window without dialing it:
+// a connection is saved whether or not it is reached now, and editing one is
+// not a reason to open it (ADR-85).
+func (a *App) SaveForm() {
+	a.saveFormHost()
+}
+
+// saveFormHost writes what the form says into the list and closes the window,
+// and answers the host the caller may dial: both of the form's buttons keep
+// the connection, and only one of them connects.
+func (a *App) saveFormHost() (host, bool) {
+	h, ok := a.hostFromForm()
+	if !ok {
+		return host{}, false
+	}
+	if err := a.keepSecret(&h); err != nil {
+		a.failForm("password", i18n.T(err.Error()))
+		return host{}, false
+	}
 	a.saveHost(h)
 	a.clearFormErr()
 	a.Adding = false
 	a.Edit = -1
 	a.closeFormWindow(formConnect)
-	a.Connect(h, a.Form.Password)
+	return h, true
 }
 
 // hostFromForm reads the dialog's fields as the host they describe. The
@@ -202,25 +226,28 @@ func (a *App) formAddress(h *host) bool {
 
 // keepSecret fills in the host's sealed password: one typed in the dialog is
 // sealed when the settings say to keep passwords, and a host edited without
-// one keeps the secret it already had.
-func (a *App) keepSecret(h *host) {
-	password := a.Form.Password
-	switch {
-	case password != "":
-		if a.Settings.SavePasswords {
-			secret, err := a.sealSecret(password)
-			if err != nil {
-				log.Printf("save password: %v", err)
-			}
-			h.Secret = secret
-		}
-	case a.Edit >= 0 && a.Edit < len(a.Hosts):
+// one keeps the secret it already had. It answers why a password that was
+// typed could not be sealed, and a save that cannot seal one keeps the old
+// secret rather than wiping it: a locked vault is a reason to ask, not a reason
+// to forget (ADR-85).
+func (a *App) keepSecret(h *host) error {
+	// What the row has now, kept unless a new password replaces it.
+	if a.Edit >= 0 && a.Edit < len(a.Hosts) {
 		h.Secret = a.Hosts[a.Edit].Secret
-	default:
-		if i := a.HostIndex(h.ID()); i >= 0 {
-			h.Secret = a.Hosts[i].Secret
-		}
+	} else if i := a.HostIndex(h.ID()); i >= 0 {
+		h.Secret = a.Hosts[i].Secret
 	}
+	password := a.Form.Password
+	if password == "" || !a.Settings.SavePasswords {
+		return nil
+	}
+	secret, err := a.sealSecret(password)
+	if err != nil {
+		log.Printf("save password: %v", err)
+		return err
+	}
+	h.Secret = secret
+	return nil
 }
 
 // saveHost writes the host into the list, replacing the one it shares an id

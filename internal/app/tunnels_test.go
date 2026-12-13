@@ -924,10 +924,10 @@ func TestARefusedWriteLeavesTheTunnelsAsTheyWere(t *testing.T) {
 	}
 }
 
-// TestPickingAnotherTunnelWaitsForTheButtons: the form is a buffer and only the
-// window's buttons write it, so picking another row neither saves behind the
-// user's back nor drops what was typed: it waits, and says why (ADR-62).
-func TestPickingAnotherTunnelWaitsForTheButtons(t *testing.T) {
+// TestPickingAnotherTunnelKeepsWhatWasTyped: the window has one button, so a
+// row switch writes the form it is leaving instead of refusing the press
+// (ADR-84): the first tunnel keeps its new name, and the form moves on.
+func TestPickingAnotherTunnelKeepsWhatWasTyped(t *testing.T) {
 	dir := t.TempDir()
 	configIn(t, dir)
 	a := &App{State: &ui.State{Tabs: session.New()}}
@@ -948,38 +948,21 @@ func TestPickingAnotherTunnelWaitsForTheButtons(t *testing.T) {
 	a.EditTunnel(id, made[0])
 	a.TunnelForm.Name = "db"
 	a.EditTunnel(id, made[1])
-	if a.TunnelFrom == nil || a.TunnelFrom.Listen != made[0] {
-		t.Fatalf("the box moved to %+v with a change nothing wrote", a.TunnelFrom)
-	}
-	if !a.TunnelsOpen || a.TunnelErr == "" {
-		t.Fatalf("the refused switch said nothing: open=%v err=%q", a.TunnelsOpen, a.TunnelErr)
-	}
-	if got := forwardOf(t, a, id, made[0]).Name; got == "db" {
-		t.Fatalf("picking another row wrote %q behind the user's back", got)
-	}
-
-	// Apply writes what is typed and leaves the box where it is.
-	a.ApplyTunnel()
-	if !a.TunnelsOpen || a.TunnelErr != "" {
-		t.Fatalf("applying closed the box, or said %q", a.TunnelErr)
-	}
-	if got := forwardOf(t, a, id, made[0]).Name; got != "db" {
-		t.Fatalf("applying left the first tunnel named %q", got)
-	}
-	if a.TunnelFrom == nil || a.TunnelFrom.Listen != made[0] {
-		t.Fatalf("applying moved the box to %+v", a.TunnelFrom)
-	}
-
-	// With nothing left to write, the other row is free to be picked.
-	a.EditTunnel(id, made[1])
 	if a.TunnelFrom == nil || a.TunnelFrom.Listen != made[1] {
 		t.Fatalf("the box is on %+v, not on the other tunnel", a.TunnelFrom)
 	}
+	if a.TunnelErr != "" {
+		t.Fatalf("switching rows said %q", a.TunnelErr)
+	}
+	if got := forwardOf(t, a, id, made[0]).Name; got != "db" {
+		t.Fatalf("the tunnel the form left is named %q, want the change kept", got)
+	}
 }
 
-// TestCancelDropsWhatWasTyped: the button that goes away without writing leaves
-// the tunnel exactly as the store has it, and the next opening reads that back.
-func TestCancelDropsWhatWasTyped(t *testing.T) {
+// TestTheOneButtonKeepsWhatWasTyped: the window's one button writes and closes,
+// and the next opening reads the store back — there is no second way out
+// (ADR-84).
+func TestTheOneButtonKeepsWhatWasTyped(t *testing.T) {
 	dir := t.TempDir()
 	configIn(t, dir)
 	a := &App{State: &ui.State{Tabs: session.New()}}
@@ -992,18 +975,18 @@ func TestCancelDropsWhatWasTyped(t *testing.T) {
 
 	a.EditTunnel(id, "127.0.0.1:8081")
 	a.TunnelForm.Name, a.TunnelForm.ToHost, a.TunnelForm.ToPort = "gone", "10.0.0.9", "81"
-	a.CancelTunnel()
+	a.CloseTunnelForm()
 	if a.TunnelsOpen || a.TunnelFrom != nil || a.TunnelErr != "" {
-		t.Fatalf("cancel left the box open: open=%v from=%+v err=%q", a.TunnelsOpen, a.TunnelFrom, a.TunnelErr)
+		t.Fatalf("closing left the box open: open=%v from=%+v err=%q", a.TunnelsOpen, a.TunnelFrom, a.TunnelErr)
 	}
 	spec := forwardOf(t, a, id, "127.0.0.1:8081")
-	if spec.Name != "web" || spec.To != "127.0.0.1:80" {
-		t.Fatalf("cancel wrote %+v over what was stored", spec)
+	if spec.Name != "gone" || spec.To != "10.0.0.9:81" {
+		t.Fatalf("closing wrote %+v, want what the form said", spec)
 	}
 
-	// Opening the window again shows the stored tunnel, not what was dropped.
+	// Opening the window again shows the stored tunnel.
 	a.EditTunnel(id, "127.0.0.1:8081")
-	if a.TunnelForm.Name != "web" || a.TunnelForm.ToHost != "127.0.0.1" || a.TunnelForm.ToPort != "80" {
+	if a.TunnelForm.Name != "gone" || a.TunnelForm.ToHost != "10.0.0.9" || a.TunnelForm.ToPort != "81" {
 		t.Fatalf("the form came back as %+v", a.TunnelForm)
 	}
 }
