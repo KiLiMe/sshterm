@@ -295,22 +295,24 @@ func (st *State) dialogFooter(c *myui.Context) {
 		myui.Spacer(c)
 		myui.Button(c, T("Cancel")).OnClick(func() { st.Act.Do(st.Act.CloseForm) })
 		// Keeping a connection and opening it are two presses: a new one is
-		// usually dialed at once, an edited one usually is not (ADR-85).
-		save := myui.Button(c, T("Save only"))
-		connect := myui.Button(c, T("Save and connect"))
+		// usually dialed at once, an edited one usually is not (ADR-85). Each
+		// is built once, in the branch that names it: a button is laid out as
+		// it is made, and one made and then replaced is drawn twice.
+		supported := st.NewTab == TabSSH || st.NewTab == TabTelnet || st.NewTab == TabSerial ||
+			st.NewTab == TabTCP || st.NewTab == TabShell
+		wire := func(save, connect myui.Element) {
+			if !supported {
+				save.Disabled(true)
+				connect.Disabled(true)
+			}
+			save.OnClick(func() { st.Act.Do(st.Act.SaveForm) })
+			connect.OnClick(func() { st.Act.Do(st.Act.Submit) })
+		}
 		if st.Edit >= 0 {
-			save = myui.PrimaryButton(c, T("Save only"))
-			connect = myui.Button(c, T("Save and connect"))
+			wire(myui.PrimaryButton(c, T("Save only")), myui.Button(c, T("Save and connect")))
 		} else {
-			connect = myui.PrimaryButton(c, T("Save and connect"))
+			wire(myui.Button(c, T("Save only")), myui.PrimaryButton(c, T("Save and connect")))
 		}
-		if st.NewTab != TabSSH && st.NewTab != TabTelnet && st.NewTab != TabSerial &&
-			st.NewTab != TabTCP && st.NewTab != TabShell {
-			save.Disabled(true)
-			connect.Disabled(true)
-		}
-		save.OnClick(func() { st.Act.Do(st.Act.SaveForm) })
-		connect.OnClick(func() { st.Act.Do(st.Act.Submit) })
 	})
 }
 

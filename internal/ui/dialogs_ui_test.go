@@ -326,9 +326,15 @@ func TestTheFormKeepsAndConnectsAsTwoPresses(t *testing.T) {
 	english(t)
 	st := &State{Act: &idle{}, Tabs: session.New(), NewTab: TabSSH}
 	tt := ui.NewTester(func(c *ui.Context) { ConnectView(c, st) }, 720, 540)
+	count := map[string]int{}
+	for _, s := range tt.Texts() {
+		count[s]++
+	}
 	for _, want := range []string{i18n.T("Save only"), i18n.T("Save and connect"), i18n.T("Cancel")} {
-		if !tt.HasText(want) {
-			t.Fatalf("the form does not say %q: %v", want, tt.Texts())
+		// Once each: a button built and then replaced is laid out twice, which
+		// is a row of five presses where three were meant.
+		if got := count[want]; got != 1 {
+			t.Fatalf("%q is on the form %d times: %v", want, got, tt.Texts())
 		}
 	}
 }
